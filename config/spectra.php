@@ -810,6 +810,36 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | MCP Server
+    |--------------------------------------------------------------------------
+    |
+    | Lets a coding agent (Claude Code, Cursor, ...) read the calls Spectra
+    | stored: their prompts and replies, traces, conversations, costs and
+    | errors. It needs the laravel/mcp package, and only reads. What the agent
+    | reads goes to its own AI provider, so the server is off by default, and
+    | every tool needs the `viewSpectra` gate, which allows only the local
+    | environment unless you define it.
+    |
+    | With `enabled` on, the agent starts the server on your machine with
+    | `php artisan mcp:start spectra`. `web` also serves it over HTTP at `path`,
+    | for agents that can't run a command there; keep `auth` in its
+    | `middleware`, because the server hands out stored prompts and replies.
+    |
+    | Docs: https://spectraphp.com/mcp
+    |
+    */
+
+    'mcp' => [
+        'enabled' => env('SPECTRA_MCP_ENABLED', false),
+        'web' => [
+            'enabled' => env('SPECTRA_MCP_WEB_ENABLED', false),
+            'path' => env('SPECTRA_MCP_PATH', 'mcp/spectra'),
+            'middleware' => ['api', 'auth:sanctum', 'throttle:60,1'],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Cost Configuration
     |--------------------------------------------------------------------------
     |

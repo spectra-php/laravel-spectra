@@ -22,6 +22,7 @@ One root namespace, `Spectra\` → `src/`. Put new code next to its kind, never 
 | `Support/Relations/` | The relations the model traits in `Concerns/` return (`StringKeyedMorphMany`, `StringKeyedMorphOne`): the parent's key compared as a string with Spectra's string morph id columns, on every driver. |
 | `Actions/{Area}/`, `Http/Controllers/` | The dashboard's read side. `.ai/rules/actions.md`, `.ai/rules/controllers.md`. |
 | `Integrations/` | Outside systems Spectra exports to (OpenTelemetry). |
+| `Mcp/` | The MCP server coding agents read Spectra's stored calls through (`SpectraServer`, read-only `Tools/` on the dashboard's Actions). Needs the optional `laravel/mcp`; registered only when it is installed and `spectra.mcp.enabled` is on. |
 | `Data/`, `Enums/`, `Events/`, `Exceptions/`, `Contracts/`, `Concerns/` | Shared types; `Concerns/` holds the traits users add to their models and the handler traits shared across providers (`MatchesEndpoints`, `ExtractsModelField`). |
 | `Testing/` | `SpectraFake`, the fake users swap in with `Spectra::fake()`. |
 

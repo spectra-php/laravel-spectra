@@ -43,6 +43,7 @@ The rest of these docs use a handful of words from AI observability. Each has it
 | **Dataset** | A named list of test cases, each with an input and the answer you expect, kept so you can ask your AI code the same questions after every change. See [Datasets](/datasets). |
 | **Evaluation** | A test that runs your AI code over a fixed set of examples and grades every answer, so you can compare before and after a change. See [Evaluations](/evaluations). |
 | **Playground** | A dashboard screen where you try a new request, or open a real call, change its prompt or model, and send it again to compare the answers. Each try is a **run**. See [Playground](/playground). |
+| **MCP server** | A way for a coding agent, such as Claude Code or Cursor, to read what Spectra recorded (calls, prompts and replies, costs, errors) while it works on your code. See [MCP Server](/mcp). |
 | **Shared Dashboards** | Read-only pages you design and share with someone outside Spectra, such as a customer who wants to see their own usage. You'll find them under **Dashboards** in Spectra's sidebar. See [Shared Dashboards](/dashboards). |
 
 <a name="supported-providers"></a>

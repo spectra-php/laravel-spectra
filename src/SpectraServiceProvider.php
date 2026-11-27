@@ -21,6 +21,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
+use Laravel\Mcp\Server\Registrar;
 use Spectra\Console\Commands\CheckAlertsCommand;
 use Spectra\Console\Commands\EvalCommand;
 use Spectra\Console\Commands\GroupErrorsCommand;
@@ -40,6 +41,7 @@ use Spectra\Http\Middleware\EnforceBudgetLimit;
 use Spectra\Integrations\OpenTelemetry\DefaultSpanBuilder;
 use Spectra\Integrations\OpenTelemetry\OtlpExporter;
 use Spectra\Integrations\OpenTelemetry\SpanExporter;
+use Spectra\Mcp\SpectraServer;
 use Spectra\Support\Annotations\AnnotationQueues;
 use Spectra\Support\ApiKeyResolver;
 use Spectra\Support\Budget\BudgetEnforcer;
@@ -191,6 +193,7 @@ class SpectraServiceProvider extends ServiceProvider
 
         $this->registerAuthorization();
         $this->registerRoutes();
+        $this->registerMcpServer();
         $this->registerResources();
         $this->registerWatchers();
         $this->registerTracePropagation();
@@ -399,6 +402,30 @@ class SpectraServiceProvider extends ServiceProvider
                 $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
             });
         });
+    }
+
+    /**
+     * Register the MCP server when it is on and laravel/mcp is installed: as
+     * the `spectra` local server (`php artisan mcp:start spectra`), and over
+     * HTTP when `mcp.web` is on.
+     */
+    protected function registerMcpServer(): void
+    {
+        $config = $this->app->make('config');
+
+        if (! $config->get('spectra.mcp.enabled') || ! class_exists(Registrar::class)) {
+            return;
+        }
+
+        $this->callAfterResolving(Registrar::class, function (Registrar $registrar): void {
+            $registrar->local('spectra', SpectraServer::class);
+        });
+
+        if ($config->get('spectra.mcp.web.enabled')) {
+            $this->callAfterResolving('router', function (): void {
+                $this->loadRoutesFrom(__DIR__.'/../routes/mcp.php');
+            });
+        }
     }
 
     /**

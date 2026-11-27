@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Laravel\Mcp\Server\McpServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Spectra\SpectraServiceProvider;
 
@@ -59,6 +60,7 @@ class TestCase extends Orchestra
     protected function getPackageProviders($app): array
     {
         return [
+            McpServiceProvider::class,
             SpectraServiceProvider::class,
         ];
     }

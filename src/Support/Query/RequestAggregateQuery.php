@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use LogicException;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Concerns\AggregatesSuccessfulRequests;
 use Spectra\Support\Concerns\FiltersByLayout;
@@ -168,6 +169,29 @@ class RequestAggregateQuery
         $this->query
             ->where('model', $model)
             ->when($provider !== null, fn (Builder $query) => $query->where('provider', $provider));
+
+        return $this;
+    }
+
+    /**
+     * Scope the query to one provider's calls, whatever the model.
+     */
+    public function forProvider(string $provider): self
+    {
+        $this->query->where('provider', $provider);
+
+        return $this;
+    }
+
+    /**
+     * Limit the query to requests with the tag. Tags are kept per request, so
+     * a query started with fromRollups() can't be narrowed to one.
+     */
+    public function forTag(string $tag): self
+    {
+        throw_if($this->onRollups, LogicException::class, 'The daily stats have no tags: start the query with make().');
+
+        $this->query->withTag($tag);
 
         return $this;
     }
@@ -489,6 +513,45 @@ class RequestAggregateQuery
             ->orderBy('date');
 
         return $this;
+    }
+
+    /**
+     * Bucket rows by calendar month, as `YYYY-MM` (adds select, group, and order).
+     */
+    public function byMonth(): self
+    {
+        $this->query
+            ->selectRaw("{$this->monthExpression()} as month")
+            ->groupBy('month')
+            ->orderBy('month');
+
+        return $this;
+    }
+
+    /**
+     * Get the `YYYY-MM` of a row's day, spelled for the driver.
+     *
+     * @return literal-string
+     */
+    protected function monthExpression(): string
+    {
+        $driver = $this->query->getModel()->getConnection()->getDriverName();
+
+        if ($this->onRollups) {
+            return match ($driver) {
+                'sqlite' => "strftime('%Y-%m', date)",
+                'pgsql' => "TO_CHAR(date, 'YYYY-MM')",
+                'sqlsrv' => "FORMAT(date, 'yyyy-MM')",
+                default => "DATE_FORMAT(date, '%Y-%m')",
+            };
+        }
+
+        return match ($driver) {
+            'sqlite' => "strftime('%Y-%m', created_at)",
+            'pgsql' => "TO_CHAR(created_at, 'YYYY-MM')",
+            'sqlsrv' => "FORMAT(created_at, 'yyyy-MM')",
+            default => "DATE_FORMAT(created_at, '%Y-%m')",
+        };
     }
 
     /**

@@ -278,6 +278,29 @@ Configure [shared dashboards](/dashboards), the read-only pages you share with p
 | `middleware` | `array` | `['web', 'auth', 'throttle:60,1']` | Middleware on the pages viewers open, in place of `dashboard.middleware`. Keep `auth`, naming your guard if viewers use another one (`auth:customer`). |
 | `domain` | `string\|null` | `null` | Serve the pages on this domain. `null` answers on any. |
 
+<a name="mcp"></a>
+## MCP Server {#mcp}
+
+Configure the [MCP server](/mcp) coding agents read Spectra's stored calls through. It needs the `laravel/mcp` package.
+
+```php
+'mcp' => [
+    'enabled' => env('SPECTRA_MCP_ENABLED', false),
+    'web' => [
+        'enabled'    => env('SPECTRA_MCP_WEB_ENABLED', false),
+        'path'       => env('SPECTRA_MCP_PATH', 'mcp/spectra'),
+        'middleware' => ['api', 'auth:sanctum', 'throttle:60,1'],
+    ],
+],
+```
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | `bool` | `false` | Register the server, which agents start with `php artisan mcp:start spectra`. Every tool also needs the `viewSpectra` gate. |
+| `web.enabled` | `bool` | `false` | Also serve the server over HTTP, for agents that can't run a command where the app runs. |
+| `web.path` | `string` | `mcp/spectra` | The URL path the HTTP server answers at. |
+| `web.middleware` | `array` | `['api', 'auth:sanctum', 'throttle:60,1']` | Middleware on the HTTP server. Keep authentication here: the server hands out stored prompts and replies. |
+
 <a name="costs"></a>
 ## Costs
 
@@ -555,6 +578,11 @@ SPECTRA_DATE_FORMAT="M j, Y g:i:s A"
 # Shared dashboards
 SPECTRA_DASHBOARDS_ENABLED=false
 SPECTRA_DASHBOARDS_DOMAIN=
+
+# MCP server
+SPECTRA_MCP_ENABLED=false
+SPECTRA_MCP_WEB_ENABLED=false
+SPECTRA_MCP_PATH=mcp/spectra
 
 # Watcher
 SPECTRA_WATCHER_ENABLED=true

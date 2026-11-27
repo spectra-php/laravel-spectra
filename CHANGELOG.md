@@ -7,10 +7,11 @@ All notable changes to `laravel-spectra` will be documented in this file.
 #### Added
 
 - Dashboard: the top bar shows the installed Spectra version next to the logo, and a badge next to it when a newer release is out, linking to its release notes. The dashboard reads Spectra's public release list from Packagist at most once a day and sends nothing about your app. See [Version](https://spectraphp.com/dashboard#version)
+- MCP server: coding agents such as Claude Code and Cursor can read what Spectra recorded through eight read-only tools: `search-requests`, `get-request`, `get-trace`, `get-conversation`, `get-costs`, `get-errors`, `get-overview` and `get-trackable`. `get-costs` answers questions such as "How much did we spend in September?", for one model, provider, trackable or tag, broken down by model, provider, trackable, day or month. It needs the `laravel/mcp` package (Laravel 12.41.1 or later), is off by default (`SPECTRA_MCP_ENABLED`), and every tool needs the `viewSpectra` gate. Agents start it with `php artisan mcp:start spectra`; `SPECTRA_MCP_WEB_ENABLED` also serves it over HTTP behind `auth:sanctum`. See [MCP Server](https://spectraphp.com/mcp)
 
 #### Upgrading
 
-- Nothing to do
+- Nothing to do. The MCP server stays off until you install `laravel/mcp` and set `SPECTRA_MCP_ENABLED=true`
 
 ## v4.3.4 - 2026-12-03
 

@@ -43,6 +43,7 @@
         "driftingly/rector-laravel": "^2.0",
         "james-heinrich/getid3": "2.0.x-dev",
         "larastan/larastan": "^3.0",
+        "laravel/mcp": "^1.3",
         "laravel/pint": "^1.14",
         "nunomaduro/collision": "^8.1",
         "openai-php/laravel": "^0.22.0",
@@ -98,6 +99,7 @@
     },
     "suggest": {
         "james-heinrich/getid3": "Required for extracting audio duration from TTS binary responses (minute-based cost calculation)",
+        "laravel/mcp": "Lets coding agents read Spectra's stored AI calls, costs and errors through its MCP server (spectra.mcp.enabled)",
         "openai-php/laravel": "Lets Spectra track calls made through the OpenAI facade and client (OpenAiWatcher)"
     },
     "extra": {

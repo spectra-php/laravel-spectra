@@ -115,7 +115,8 @@ export default defineConfig({
       {
         text: 'Integrations',
         items: [
-          { text: 'OpenTelemetry', link: '/opentelemetry' }
+          { text: 'OpenTelemetry', link: '/opentelemetry' },
+          { text: 'MCP Server', link: '/mcp' }
         ]
       },
       {
