@@ -2,6 +2,16 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v4.4.0 - Unreleased
+
+#### Added
+
+- Dashboard: the top bar shows the installed Spectra version next to the logo, and a badge next to it when a newer release is out, linking to its release notes. The dashboard reads Spectra's public release list from Packagist at most once a day and sends nothing about your app. See [Version](https://spectraphp.com/dashboard#version)
+
+#### Upgrading
+
+- Nothing to do
+
 ## v4.3.4 - 2026-12-03
 
 Updates the bundled pricing catalog from the price feeds (#24).

@@ -951,6 +951,12 @@ export interface LastRebuild {
     to: string | null;
 }
 
+// GET /api/version (VersionResponse).
+export interface VersionResponse {
+    latest: string | null;
+    update_available: boolean;
+}
+
 export interface MaintenanceStatusResponse {
     enabled: boolean;
     can_manage: boolean;

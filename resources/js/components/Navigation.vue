@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router';
 import Logo from '@/components/Logo.vue';
 import { useHelpers } from '@/composables/useHelpers';
 import { useSidebar } from '@/composables/useSidebar';
-import type { AnnotationQueuesResponse, MaintenanceStatusResponse, RecordingResponse } from '@/types/api';
+import type { AnnotationQueuesResponse, MaintenanceStatusResponse, RecordingResponse, VersionResponse } from '@/types/api';
 import type { RefreshView } from '@/types/app';
 
 // The dashboard's frame, as Telescope lays it out: a top bar with the logo
@@ -102,9 +102,29 @@ const toggleRecording = async () => {
     }
 };
 
+// The installed version shows next to the logo at once; whether a newer release
+// is out comes from the server, which asks Packagist at most once a day. A
+// development install has no release number ("dev-main", "4.x-dev"), so it
+// shows as "dev".
+const installedVersion = (() => {
+    const version = window.Spectra.version;
+    if (!/^v?\d+\.\d+\.\d+/.test(version)) return 'dev';
+    return version.startsWith('v') ? version : `v${version}`;
+})();
+const latestVersion = ref<string | null>(null);
+const loadLatestVersion = async () => {
+    try {
+        const data = await apiRequest<VersionResponse>('get', '/version');
+        latestVersion.value = data.update_available ? data.latest : null;
+    } catch {
+        latestVersion.value = null;
+    }
+};
+
 onMounted(() => {
     loadReviews();
     loadRecording();
+    loadLatestVersion();
 });
 watch(() => route.name as string | undefined, (name, previous) => {
     if (name?.startsWith('review') || previous?.startsWith('review')) loadReviews();
@@ -188,6 +208,17 @@ if (typeof window !== 'undefined') {
                 <router-link :to="{ name: 'dashboard' }" class="text-gray-900 dark:text-white" aria-label="Spectra home">
                     <Logo class="w-28 sm:w-32" />
                 </router-link>
+                <span class="badge badge-secondary tabular-nums">{{ installedVersion }}</span>
+                <a
+                    v-if="latestVersion"
+                    :href="`https://github.com/spectra-php/laravel-spectra/releases/tag/${latestVersion}`"
+                    target="_blank"
+                    rel="noopener"
+                    class="badge badge-info hidden sm:inline-flex"
+                    v-tooltip="'Run composer update spectra-php/laravel-spectra'"
+                >
+                    {{ latestVersion }} available
+                </a>
                 <span v-if="recordingPaused" class="badge badge-warning hidden sm:inline-flex">Recording paused</span>
             </div>
 

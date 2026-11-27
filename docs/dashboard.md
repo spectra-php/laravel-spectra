@@ -253,6 +253,13 @@ Anyone who can open the dashboard sees this screen. Running its actions also nee
 
 Every price on the dashboard uses the same format: two decimals from $1 (`$1,234.56`), four decimals below $1 (`$0.0579`, `$0.0007`), and `<$0.0001` for anything smaller. Hover a rounded price to see the exact amount (`$0.00000544`). Spectra stores costs with more precision than it shows; see [Costs](/costs).
 
+<a name="version"></a>
+## Version
+
+The top bar shows the installed Spectra version next to the logo (`v4.3.1`, or `dev` when Spectra is installed from a branch rather than a release). When a newer release is out, a badge next to it says so (`v4.4.0 available`) and links to the release notes. Run `composer update spectra-php/laravel-spectra` to get it.
+
+To know about a new release, the dashboard reads Spectra's public release list from Packagist at most once a day. It sends nothing about your app. When Packagist can't be reached, the version still shows, without the badge.
+
 <a name="dark-mode"></a>
 ## Dark Mode
 

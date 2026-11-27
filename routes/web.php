@@ -59,11 +59,13 @@ use Spectra\Http\Controllers\Api\TagsController;
 use Spectra\Http\Controllers\Api\TracesController;
 use Spectra\Http\Controllers\Api\TrackableRequestsByDateController;
 use Spectra\Http\Controllers\Api\TrackablesController;
+use Spectra\Http\Controllers\Api\VersionController;
 use Spectra\Http\Controllers\DashboardController;
 
 // API Routes
 Route::prefix('api')->group(function () {
     Route::get('/config', ConfigController::class);
+    Route::get('/version', VersionController::class);
     Route::get('/stats', StatsController::class);
     Route::get('/performance', PerformanceController::class);
     Route::get('/alerts', AlertsController::class);
