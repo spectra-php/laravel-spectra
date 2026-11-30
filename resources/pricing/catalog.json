@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-11-29T13:58:36+00:00",
+    "generated_at": "2026-11-30T16:37:22+00:00",
     "providers": {
         "anthropic": {
             "currency": "USD",
@@ -227,7 +227,8 @@
                 "accounts/fireworks/routers/kimi-k3-us": {"display_name":"Kimi K3 (US)","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":450,"output_price":2250,"cached_input_price":45},{"tier":"priority","input_price":562.5,"output_price":2812.5,"cached_input_price":56.25}]},
                 "accounts/fireworks/routers/kimi-k3p1-pro-us": {"display_name":"Kimi K3.1 Pro (US)","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":250,"output_price":1250,"cached_input_price":25},{"tier":"priority","input_price":375,"output_price":1875,"cached_input_price":37.5}]},
                 "accounts/fireworks/models/inkling-2-small": {"display_name":"Inkling 2 Small","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":30,"output_price":100,"cached_input_price":3},{"tier":"priority","input_price":37.5,"output_price":125,"cached_input_price":3.75}]},
-                "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": {"display_name":"Kimi K3.1 Pro Ultra-fast","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":500,"output_price":2500,"cached_input_price":50}]}
+                "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": {"display_name":"Kimi K3.1 Pro Ultra-fast","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":500,"output_price":2500,"cached_input_price":50}]},
+                "accounts/fireworks/models/inkling-2-mini": {"display_name":"Inkling 2 Mini","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":15,"output_price":50,"cached_input_price":1.5},{"tier":"priority","input_price":18.75,"output_price":62.5,"cached_input_price":1.875}]}
             }
         },
         "google": {
