@@ -2,6 +2,16 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v4.3.2 - 2026-11-30
+
+Updates the bundled pricing catalog from the price feeds (#21).
+
+### What's Changed
+
+* Update the pricing catalog by @github-actions[bot] in https://github.com/spectra-php/laravel-spectra/pull/21
+
+**Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.3.1...v4.3.2
+
 ## v4.3.1 - 2026-11-27
 
 Updates the bundled pricing catalog from the price feeds (#20).
