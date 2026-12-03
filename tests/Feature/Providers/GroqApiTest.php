@@ -25,7 +25,7 @@ it('prices prefixed production ids with cached input at half price', function ()
 
     $row = SpectraRequest::query()->sole();
 
-    // GPT OSS 120B: 33 uncached × 15 + 4,608 cached × 7.5 + 1,817 × 60 = 144,075 / 1M cents.
+    // GPT OSS 120B: 33 uncached × 33 + 4,608 cached × 17 + 1,817 × 71 = 208,432 / 1M cents.
     expect($row->provider)->toBe('groq')
         ->and($row->model)->toBe('GPT OSS 120B')
         ->and($row->model_type)->toBe('text')
@@ -34,7 +34,7 @@ it('prices prefixed production ids with cached input at half price', function ()
         ->and($row->completion_tokens)->toBe(1_817)
         ->and($row->reasoning_tokens)->toBe(512)
         ->and($row->pricing_tier)->toBe('standard')
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.144075, 1e-9);
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.208432, 1e-9);
 });
 
 it('reads streamed usage from x_groq.usage', function () {
@@ -62,13 +62,13 @@ it('reads streamed usage from x_groq.usage', function () {
 
     $row = SpectraRequest::query()->sole();
 
-    // GPT OSS 20B: 976 uncached × 7.5 + 1,024 cached × 3.75 + 100 × 30 = 14,160 / 1M cents.
+    // GPT OSS 20B: 976 uncached × 17 + 1,024 cached × 9 + 100 × 36 = 29,408 / 1M cents.
     expect($row->is_streaming)->toBeTrue()
         ->and($row->response['content'])->toBe('Fast inference matters.')
         ->and($row->prompt_tokens)->toBe(2_000)
         ->and($row->cached_tokens)->toBe(1_024)
         ->and($row->completion_tokens)->toBe(100)
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.01416, 1e-9);
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.029408, 1e-9);
 });
 
 it('bills the 10-second minimum when a json transcription has no duration', function () {
@@ -161,11 +161,11 @@ it('bills a flex Responses API call like on-demand', function () {
 
     $row = SpectraRequest::query()->sole();
 
-    // Flex bills like on-demand: 80 × 7.5 + 213 × 30 = 6,990 / 1M cents.
+    // Flex bills like on-demand: 80 × 17 + 213 × 36 = 9,028 / 1M cents.
     expect($row->pricing_tier)->toBe('flex')
         ->and($row->prompt_tokens)->toBe(80)
         ->and($row->completion_tokens)->toBe(213)
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.00699, 1e-12);
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.009028, 1e-12);
 });
 
 it('records a streamed Responses API call from its completed event', function () {
@@ -178,9 +178,9 @@ it('records a streamed Responses API call from its completed event', function ()
 
     $row = SpectraRequest::query()->sole();
 
-    // 80 × 7.5 + 213 × 30 = 6,990 / 1M cents.
+    // 80 × 17 + 213 × 36 = 9,028 / 1M cents.
     expect($row->is_streaming)->toBeTrue()
         ->and($row->response_id)->toBe('resp_streamed')
         ->and($row->response['content'])->toBe('Models learn from examples.')
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.00699, 1e-12);
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.009028, 1e-12);
 });
