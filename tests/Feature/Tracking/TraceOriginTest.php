@@ -135,6 +135,9 @@ it('caps the origin at the column length', function () {
 });
 
 it('stores the start time to the millisecond and the origin', function () {
+    // The call finishes a second after it starts: a latency of weeks would
+    // overflow the latency_ms column on PostgreSQL and the row would not be saved.
+    $this->travelTo(Date::parse('2026-11-03 10:15:31.400'));
     app(TraceOrigin::class)->startCommand('reports:send');
 
     $context = new RequestContext([
