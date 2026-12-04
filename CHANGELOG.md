@@ -2,7 +2,9 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
-## v4.4.0 - Unreleased
+## v4.4.0 - 2026-12-04
+
+Spectra 4.4 adds an MCP server for coding agents and shows the installed version in the dashboard. Run `composer update spectra-php/laravel-spectra` to get it.
 
 #### Added
 
