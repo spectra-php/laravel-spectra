@@ -69,4 +69,5 @@ You can add more providers by creating a custom provider class. See [Custom Prov
 - **User attribution.** Requests are linked to the authenticated user automatically, or you can assign them to any Eloquent model.
 - **Saving records your way.** Save them during the request, after the response is sent, or in a queued job, depending on your latency needs.
 - **OpenTelemetry integration.** Export AI request traces to any OpenTelemetry backend, so they sit next to the rest of your monitoring.
+- **MCP server.** Coding agents such as Claude Code and Cursor can read your requests, traces, costs and errors through Spectra's read-only [MCP server](/mcp).
 - **Extensible.** Add a custom provider by writing a handler class and registering it in the configuration.
