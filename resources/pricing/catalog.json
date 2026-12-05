@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-12-03T04:39:21+00:00",
+    "generated_at": "2026-12-05T14:01:52+00:00",
     "providers": {
         "anthropic": {
             "currency": "USD",
@@ -229,7 +229,8 @@
                 "accounts/fireworks/routers/kimi-k3p1-pro-us": {"display_name":"Kimi K3.1 Pro (US)","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":250,"output_price":1250,"cached_input_price":25},{"tier":"priority","input_price":375,"output_price":1875,"cached_input_price":37.5}]},
                 "accounts/fireworks/models/inkling-2-small": {"display_name":"Inkling 2 Small","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":30,"output_price":100,"cached_input_price":3},{"tier":"priority","input_price":37.5,"output_price":125,"cached_input_price":3.75}]},
                 "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": {"display_name":"Kimi K3.1 Pro Ultra-fast","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":500,"output_price":2500,"cached_input_price":50}]},
-                "accounts/fireworks/models/inkling-2-mini": {"display_name":"Inkling 2 Mini","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":15,"output_price":50,"cached_input_price":1.5},{"tier":"priority","input_price":18.75,"output_price":62.5,"cached_input_price":1.875}]}
+                "accounts/fireworks/models/inkling-2-mini": {"display_name":"Inkling 2 Mini","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":15,"output_price":50,"cached_input_price":1.5},{"tier":"priority","input_price":18.75,"output_price":62.5,"cached_input_price":1.875}]},
+                "accounts/fireworks/routers/glm-5p3-flash-us": {"display_name":"GLM 5.3 Flash (US)","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":22.5,"output_price":75,"cached_input_price":4.5},{"tier":"priority","input_price":28.125,"output_price":93.75,"cached_input_price":5.625}]}
             }
         },
         "google": {
@@ -572,7 +573,8 @@
                 "meta-models/Muse-Glimmer-30B": {"display_name":"Muse Glimmer 30B","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":35,"output_price":150,"cached_input_price":4}]},
                 "ricursive-ai/Ripple-65B-Preview": {"display_name":"Ripple 65B Preview","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":20,"output_price":60,"cached_input_price":2}]},
                 "tencent/Hy4": {"display_name":"Hy4","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":83,"output_price":250,"cached_input_price":4.2}]},
-                "thinkingmachines/Inkling-2-Small": {"display_name":"Inkling 2 Small","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":30,"output_price":100,"cached_input_price":3}]}
+                "thinkingmachines/Inkling-2-Small": {"display_name":"Inkling 2 Small","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":30,"output_price":100,"cached_input_price":3}]},
+                "stepfun-ai/Step-5": {"display_name":"Step 5","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":100,"output_price":270,"cached_input_price":10}]}
             }
         },
         "xai": {
