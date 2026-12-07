@@ -2,6 +2,16 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v4.4.1 - 2026-12-07
+
+Updates the bundled pricing catalog from the price feeds (#25).
+
+### What's Changed
+
+* Update the pricing catalog by @github-actions[bot] in https://github.com/spectra-php/laravel-spectra/pull/25
+
+**Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.4.0...v4.4.1
+
 ## v4.4.0 - 2026-12-04
 
 Spectra 4.4 adds an MCP server for coding agents and shows the installed version in the dashboard. Run `composer update spectra-php/laravel-spectra` to get it.
