@@ -2,13 +2,23 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v4.4.2 - 2026-12-09
+
+Updates the bundled pricing catalog from the price feeds (#27).
+
+### What's Changed
+
+* Update the pricing catalog by @github-actions\[bot\] in https://github.com/spectra-php/laravel-spectra/pull/27
+
+**Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.4.1...v4.4.2
+
 ## v4.4.1 - 2026-12-07
 
 Updates the bundled pricing catalog from the price feeds (#25).
 
 ### What's Changed
 
-* Update the pricing catalog by @github-actions[bot] in https://github.com/spectra-php/laravel-spectra/pull/25
+* Update the pricing catalog by @github-actions\[bot\] in https://github.com/spectra-php/laravel-spectra/pull/25
 
 **Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.4.0...v4.4.1
 
@@ -31,7 +41,7 @@ Updates the bundled pricing catalog from the price feeds (#24).
 
 ### What's Changed
 
-* Update the pricing catalog by @github-actions[bot] in https://github.com/spectra-php/laravel-spectra/pull/24
+* Update the pricing catalog by @github-actions\[bot\] in https://github.com/spectra-php/laravel-spectra/pull/24
 
 **Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.3.3...v4.3.4
 
@@ -41,7 +51,7 @@ Updates the bundled pricing catalog from the price feeds (#22).
 
 ### What's Changed
 
-* Update the pricing catalog by @github-actions[bot] in https://github.com/spectra-php/laravel-spectra/pull/22
+* Update the pricing catalog by @github-actions\[bot\] in https://github.com/spectra-php/laravel-spectra/pull/22
 
 **Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.3.2...v4.3.3
 
@@ -51,7 +61,7 @@ Updates the bundled pricing catalog from the price feeds (#21).
 
 ### What's Changed
 
-* Update the pricing catalog by @github-actions[bot] in https://github.com/spectra-php/laravel-spectra/pull/21
+* Update the pricing catalog by @github-actions\[bot\] in https://github.com/spectra-php/laravel-spectra/pull/21
 
 **Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.3.1...v4.3.2
 
@@ -61,7 +71,7 @@ Updates the bundled pricing catalog from the price feeds (#20).
 
 ### What's Changed
 
-* Update the pricing catalog by @github-actions[bot] in https://github.com/spectra-php/laravel-spectra/pull/20
+* Update the pricing catalog by @github-actions\[bot\] in https://github.com/spectra-php/laravel-spectra/pull/20
 
 **Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.3.0...v4.3.1
 
@@ -125,7 +135,7 @@ Updates the bundled pricing catalog from the providers' pricing pages (#17).
 
 ### What's Changed
 
-* Update the pricing catalog by @github-actions[bot] in https://github.com/spectra-php/laravel-spectra/pull/17
+* Update the pricing catalog by @github-actions\[bot\] in https://github.com/spectra-php/laravel-spectra/pull/17
 
 **Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.1.1...v4.1.2
 
@@ -135,11 +145,11 @@ Updates the bundled pricing catalog from the providers' pricing pages (#15).
 
 ### What's Changed
 
-* Update the pricing catalog by @github-actions[bot] in https://github.com/spectra-php/laravel-spectra/pull/15
+* Update the pricing catalog by @github-actions\[bot\] in https://github.com/spectra-php/laravel-spectra/pull/15
 
 ### New Contributors
 
-* @github-actions[bot] made their first contribution in https://github.com/spectra-php/laravel-spectra/pull/15
+* @github-actions\[bot\] made their first contribution in https://github.com/spectra-php/laravel-spectra/pull/15
 
 **Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.1.0...v4.1.1
 
