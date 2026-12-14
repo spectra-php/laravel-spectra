@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-12-12T20:27:25+00:00",
+    "generated_at": "2026-12-14T22:00:01+00:00",
     "providers": {
         "anthropic": {
             "currency": "USD",
@@ -246,7 +246,11 @@
                 "accounts/fireworks/routers/kimi-k3p1-pro-spot": {"display_name":"Kimi K3.1 Pro Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":100,"output_price":500,"cached_input_price":10}]},
                 "accounts/fireworks/routers/kimi-k3p1-pro-us-spot": {"display_name":"Kimi K3.1 Pro Spot (US)","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":125,"output_price":625,"cached_input_price":12.5}]},
                 "accounts/fireworks/routers/muse-spark-open-spot": {"display_name":"Muse Spark Open Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":62.5,"output_price":212.5,"cached_input_price":7.5}]},
-                "accounts/fireworks/routers/qwen4-max-spot": {"display_name":"Qwen4 Max Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":75,"output_price":225,"cached_input_price":3.75}]}
+                "accounts/fireworks/routers/qwen4-max-spot": {"display_name":"Qwen4 Max Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":75,"output_price":225,"cached_input_price":3.75}]},
+                "accounts/fireworks/models/nemotron-3-ultra-nvfp4": {"display_name":"Nemotron 3 Ultra 550B A55B","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":60,"output_price":240,"cached_input_price":12},{"tier":"priority","input_price":75,"output_price":300,"cached_input_price":15}]},
+                "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b": {"display_name":"Nemotron 3.5 Lightning 30B A3B","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":5,"output_price":20,"cached_input_price":1},{"tier":"priority","input_price":6.25,"output_price":25,"cached_input_price":1.25}]},
+                "accounts/fireworks/routers/nemotron-3-ultra-nvfp4-spot": {"display_name":"Nemotron 3 Ultra 550B A55B Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":30,"output_price":120,"cached_input_price":6}]},
+                "accounts/fireworks/routers/nemotron-lightning-3p5-30b-a3b-spot": {"display_name":"Nemotron 3.5 Lightning 30B A3B Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":2.5,"output_price":10,"cached_input_price":0.5}]}
             }
         },
         "google": {
