@@ -69,6 +69,8 @@ Prices are kept current from LiteLLM's cost map with `composer pricing-sync`. A 
 - OpenAI price catalog, in US cents per 1M tokens (or per unit).
 - Prices checked against https://developers.openai.com/api/docs/pricing and the model pages on 2026-10-15; cache-write rates, GPT-6 Rosalind and GPT-6 Astra for Law re-checked on 2026-11-04.
 - `priority` holds Fast mode prices (OpenAI renamed Priority processing to Fast mode on 2026-07-30).
+- `ultrafast` prices are added by hand: the feed's tiers don't include it. GPT-6.2 Astra and Sol are at a promotional 3x standard until 2027-02-28 and 6x from 2027-03-01 (`since` rows). Checked on 2026-12-17.
+- GPT-5.6 Sol was at a promotional $4 / $20 until 2026-11-30; the `since` rows hold the regular $5 / $30 from 2026-12-01. The sync couldn't apply the increase, because the new input price equals the old cache write price and so looked like a column mix-up. Checked on 2026-12-17.
 - Cache writes (GPT-5.6 and later): `cache_write_5m_price` holds the 30m rate (1.25x input) and `cache_write_1h_price` the 12h rate (2.5x input, Responses API only). Both are total write rates, not surcharges. The usage splits writes by lifetime (`ttl_30m_tokens`, `ttl_12h_tokens`).
 - Long context: prompts over 272K input tokens are billed at 2x input and 1.5x output for the whole request (`above_input_tokens: 272000`). For the GPT-6 and GPT-5.6 families the cache rates double too ("2x input and cache rates"). For GPT-5.5 and GPT-5.4 OpenAI only states "2x input and 1.5x output", so their cached rate stays the short-context rate.
 - Regional (data residency) endpoints add 10% for models released on or after 2026-03-05. That uplift is not applied here.

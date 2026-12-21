@@ -2,6 +2,14 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v4.4.5 - 2026-12-21
+
+#### Fixed
+
+- OpenAI: `gpt-5.6-sol` was still billed at its promotional price ($4 / $20) after the promotion ended on November 30, 2026. Requests from December 1 bill at $5 / $30, with the batch, flex, priority, cache and above-272K prices to match
+- OpenAI: Ultrafast requests on `gpt-6.2-astra` and `gpt-6.2-sol` were billed at the standard price. They now bill at the Ultrafast price ($24 / $120 and $6 / $30), and from March 1, 2027 at the regular Ultrafast price ($48 / $240 and $12 / $60)
+- `spectra:pricing-sync` reads OpenAI's 12-hour cache write price, which it left out, so 12-hour writes on models added from the feed were billed at the 30-minute price (half)
+
 ## v4.4.4 - 2026-12-15
 
 Updates the bundled pricing catalog from the price feeds (#29).

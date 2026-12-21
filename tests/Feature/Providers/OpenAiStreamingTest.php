@@ -61,13 +61,13 @@ it('bills the 12h cache writes of a responses stream at the 12h rate', function 
 
     $row = SpectraRequest::query()->sole();
 
-    // gpt-5.6-sol standard: in 400, cached 40, 30m write 500, 12h write 1000, out 2000.
+    // gpt-5.6-sol standard: in 500, cached 50, 30m write 625, 12h write 1250, out 3000.
     // Uncached input = 5000 - 1000 cached - 3000 written = 1000.
-    // (1000*400 + 1000*40 + 1000*500 + 2000*1000 + 300*2000) / 1M = 3.54
+    // (1000*500 + 1000*50 + 1000*625 + 2000*1250 + 300*3000) / 1M = 4.575
     expect($row->is_streaming)->toBeTrue()
         ->and($row->pricing_tier)->toBe('standard')
         ->and($row->cache_write_tokens)->toBe(3000)
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(3.54, 1e-9);
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(4.575, 1e-9);
 });
 
 it('records the usage of a responses stream that ends incomplete', function () {

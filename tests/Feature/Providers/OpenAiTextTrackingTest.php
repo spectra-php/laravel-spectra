@@ -23,9 +23,9 @@ it('bills chat completion cache reads and writes at the tier OpenAI served, not 
 
     $row = SpectraRequest::query()->sole();
 
-    // gpt-5.6-sol standard: in 400, cached 40, cache write 500, out 2000.
+    // gpt-5.6-sol standard: in 500, cached 50, cache write 625, out 3000.
     // Uncached input = 12000 - 8000 cached - 3000 written = 1000.
-    // (1000*400 + 8000*40 + 3000*500 + 900*2000) / 1M = 4.02
+    // (1000*500 + 8000*50 + 3000*625 + 900*3000) / 1M = 5.475
     expect($row->provider)->toBe('openai')
         ->and($row->model)->toBe('GPT-5.6 Sol')
         ->and($row->model_type)->toBe('text')
@@ -36,7 +36,7 @@ it('bills chat completion cache reads and writes at the tier OpenAI served, not 
         ->and($row->cache_write_tokens)->toBe(3000)
         ->and($row->reasoning_tokens)->toBe(600)
         ->and($row->finish_reason)->toBe('stop')
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(4.02, 1e-9);
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(5.475, 1e-9);
 });
 
 it('uses the tier from the response when the request named none', function () {
@@ -46,9 +46,9 @@ it('uses the tier from the response when the request named none', function () {
 
     $row = SpectraRequest::query()->sole();
 
-    // gpt-5.6-sol priority (Fast): in 800, cached 80, cache write 1000, out 4000.
+    // gpt-5.6-sol priority (Fast): in 1000, cached 100, cache write 1250, out 6000.
     // Uncached input = 20000 - 15000 - 4000 = 1000; reasoning is inside the 1500 output.
-    // (1000*800 + 15000*80 + 4000*1000 + 1500*4000) / 1M = 12.0
+    // (1000*1000 + 15000*100 + 4000*1250 + 1500*6000) / 1M = 16.5
     expect($row->pricing_tier)->toBe('priority')
         ->and($row->response_id)->toBe('resp_0a1b2c3d4e5f60718293a4b5c6d7e8f9')
         ->and($row->prompt_tokens)->toBe(20000)
@@ -57,7 +57,7 @@ it('uses the tier from the response when the request named none', function () {
         ->and($row->cache_write_tokens)->toBe(4000)
         ->and($row->reasoning_tokens)->toBe(1000)
         ->and($row->reasoning_effort)->toBe('medium')
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(12.0, 1e-9);
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(16.5, 1e-9);
 });
 
 it('bills cache writes kept for 12 hours at the 12h rate and the rest at the 30m rate', function () {
@@ -72,11 +72,30 @@ it('bills cache writes kept for 12 hours at the 12h rate and the rest at the 30m
 
     $row = SpectraRequest::query()->sole();
 
-    // gpt-5.6-sol priority (Fast): in 800, cached 80, 30m write 1000, 12h write 2000, out 4000.
+    // gpt-5.6-sol priority (Fast): in 1000, cached 100, 30m write 1250, 12h write 2500, out 6000.
     // Uncached input = 20000 - 15000 - 4000 = 1000.
-    // (1000*800 + 15000*80 + 1000*1000 + 3000*2000 + 1500*4000) / 1M = 15.0
+    // (1000*1000 + 15000*100 + 1000*1250 + 3000*2500 + 1500*6000) / 1M = 20.25
     expect($row->cache_write_tokens)->toBe(4000)
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(15.0, 1e-9);
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(20.25, 1e-9);
+});
+
+it('bills a request served at the ultrafast tier at the ultrafast price', function () {
+    // The promotional price ends on 2027-02-28.
+    $this->travelTo('2026-12-17');
+    $response = $this->loadMockResponse('openai/response_cache_writes_priority.json');
+    $response['model'] = 'gpt-6.2-sol';
+    $response['service_tier'] = 'ultrafast';
+    Http::fake(['api.openai.com/*' => Http::response($response)]);
+
+    Http::post('https://api.openai.com/v1/responses', ['model' => 'gpt-6.2-sol', 'service_tier' => 'ultrafast', 'input' => 'Check the contract.']);
+
+    $row = SpectraRequest::query()->sole();
+
+    // gpt-6.2-sol ultrafast: in 600, cached 30, cache write 750, out 3000.
+    // Uncached input = 20000 - 15000 - 4000 = 1000.
+    // (1000*600 + 15000*30 + 4000*750 + 1500*3000) / 1M = 8.55
+    expect($row->pricing_tier)->toBe('ultrafast')
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(8.55, 1e-9);
 });
 
 it('falls back to the requested tier when the response has none', function () {
@@ -88,10 +107,10 @@ it('falls back to the requested tier when the response has none', function () {
 
     $row = SpectraRequest::query()->sole();
 
-    // gpt-5.6-sol flex: in 200, cached 20, cache write 250, out 1000.
-    // (1000*200 + 8000*20 + 3000*250 + 900*1000) / 1M = 2.01
+    // gpt-5.6-sol flex: in 250, cached 25, cache write 312.5, out 1500.
+    // (1000*250 + 8000*25 + 3000*312.5 + 900*1500) / 1M = 2.7375
     expect($row->pricing_tier)->toBe('flex')
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(2.01, 1e-9);
+        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(2.7375, 1e-9);
 });
 
 it('prices prompts over 272K tokens at the long-context rates', function () {
