@@ -40,6 +40,27 @@ it('reads the tier and the long-prompt threshold from the field names', function
     ]);
 });
 
+it('reads the 12-hour cache write as the longer write rate, per tier and threshold', function () {
+    $feed = new LiteLlmFeed(['gpt-x' => [
+        'litellm_provider' => 'openai',
+        'mode' => 'chat',
+        'input_cost_per_token' => 1e-6,
+        'output_cost_per_token' => 4e-6,
+        'cache_creation_input_token_cost' => 1.25e-6,
+        'cache_creation_input_token_cost_above_12hr' => 2.5e-6,
+        'input_cost_per_token_above_272k_tokens_priority' => 4e-6,
+        'output_cost_per_token_above_272k_tokens_priority' => 1.2e-5,
+        'cache_creation_input_token_cost_above_272k_tokens_priority' => 5e-6,
+        'cache_creation_input_token_cost_above_12hr_above_272k_tokens_priority' => 1e-5,
+    ]]);
+
+    $rows = collect($feed->rows(FakeCatalogs::openai()));
+
+    // USD per token × 1,000,000 = USD per 1M tokens.
+    expect($rows->firstWhere('tier', 'standard'))->toMatchArray(['cache_write_5m' => 1.25, 'cache_write_1h' => 2.5])
+        ->and($rows->firstWhere('tier', 'priority'))->toMatchArray(['above_input_tokens' => 272_000, 'cache_write_5m' => 5.0, 'cache_write_1h' => 10.0]);
+});
+
 it('strips the provider prefix from a model id', function () {
     $feed = new LiteLlmFeed([
         'openai/gpt-y' => ['litellm_provider' => 'openai', 'mode' => 'chat', 'input_cost_per_token' => 3e-7, 'output_cost_per_token' => 1.2e-6],

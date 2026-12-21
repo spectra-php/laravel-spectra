@@ -53,12 +53,14 @@ class LiteLlmFeed
         'cerebras' => ['providers' => ['cerebras'], 'prefix' => 'cerebras/'],
     ];
 
-    /** LiteLLM token price field => the row field the mapper reads. The 1-hour cache write comes first: its name starts like the 5-minute one. */
+    /** LiteLLM token price field => the row field the mapper reads. The longer cache writes come first: their names start like the 5-minute one. */
     protected const TOKEN_FIELDS = [
         'input_cost_per_token' => 'input',
         'output_cost_per_token' => 'output',
         'cache_read_input_token_cost' => 'cached_input',
         'cache_creation_input_token_cost_above_1hr' => 'cache_write_1h',
+        // OpenAI's 12-hour write: the catalog keeps the longer write rate in one field.
+        'cache_creation_input_token_cost_above_12hr' => 'cache_write_1h',
         'cache_creation_input_token_cost' => 'cache_write_5m',
         'input_cost_per_audio_token' => 'audio_input',
         'output_cost_per_audio_token' => 'audio_output',
