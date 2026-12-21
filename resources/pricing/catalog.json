@@ -257,8 +257,7 @@
                 "accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot": {"display_name":"DeepSeek V4.1 Flash 1214 Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":7.5,"output_price":30,"cached_input_price":0.15}]},
                 "accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast": {"display_name":"DeepSeek V4.1 Flash 1214 Ultra-fast","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":37.5,"output_price":150,"cached_input_price":0.75}]},
                 "accounts/fireworks/routers/deepseek-v4p1-flash-1214-us": {"display_name":"DeepSeek V4.1 Flash 1214 (US)","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":18.75,"output_price":75,"cached_input_price":0.375},{"tier":"priority","input_price":23.4375,"output_price":93.75,"cached_input_price":0.46875}]},
-                "accounts/fireworks/routers/deepseek-v4p1-flash-1214-us-spot": {"display_name":"DeepSeek V4.1 Flash 1214 Spot (US)","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":9.375,"output_price":37.5,"cached_input_price":0.1875}]},
-                "accounts/fireworks/routers/glm-5p3-flash-ultrafast": {"display_name":"GLM 5.3 Flash Ultra-fast","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":15,"output_price":50,"cached_input_price":3}]}
+                "accounts/fireworks/routers/deepseek-v4p1-flash-1214-us-spot": {"display_name":"DeepSeek V4.1 Flash 1214 Spot (US)","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":9.375,"output_price":37.5,"cached_input_price":0.1875}]}
             }
         },
         "google": {
