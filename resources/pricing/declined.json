@@ -2,6 +2,7 @@
     "deepinfra|nvidia/NVIDIA-Nemotron-3.5-Lightning|standard|cached_input_price": 4.0,
     "falai|fal-ai/imagen4/preview|standard|price_per_unit": 3.98,
     "falai|fal-ai/recraft/v3/text-to-image|standard|price_per_unit": 3.98,
+    "fireworks|accounts/fireworks/routers/glm-5p3-flash-ultrafast|model": null,
     "google|deep-research-max-preview-04-2026|model": null,
     "google|deep-research-preview-04-2026|model": null,
     "google|gemini-flash-latest|model": null,
