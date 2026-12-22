@@ -201,6 +201,7 @@ describe('on the dashboard', function () {
     });
 
     it('keeps an evaluation on the list however often another one runs', function () {
+        $this->freezeSecond();
         $run = fn (string $evaluation, int $minutesAgo) => SpectraEvalRun::query()->create([
             'evaluation' => $evaluation, 'dataset' => 'capitals', 'status' => EvalRunStatus::Completed,
             'example_count' => 1, 'error_count' => 0, 'started_at' => now()->subMinutes($minutesAgo),
