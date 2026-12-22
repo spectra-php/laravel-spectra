@@ -2,9 +2,9 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
-## v4.4.6 - Unreleased
+## v4.4.6 - 2026-12-22
 
-A review of the whole package. It corrects numbers that were wrong in some reports, keeps your app running in more cases where recording fails, and checks command and API input before acting on it.
+A review of the whole package. It corrects numbers that were wrong in some reports, keeps your app running in more cases where recording fails, and checks command and API input before acting on it. Run `composer update spectra-php/laravel-spectra` to get it.
 
 #### Changed
 
