@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Spectra\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
+use Spectra\Enums\ScoreType;
 use Spectra\Evaluations\Evaluation;
 use Spectra\Models\SpectraEvalResult;
 use Spectra\Support\Evaluations\EvaluationRunner;
@@ -38,9 +40,17 @@ class EvalCommand extends Command
             return self::FAILURE;
         }
 
+        $validator = Validator::make($this->options(), ['limit' => ['nullable', 'integer', 'min:1']]);
+
+        if ($validator->fails()) {
+            $this->components->error($validator->errors()->first());
+
+            return self::FAILURE;
+        }
+
         /** @var Evaluation $evaluation */
         $evaluation = $this->laravel->make($class);
-        $limit = $this->option('limit') !== null ? (int) $this->option('limit') : null;
+        $limit = filled($this->option('limit')) ? (int) $this->option('limit') : null;
 
         $this->components->info("Running {$evaluation->name()} over {$evaluation->dataset()}.");
         $bar = $this->output->createProgressBar();
@@ -59,10 +69,10 @@ class EvalCommand extends Command
 
         $this->table(['Score', 'Result', 'Examples'], collect($run->summary ?? [])->map(fn (array $score, string $name) => [
             $name,
-            match ($score['type']) {
-                'boolean' => round(($score['average'] ?? 0) * 100, 1).'% yes',
-                'numeric' => (string) $score['average'],
-                default => collect($score['labels'] ?? [])->map(fn (int $count, string $label) => "{$label} {$count}")->implode(', '),
+            match (ScoreType::from($score['type'])) {
+                ScoreType::Boolean => round(($score['average'] ?? 0) * 100, 1).'% yes',
+                ScoreType::Numeric => (string) $score['average'],
+                ScoreType::Categorical => collect($score['labels'] ?? [])->map(fn (int $count, string $label) => "{$label} {$count}")->implode(', '),
             },
             $score['count'],
         ])->values()->all());

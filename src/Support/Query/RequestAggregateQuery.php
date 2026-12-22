@@ -343,14 +343,9 @@ class RequestAggregateQuery
     /**
      * Select the totals of a group of calls (a trace, a conversation): calls,
      * failures, cost (2xx only), tokens, first and last start, and duration.
-     *
-     * A call ends at its start plus its latency (completed_at is stored to the
-     * second), and rows saved before started_at existed start at created_at.
      */
     public function callTotals(): self
     {
-        $start = $this->epochMilliseconds('COALESCE(started_at, created_at)');
-
         return $this
             ->countAs('request_count')
             ->failedCount()
@@ -358,7 +353,7 @@ class RequestAggregateQuery
             ->tokenSum('tokens')
             ->selectRaw('MIN(COALESCE(started_at, created_at)) as first_started_at')
             ->selectRaw('MAX(COALESCE(started_at, created_at)) as last_started_at')
-            ->aggregate("COALESCE(MAX({$start} + COALESCE(latency_ms, 0)) - MIN({$start}), 0)", 'duration_ms', 'float')
+            ->aggregate(DurationSql::ofCalls($this->driver()), 'duration_ms', 'float')
             ->aggregate('COUNT(DISTINCT model)', 'model_count', 'integer');
     }
 
@@ -626,19 +621,20 @@ class RequestAggregateQuery
      * Build the milliseconds since the Unix epoch of a date expression,
      * keeping its fraction.
      *
-     * Each driver spells this differently.
-     *
      * @param  literal-string  $expression
      * @return literal-string
      */
     protected function epochMilliseconds(string $expression): string
     {
-        return match ($this->query->getModel()->getConnection()->getDriverName()) {
-            'sqlite' => "((julianday({$expression}) - 2440587.5) * 86400000.0)",
-            'pgsql' => "(EXTRACT(EPOCH FROM {$expression}) * 1000)",
-            'sqlsrv' => "CAST(DATEDIFF_BIG(millisecond, '1970-01-01', {$expression}) AS FLOAT)",
-            default => "(UNIX_TIMESTAMP({$expression}) * 1000)",
-        };
+        return DurationSql::epochMilliseconds($this->driver(), $expression);
+    }
+
+    /**
+     * Get the name of the database driver the requests are on.
+     */
+    private function driver(): string
+    {
+        return $this->query->getModel()->getConnection()->getDriverName();
     }
 
     /**

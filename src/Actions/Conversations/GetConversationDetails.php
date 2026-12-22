@@ -11,6 +11,7 @@ use Spectra\Actions\Requests\BuildModelBreakdown;
 use Spectra\Actions\Scores\GetScores;
 use Spectra\Actions\Trackables\ResolveSoleTrackable;
 use Spectra\Data\Responses\ConversationDetailsResponse;
+use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraTag;
 use Spectra\Support\MessageTextExtractor;
@@ -113,7 +114,7 @@ class GetConversationDetails
                 /** @var SpectraRequest $first */
                 $first = $turnCalls->first();
                 $transcriptCalls = $this->pickTranscriptCalls(
-                    $turnCalls->filter(fn (SpectraRequest $call) => in_array($call->model_type, ['text', null], true)),
+                    $turnCalls->filter(fn (SpectraRequest $call) => in_array($call->model_type, [ModelType::Text->value, null], true)),
                 );
 
                 return [

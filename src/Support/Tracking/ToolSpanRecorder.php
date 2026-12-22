@@ -102,6 +102,11 @@ class ToolSpanRecorder
      */
     public function toolWrapped(string $traceId, string $name, ?string $id): void
     {
+        // Only read when the calls record their tools themselves.
+        if (! config('spectra.tracking.tool_spans', false)) {
+            return;
+        }
+
         if ($id !== null) {
             $this->recorded[$traceId][$id] = true;
         } else {

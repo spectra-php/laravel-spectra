@@ -407,9 +407,8 @@ class SpectraDailyStat extends Model
             $query->model($model);
         }
 
-        if ($trackable) {
-            $query->forTrackable($trackable);
-        }
+        // A tracked call has a row of its own and is in the global row: read one or the other.
+        $trackable ? $query->forTrackable($trackable) : $query->global();
 
         if ($modelType !== null) {
             $query->modelType($modelType);
@@ -495,9 +494,8 @@ class SpectraDailyStat extends Model
             $query->provider($provider);
         }
 
-        if ($trackable) {
-            $query->forTrackable($trackable);
-        }
+        // A tracked call has a row of its own and is in the global row: read one or the other.
+        $trackable ? $query->forTrackable($trackable) : $query->global();
 
         return $query->get()->map(fn (self $row) => [
             'date' => $row->date->format('Y-m-d'),
@@ -529,9 +527,8 @@ class SpectraDailyStat extends Model
             ->groupBy('provider')
             ->orderByDesc('requests');
 
-        if ($trackable) {
-            $query->forTrackable($trackable);
-        }
+        // A tracked call has a row of its own and is in the global row: read one or the other.
+        $trackable ? $query->forTrackable($trackable) : $query->global();
 
         return $query->get()->map(fn (self $row) => [
             'provider' => $row->provider,
@@ -566,9 +563,8 @@ class SpectraDailyStat extends Model
             $query->provider($provider);
         }
 
-        if ($trackable) {
-            $query->forTrackable($trackable);
-        }
+        // A tracked call has a row of its own and is in the global row: read one or the other.
+        $trackable ? $query->forTrackable($trackable) : $query->global();
 
         return $query->get()->map(fn (self $row) => [
             'provider' => $row->provider,

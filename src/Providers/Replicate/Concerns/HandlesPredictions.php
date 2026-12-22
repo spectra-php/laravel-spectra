@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\Replicate\Concerns;
 
-use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
+use Spectra\Concerns\ExtractsModelField;
 use Spectra\Concerns\MatchesParametricEndpoints;
+use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
 use Spectra\Support\Pricing\PricingLookup;
-use Throwable;
 
 /**
  * What every Replicate prediction handler shares: the prediction endpoints,
@@ -23,6 +25,7 @@ use Throwable;
  */
 trait HandlesPredictions
 {
+    use ExtractsModelField;
     use MatchesParametricEndpoints;
 
     /**
@@ -55,16 +58,6 @@ trait HandlesPredictions
         $status = $responseData['status'] ?? null;
 
         return ! is_string($status) || in_array($status, ['starting', 'processing'], true);
-    }
-
-    /**
-     * Get the model a Replicate prediction reports.
-     *
-     * @param  array<string, mixed>  $response
-     */
-    public function extractModelFromResponse(array $response): ?string
-    {
-        return filled($response['model'] ?? null) ? $response['model'] : null;
     }
 
     /**
@@ -142,8 +135,8 @@ trait HandlesPredictions
     }
 
     /**
-     * Get the kind of output a prediction produced: 'text', 'image' or
-     * 'video', or null when it can't tell (the first handler then takes it).
+     * Get the ModelType value of what a prediction produced (text, image or
+     * video), or null when it can't tell (the first handler then takes it).
      *
      * Token counts mean text. Otherwise the catalog type of the model wins,
      * then the file extension of the output URLs, then the output shape.
@@ -159,13 +152,13 @@ trait HandlesPredictions
         $metrics = is_array($data['metrics'] ?? null) ? $data['metrics'] : [];
 
         if (isset($metrics['input_token_count']) || isset($metrics['output_token_count'])) {
-            return 'text';
+            return ModelType::Text->value;
         }
 
         $model = $this->extractModelFromResponse($data);
         $catalogType = $model !== null ? app(PricingLookup::class)->getModelType('replicate', $model) : null;
 
-        if (in_array($catalogType, ['text', 'image', 'video'], true)) {
+        if (in_array($catalogType, [ModelType::Text->value, ModelType::Image->value, ModelType::Video->value], true)) {
             return $catalogType;
         }
 
@@ -178,14 +171,14 @@ trait HandlesPredictions
         }
 
         if (! $this->isUrl($first)) {
-            return 'text';
+            return ModelType::Text->value;
         }
 
         return match ($this->fileKind($first)) {
-            'video' => 'video',
-            'image' => 'image',
+            'video' => ModelType::Video->value,
+            'image' => ModelType::Image->value,
             // Unknown files: a list is most often images, a single file video.
-            default => is_array($output) ? 'image' : null,
+            default => is_array($output) ? ModelType::Image->value : null,
         };
     }
 
@@ -247,16 +240,8 @@ trait HandlesPredictions
     /**
      * Parse a prediction timestamp, or return null when it is blank or invalid.
      */
-    protected function timestamp(mixed $value): ?CarbonImmutable
+    protected function timestamp(mixed $value): ?CarbonInterface
     {
-        if (blank($value)) {
-            return null;
-        }
-
-        try {
-            return CarbonImmutable::parse($value);
-        } catch (Throwable) {
-            return null;
-        }
+        return filled($value) ? rescue(fn () => Date::parse($value), report: false) : null;
     }
 }

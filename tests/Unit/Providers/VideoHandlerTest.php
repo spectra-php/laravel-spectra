@@ -9,7 +9,7 @@ use Spectra\Providers\OpenAI\Handlers\VideoHandler;
  * unfinished jobs it skips, and the duration, expiry and generation time it
  * reads from a job.
  */
-it('video handler does not match /v1/videos/{id}/content endpoint', function () {
+it('leaves the /v1/videos/{id}/content download untracked', function () {
     $handler = new VideoHandler;
 
     expect($handler->matchesEndpoint('/v1/videos/video_abc123/content'))->toBeFalse();

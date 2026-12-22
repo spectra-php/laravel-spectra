@@ -62,7 +62,7 @@ class GetDashboardStats
             request_trend: $trend,
             latency_by_model_type: $byType->map(fn (stdClass $row) => [
                 'model_type' => (string) ($row->model_type ?? 'unknown'),
-                'label' => $this->label($row->model_type),
+                'label' => ModelType::labelFor($row->model_type),
                 'count' => (int) $row->requests,
                 'avg_latency' => (float) ($row->latency ?? 0),
             ])->values()->all(),
@@ -70,13 +70,5 @@ class GetDashboardStats
                 ? $byType->mapWithKeys(fn (stdClass $row) => [(string) ($row->model_type ?? 'unknown') => (float) $row->cost])->all()
                 : null,
         );
-    }
-
-    /**
-     * Get a model type's display label.
-     */
-    private function label(mixed $type): string
-    {
-        return is_string($type) && filled($type) ? (ModelType::tryFrom($type)?->label() ?? $type) : 'Unknown';
     }
 }

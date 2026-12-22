@@ -6,6 +6,7 @@ namespace Spectra\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -52,9 +53,12 @@ class GetCostsTool extends SpectraTool
     {
         $request->validate([
             ...$this->periodRules(),
-            'trackable_type' => ['nullable', 'string', 'required_with:trackable_id'],
-            'trackable_id' => ['nullable', 'string', 'required_with:trackable_type'],
-            'group_by' => ['nullable', 'in:'.implode(',', GetCostSummary::GROUPS)],
+            'model' => ['nullable', 'string', 'max:255'],
+            'provider' => ['nullable', 'string', 'max:255'],
+            'trackable_type' => ['nullable', 'string', 'max:255', 'required_with:trackable_id'],
+            'trackable_id' => ['nullable', 'string', 'max:255', 'required_with:trackable_type'],
+            'tag' => ['nullable', 'string', 'max:255'],
+            'group_by' => ['nullable', Rule::in(GetCostSummary::GROUPS)],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 

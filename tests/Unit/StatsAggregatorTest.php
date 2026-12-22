@@ -245,7 +245,7 @@ it('filters aggregated stats by model type', function () {
             ['model' => 'gpt-4o', 'model_type' => 'text', 'prompt_tokens' => 100, 'completion_tokens' => 50, 'total_cost_in_cents' => 200],
             ['model' => 'dall-e-3', 'model_type' => 'image', 'image_count' => 1, 'total_cost_in_cents' => 400],
         ))
-        ->create(['response' => json_encode([], JSON_THROW_ON_ERROR)])
+        ->create(['response' => []])
         ->each(fn ($request) => $aggregator->recordRequest($request));
 
     $textStats = SpectraDailyStat::getAggregatedStats(
@@ -305,4 +305,20 @@ it('replaces the end day on every rebuild instead of adding to it', function () 
     $stat = SpectraDailyStat::query()->where('model', 'gpt-rebuild')->whereNull('trackable_type')->sole();
 
     expect($stat->request_count)->toBe(1);
+});
+
+it('counts a request tracked for a user once when no trackable is asked for', function () {
+    $user = User::query()->create(['name' => 'Ada', 'email' => 'ada@example.com', 'password' => 'secret']);
+    $request = SpectraRequest::factory()->forTrackable($user)->withCost(21)->create(['provider' => 'openai', 'model' => 'gpt-4o', 'model_type' => 'text']);
+    app(StatsAggregator::class)->recordRequest($request);
+
+    $period = [now()->startOfMonth(), now()->endOfMonth()];
+
+    expect(SpectraDailyStat::getAggregatedStats(...$period))
+        ->total_requests->toBe(1)
+        ->total_cost_in_cents->toEqualWithDelta(21.0, 1e-9)
+        ->and(SpectraDailyStat::getDailyBreakdown(...$period)[0]['requests'])->toBe(1)
+        ->and(SpectraDailyStat::getStatsByProvider(...$period)[0]['requests'])->toBe(1)
+        ->and(SpectraDailyStat::getStatsByModel(...$period)[0]['requests'])->toBe(1)
+        ->and(SpectraDailyStat::getAggregatedStats(...$period, trackable: $user)['total_requests'])->toBe(1);
 });

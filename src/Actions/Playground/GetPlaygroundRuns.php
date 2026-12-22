@@ -9,6 +9,7 @@ use Spectra\Data\Responses\PlaygroundRunResponse;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\MessageTextExtractor;
 use Spectra\Support\Playground\PlaygroundClient;
+use Spectra\Support\Tracking\PayloadStore;
 
 /**
  * The saved runs that belong together on a Playground screen: those started from
@@ -26,6 +27,7 @@ class GetPlaygroundRuns
     public function __construct(
         private readonly PlaygroundClient $client,
         private readonly MessageTextExtractor $textExtractor,
+        private readonly PayloadStore $payloads,
     ) {}
 
     /**
@@ -43,13 +45,13 @@ class GetPlaygroundRuns
 
         $count = (clone $query)->count();
 
+        // UUIDv7 ids follow the order runs were sent in; created_at only has whole seconds.
+        $runs = $query->latest('id')->limit(self::LIMIT)->get();
+        $this->payloads->loadInto($runs);
+
         return [
             'count' => $count,
-            'runs' => $query
-                // UUIDv7 ids follow the order runs were sent in; created_at only has whole seconds.
-                ->latest('id')
-                ->limit(self::LIMIT)
-                ->get()
+            'runs' => $runs
                 ->values()
                 ->map(fn (SpectraRequest $run, int $index): PlaygroundRunResponse => PlaygroundRunResponse::fromModel(
                     $run,

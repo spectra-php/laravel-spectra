@@ -11,6 +11,8 @@ use Spectra\Enums\SpanKind;
 use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraSpan;
 use Spectra\Support\Dashboards\DashboardScope;
+use Spectra\Support\Query\DurationSql;
+use stdClass;
 
 /**
  * One of the trackable's traces for a shared dashboard. Its columns are a fixed
@@ -34,7 +36,17 @@ class GetDashboardTrace
             return null;
         }
 
-        $total = $scope->calls()->where('trace_id', $traceId)->count();
+        $ownCalls = $scope->calls()->where('trace_id', $traceId);
+
+        // Over every call, not only the ones listed below.
+        /** @var stdClass $totals */
+        $totals = $ownCalls->clone()->toBase()
+            ->selectRaw('COUNT(*) as requests')
+            ->selectRaw(DashboardScope::FAILED_SQL.' as failed')
+            ->selectRaw(DashboardScope::COST_SQL.' as cost')
+            ->selectRaw(DashboardScope::TOKENS_SQL.' as tokens')
+            ->selectRaw(DurationSql::ofCalls($ownCalls->getModel()->getConnection()->getDriverName()).' as duration_ms')
+            ->first();
 
         $calls = $scope->calls()
             ->where('trace_id', $traceId)
@@ -94,18 +106,17 @@ class GetDashboardTrace
         ])->values()->all();
 
         $ends = [0, ...array_map(fn (array $call) => ($call['offset_ms'] ?? 0) + ($call['latency_ms'] ?? 0), $requests), ...array_map(fn (array $span) => ($span['offset_ms'] ?? 0) + $span['duration_ms'], $spanRows)];
-        $callEnds = array_map(fn (array $call) => ($call['offset_ms'] ?? 0) + ($call['latency_ms'] ?? 0), $requests);
 
         return new DashboardTraceResponse(
             trace_id: $traceId,
-            request_count: $total,
-            failed_count: $calls->filter(fn (SpectraRequest $call) => $call->isFailed())->count(),
-            total_cost_in_cents: $showCosts ? (float) $calls->filter(fn (SpectraRequest $call) => $call->isSuccessful())->sum('total_cost_in_cents') : null,
-            total_tokens: $calls->sum(fn (SpectraRequest $call) => $call->prompt_tokens + $call->completion_tokens),
+            request_count: (int) $totals->requests,
+            failed_count: (int) $totals->failed,
+            total_cost_in_cents: $showCosts ? (float) $totals->cost : null,
+            total_tokens: (int) $totals->tokens,
             started_at: $start?->format(self::ISO_MILLISECONDS),
-            duration_ms: $callEnds === [] ? 0 : max($callEnds),
+            duration_ms: (int) round((float) $totals->duration_ms),
             timeline_ms: max($ends),
-            truncated: $total > $calls->count(),
+            truncated: (int) $totals->requests > $calls->count(),
             requests: $requests,
             spans: $spanRows,
         );

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Spectra\Enums\DashboardPeriod;
 use Spectra\Enums\DashboardSection;
 use Spectra\Enums\DashboardWidget;
 use Spectra\Models\SpectraDashboard;
@@ -121,7 +122,7 @@ class Dashboards
         bool $showMessages,
     ): array {
         throw_if(blank($name) || mb_strlen($name) > 255, InvalidArgumentException::class, 'A dashboard needs a name of 1 to 255 characters.');
-        throw_unless(in_array($period, ['today', 'week', 'month', 'year'], true), InvalidArgumentException::class, "Unknown dashboard period [{$period}]. Use today, week, month or year.");
+        throw_if(DashboardPeriod::tryFrom($period) === null, InvalidArgumentException::class, "Unknown dashboard period [{$period}]. Use today, week, month or year.");
 
         [$type, $id] = $this->target($trackable, $trackableId);
 

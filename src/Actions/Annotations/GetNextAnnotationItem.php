@@ -10,6 +10,7 @@ use Spectra\Enums\AnnotationStatus;
 use Spectra\Models\SpectraAnnotationItem;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\MessageTextExtractor;
+use Spectra\Support\Tracking\PayloadStore;
 
 /**
  * The next trace to review in a queue, the one waiting longest, with what
@@ -26,6 +27,7 @@ class GetNextAnnotationItem
     public function __construct(
         private readonly MessageTextExtractor $messageTextExtractor,
         private readonly GetScores $getScores,
+        private readonly PayloadStore $payloads,
     ) {}
 
     /**
@@ -52,8 +54,9 @@ class GetNextAnnotationItem
             ->oldest('started_at')
             ->oldest('created_at')
             ->limit(self::CALLS)
-            ->get()
-            ->makeVisible(['request', 'response']);
+            ->get();
+
+        $this->payloads->loadInto($calls);
 
         return new AnnotationReviewItem(
             id: $item->id,

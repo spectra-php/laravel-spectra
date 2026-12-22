@@ -6,6 +6,7 @@ namespace Spectra\Actions\Media;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Spectra\Exceptions\MediaUnavailableException;
 use Spectra\Support\ApiKeyResolver;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -28,12 +29,14 @@ class StreamOpenAiVideo
 
     /**
      * Get a download stream of the Sora video's content from the OpenAI API.
+     *
+     * @throws MediaUnavailableException when no OpenAI API key is configured
      */
     public function __invoke(string $videoId): StreamedResponse
     {
         $apiKey = $this->apiKeyResolver->resolve('openai');
 
-        abort_unless((bool) $apiKey, 500, 'OpenAI API key not configured.');
+        throw_unless(filled($apiKey), MediaUnavailableException::class, 'OpenAI API key not configured.', 500);
 
         $response = Http::withoutAITracking()
             ->withToken($apiKey)

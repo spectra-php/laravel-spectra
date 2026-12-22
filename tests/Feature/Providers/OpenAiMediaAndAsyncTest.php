@@ -10,7 +10,7 @@ use Spectra\Support\Tracking\ProviderErrorException;
 /**
  * OpenAI background responses, video, images and audio. Real wire-format
  * responses go through the HTTP client and the global tracking middleware.
- * Costs are worked out by hand from OpenAIPricing.
+ * Costs are worked out by hand from the catalog's openai prices.
  */
 it('records a background response once, when a poll returns it finished', function () {
     $queued = $this->loadMockResponse('openai/response_background_queued.json');

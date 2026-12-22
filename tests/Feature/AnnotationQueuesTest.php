@@ -67,6 +67,14 @@ it('samples the traces of matching calls into a queue, once per trace', function
         ->and($item->trace_id)->toBe(Spectra::currentTraceId());
 });
 
+it('samples by prompt version, written in the config as a number or as text', function (int|string $version) {
+    config()->set('spectra.annotations.queues.support-review.filter', ['prompt_version' => $version]);
+
+    Spectra::track('openai', 'gpt-4o', fn () => [], ['prompt_name' => 'support-answer', 'prompt_version' => '3']);
+
+    expect(SpectraAnnotationItem::query()->count())->toBe(1);
+})->with([3, '3']);
+
 it('samples only the configured share of traces', function () {
     config()->set('spectra.annotations.queues.support-review.sample', 0.5);
 

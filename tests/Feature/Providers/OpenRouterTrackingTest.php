@@ -53,7 +53,7 @@ it('records the cost openrouter reports, with cache reads, cache writes and reas
 
     $record = SpectraRequest::query()->sole();
 
-    // usage.cost = $0.0249 → 2.49 cents. The catalog agrees: 2,000 uncached × 300
+    // usage.cost = $0.0249 → 2.49 cents, which is Sonnet 4.5's list price: 2,000 uncached × 300
     // + 8,000 cache reads × 30 + 2,000 cache writes × 375 + 600 output × 1500,
     // all per 1M tokens = 2.49 cents.
     expect($record->provider)->toBe('openrouter')
@@ -114,7 +114,7 @@ it('records a streamed chat completion with the cost from the last chunk', funct
 
     $record = SpectraRequest::query()->sole();
 
-    // usage.cost = $0.0042 → 0.42 cents; catalog: (1,000 × 300 + 2,000 × 30 + 40 × 1500) / 1M
+    // usage.cost = $0.0042 → 0.42 cents, which is Sonnet 4.5's list price: (1,000 × 300 + 2,000 × 30 + 40 × 1500) / 1M
     expect($record->is_streaming)->toBeTrue()
         ->and($record->response_id)->toBe('gen-1760000500-Lm4kP8qRsT2vWxYz6aBc')
         ->and($record->prompt_tokens)->toBe(3000)

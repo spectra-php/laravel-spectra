@@ -11,7 +11,7 @@ use Spectra\Support\ProviderRegistry;
  * from its own resource hosts under /openai/deployments/{deployment}/... or
  * /openai/v1/... paths; requests are recorded as OpenAI with the path
  * normalized to the OpenAI /v1 endpoint. Costs are worked out by hand from
- * OpenAIPricing (cents per 1M tokens).
+ * the catalog's openai prices (cents per 1M tokens).
  */
 it('records azure chat completions as openai on the v1 endpoint', function (string $url) {
     Http::fake(['*' => Http::response($this->loadMockResponse('openai/azure_chat_completion.json'))]);

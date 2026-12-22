@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -63,8 +64,15 @@ class SearchRequestsTool extends SpectraTool
     {
         $request->validate([
             ...$this->periodRules(),
-            'status' => ['nullable', 'in:success,error'],
-            'sort' => ['nullable', 'in:'.implode(',', array_keys(self::SORTS))],
+            'provider' => ['nullable', 'string', 'max:255'],
+            'model' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', Rule::in(['success', 'error'])],
+            'trackable_type' => ['nullable', 'string', 'max:255', 'required_with:trackable_id'],
+            'trackable_id' => ['nullable', 'string', 'max:255', 'required_with:trackable_type'],
+            'tag' => ['nullable', 'string', 'max:255'],
+            'trace_id' => ['nullable', 'string', 'max:255'],
+            'conversation_id' => ['nullable', 'string', 'max:255'],
+            'sort' => ['nullable', Rule::in(array_keys(self::SORTS))],
             'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
 

@@ -7,13 +7,13 @@ namespace Spectra\Support\Tracking;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Spectra\Contracts\ExportsSpans;
 use Spectra\Contracts\RequestExporter;
 use Spectra\Jobs\PersistSpectraSpanJob;
 use Spectra\Models\SpectraSpan;
+use Spectra\Support\Concerns\DetectsMissingTable;
+use Spectra\Support\Concerns\DispatchesOnSpectraQueue;
 use Spectra\Support\Redaction\Redactor;
-use Throwable;
 
 /**
  * Stores finished spans the way requests are stored: now, after the
@@ -21,11 +21,15 @@ use Throwable;
  * the exporter can take spans.
  *
  * A span is written once per span id, so a retried queue job changes
- * nothing; only a stand-in a dispatched job saved for it gives way. Until the app runs the migration that adds the spans table,
- * spans are skipped with one warning; a failure never reaches the app.
+ * nothing; only a stand-in a dispatched job saved for it gives way. Until the
+ * app runs the migration that adds the spans table, spans are skipped with
+ * one warning; a failure never reaches the app.
  */
 class SpanWriter
 {
+    use DetectsMissingTable;
+    use DispatchesOnSpectraQueue;
+
     /** Whether the missing spans table was already reported (the writer is a singleton). */
     protected bool $hasWarnedAboutMissingTable = false;
 
@@ -52,7 +56,7 @@ class SpanWriter
         rescue(function () use ($attributes, $deferrable): void {
             // Masked before it is queued, so personal data never reaches the queue either.
             $redactor = app(Redactor::class);
-            $attributes['attributes'] = $redactor->redact($attributes['attributes'] ?? null);
+            $attributes['attributes'] = $redactor->redact(app(RequestDataFilter::class)->withoutBinary($attributes['attributes'] ?? null));
             $attributes['error_message'] = $redactor->redact($redactor->scrubSecrets($attributes['error_message'] ?? null));
 
             if (config('spectra.queue.enabled')) {
@@ -82,7 +86,9 @@ class SpanWriter
 
         if (config('spectra.storage.store_requests', true)) {
             try {
-                SpectraSpan::query()->create($attributes);
+                // Behind a savepoint inside the app's own transaction, which
+                // PostgreSQL would otherwise refuse to continue after a failure.
+                SpectraSpan::query()->withSavepointIfNeeded(fn () => SpectraSpan::query()->create($attributes));
             } catch (UniqueConstraintViolationException) {
                 // An earlier attempt saved this span already, or a job it
                 // dispatched saved a stand-in for it, which the span replaces.
@@ -160,33 +166,7 @@ class SpanWriter
      */
     protected function dispatch(PersistSpectraSpanJob $job): void
     {
-        if ($connection = config('spectra.queue.connection')) {
-            $job->onConnection($connection);
-        }
-
-        if ($queue = config('spectra.queue.queue')) {
-            $job->onQueue($queue);
-        }
-
-        if ($delay = config('spectra.queue.delay')) {
-            $job->delay($delay);
-        }
-
-        dispatch($job);
-    }
-
-    /**
-     * Determine if the query failed because the spans table doesn't exist.
-     *
-     * Checked by error code, not message: Postgres quotes the failed SQL.
-     */
-    protected function isMissingTable(Throwable $e): bool
-    {
-        $code = $e instanceof QueryException ? (string) ($e->errorInfo[0] ?? $e->getCode()) : '';
-
-        // MySQL, MariaDB and SQL Server use 42S02, Postgres 42P01; SQLite only says so in words.
-        return in_array($code, ['42S02', '42P01'], true)
-            || ($e instanceof QueryException && Str::contains((string) ($e->errorInfo[2] ?? ''), 'no such table'));
+        $this->dispatchOnSpectraQueue($job);
     }
 
     /**

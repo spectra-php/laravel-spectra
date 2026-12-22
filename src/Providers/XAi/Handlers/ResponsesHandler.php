@@ -15,6 +15,7 @@ use Spectra\Contracts\StreamsResponse;
 use Spectra\Data\Metrics;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
+use Spectra\Providers\Concerns\OpenAiCompatibleResponses;
 use Spectra\Providers\XAi\Streaming\ResponsesStreaming;
 use Spectra\Providers\XAi\XAiUsage;
 use Spectra\Support\Payload;
@@ -34,6 +35,7 @@ class ResponsesHandler implements ExtractsModelFromResponse, Handler, HasFinishR
 {
     use ExtractsModelField;
     use MatchesEndpoints;
+    use OpenAiCompatibleResponses;
 
     /**
      * Get the model type xAI Responses requests are recorded as.
@@ -94,46 +96,6 @@ class ResponsesHandler implements ExtractsModelFromResponse, Handler, HasFinishR
             reasoningTokens: $reasoning,
             imageInputTokens: Payload::int($inputDetails['image_tokens'] ?? null),
         );
-    }
-
-    /**
-     * Get the `output_text` content of every output item, one per line.
-     *
-     * @param  array<string, mixed>  $response
-     */
-    public function extractResponse(array $response): ?string
-    {
-        $texts = [];
-
-        foreach (is_array($response['output'] ?? null) ? $response['output'] : [] as $item) {
-            foreach (is_array($item['content'] ?? null) ? $item['content'] : [] as $content) {
-                if (($content['type'] ?? null) === 'output_text' && filled($content['text'] ?? null)) {
-                    $texts[] = $content['text'];
-                }
-            }
-        }
-
-        return filled($texts) ? implode("\n", $texts) : null;
-    }
-
-    /**
-     * Get the status of an xAI response as its finish reason.
-     *
-     * @param  array<string, mixed>  $response
-     */
-    public function extractFinishReason(array $response): ?string
-    {
-        return is_string($response['status'] ?? null) ? $response['status'] : null;
-    }
-
-    /**
-     * Determine if the body is an xAI Responses API object.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    public function matchesResponse(array $data): bool
-    {
-        return ($data['object'] ?? null) === 'response';
     }
 
     /**

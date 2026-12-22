@@ -1,6 +1,6 @@
 # Artisan Commands
 
-Spectra provides Artisan commands for installation, data retention, statistics maintenance, pricing updates, pausing recording, alerts, error grouping and evaluations. The dashboard's [Maintenance screen](/dashboard#maintenance) runs the same prune and rebuild; prices are checked and written only with `spectra:pricing-scrape`.
+Spectra provides Artisan commands for installation, data retention, statistics maintenance, pricing updates, pausing recording, alerts, error grouping and evaluations. The dashboard's [Maintenance screen](/dashboard#maintenance) runs the same prune and rebuild; prices are checked and written only with `spectra:pricing-sync`.
 
 <a name="spectra-install"></a>
 ## `spectra:install`
@@ -62,6 +62,8 @@ php artisan spectra:prune [--hours=24] [--stats-days=] [--chunk=1000]
 | `--chunk=` | `1000` | How many rows to delete per query |
 | `--payload-hours=` | (not set) | Also delete request and response bodies older than N hours, keeping the calls themselves. See [Keep Bodies for Less Time](/production#keep-bodies-for-less-time). |
 | `--pause=` | `0` | Milliseconds to wait between chunks, to leave more room for live writes on a busy database |
+
+Every option takes a whole number. With anything else, such as `--hours=7d`, the command fails and deletes nothing. `--hours=0` deletes every request.
 
 The command deletes rows from `spectra_requests` whose `created_at` is older than the cutoff, rows from `spectra_spans` that started before it, and rows from `spectra_scores` created before it. It works in chunks, so a large table is not locked by one huge query. Their tags in `spectra_requests_tags` are removed by cascade delete. Media files stored for these requests (see [Media Persistence](/configuration#media-persistence)) are deleted from the media disk too.
 

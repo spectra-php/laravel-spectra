@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spectra\Models\SpectraRequest;
 
@@ -28,6 +29,22 @@ it('bills text to speech per character of the request text', function () {
         ->and($record->input_characters)->toBe(2500)
         ->and($record->total_cost_in_cents)->toEqualWithDelta(10.0, 0.000001);
 });
+
+it('stores speech under the extension of the output format in the query', function (string $format, string $extension) {
+    Storage::fake('local');
+    config(['spectra.storage.media.enabled' => true, 'spectra.storage.media.disk' => 'local']);
+    Http::fake(['api.elevenlabs.io/*' => Http::response('fake-audio-bytes', 200, ['Content-Type' => 'application/octet-stream'])]);
+
+    Http::post("https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb?output_format={$format}", ['text' => 'Hello']);
+
+    expect(SpectraRequest::query()->sole()->media_storage_path[0])->toEndWith(".{$extension}");
+})->with([
+    ['mp3_44100_128', 'mp3'],
+    ['pcm_16000', 'pcm'],
+    ['wav_44100', 'wav'],
+    ['opus_48000_64', 'opus'],
+    ['ulaw_8000', 'ulaw'],
+]);
 
 it('uses eleven_multilingual_v2 when the request names no model', function () {
     Http::fake(['api.elevenlabs.io/*' => Http::response('fake-mp3-bytes', 200, ['Content-Type' => 'audio/mpeg'])]);

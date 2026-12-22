@@ -3,18 +3,21 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Spectra\Facades\Spectra;
+use Spectra\Models\SpectraDailyStat;
 use Spectra\Models\SpectraRequest;
+use Spectra\Models\SpectraSpan;
 use Spectra\Providers\OpenAI\OpenAI;
 use Spectra\Support\Tracking\RequestPersister;
 use Spectra\Support\Tracking\ResponseProcessor;
 
 /**
- * Tracking never breaks the host app: a malformed provider payload, a failing
- * tracking step or a media download that fails is reported, and the request
+ * Tracking never breaks the host app: a wrong option, a malformed provider
+ * payload, a failing tracking step or a media download that fails is reported, and the request
  * is still recorded with whatever could be read, including its cost.
  */
 describe('Spectra::track()', function () {
@@ -28,6 +31,47 @@ describe('Spectra::track()', function () {
 
         expect($result)->toBe(['answer' => 42]);
         Exceptions::assertReported(TypeError::class);
+    });
+
+    it('makes the AI call when an option is of the wrong type', function () {
+        Exceptions::fake();
+
+        $result = Spectra::track('openai', 'gpt-4.1', fn () => ['answer' => 42], ['tags' => 'not-a-list', 'metadata' => 'not-a-list']);
+
+        expect($result)->toBe(['answer' => 42])
+            ->and(SpectraRequest::query()->count())->toBe(1);
+        Exceptions::assertReported(TypeError::class);
+    });
+
+    it('makes the AI call when the signed-in user cannot be looked up', function () {
+        Exceptions::fake();
+        Auth::shouldReceive('user')->andThrow(new RuntimeException('the token service is down'));
+
+        $result = Spectra::track('openai', 'gpt-4.1', fn () => ['answer' => 42]);
+
+        expect($result)->toBe(['answer' => 42]);
+        Exceptions::assertReported(RuntimeException::class);
+    });
+
+    it('takes a conversation id and a prompt version given as numbers', function () {
+        Spectra::track('openai', 'gpt-4.1', fn () => ['answer' => 42], ['conversation_id' => 42, 'prompt_name' => 'support', 'prompt_version' => 3]);
+
+        expect(SpectraRequest::query()->sole())
+            ->conversation_id->toBe('42')
+            ->prompt_version->toBe('3');
+    });
+
+    it('records a response that holds bytes JSON cannot, with its daily stats', function () {
+        Spectra::track('openai', 'gpt-4.1', fn () => ['audio' => "\xFF\xFB\x90"]);
+
+        expect(SpectraRequest::query()->sole()->response['audio'])->toBe('[binary data]')
+            ->and(SpectraDailyStat::query()->sum('request_count'))->toEqual(1);
+    });
+
+    it('saves the span of a tool that returns bytes', function () {
+        Spectra::tool('render_chart', fn () => "\x89PNG\xFF");
+
+        expect(SpectraSpan::query()->sole()->name)->toBe('render_chart');
     });
 
     it('rethrows the callback exception when recording the failure fails', function () {
@@ -64,6 +108,19 @@ describe('Spectra::stream()', function () {
             ->and($row->exists)->toBeTrue()
             ->and($row->prompt_tokens)->toBe(19)
             ->and($row->total_cost_in_cents)->toBeGreaterThan(0);
+    });
+
+    it('yields the text when its request cannot be started, and reports that once', function () {
+        Exceptions::fake();
+        $tracker = Spectra::stream('openai', 'gpt-4.1', ['tags' => 'not-a-list']);
+
+        $content = collect($tracker->track([
+            ['choices' => [['delta' => ['content' => 'Hel']]]],
+            ['choices' => [['delta' => ['content' => 'lo']]]],
+        ]))->implode('');
+
+        expect($content)->toBe('Hello');
+        Exceptions::assertReportedCount(1);
     });
 
     it('returns an unsaved request when recording the stream fails', function () {

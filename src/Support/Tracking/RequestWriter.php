@@ -86,8 +86,8 @@ class RequestWriter
      *
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
-     * @param  bool  $export  Whether to export to integrations synchronously (the
-     *                        persister handles queued export itself).
+     * @param  bool  $export  Whether to dispatch RequestTracked and export the call
+     *                        to the integrations.
      * @param  list<string>  $reviewQueues  Review queues to put the call's trace in
      * @param  bool  $mayExist  Whether an earlier write may have saved this row (a
      *                          polled job, a retried queued job); false saves a lookup.
@@ -124,7 +124,17 @@ class RequestWriter
      */
     protected function writeInsideHostTransaction(Connection $connection, array $attributes, array $tags, bool $export, array $reviewQueues, bool $mayExist): SpectraRequest
     {
-        [$request, $previous] = $connection->transaction(fn () => $this->save($attributes, $mayExist));
+        try {
+            [$request, $previous] = $connection->transaction(fn () => $this->save($attributes, $mayExist));
+        } catch (QueryException $e) {
+            throw_unless($this->isMissingColumn($e) && $this->missingColumns === null, $e);
+
+            // PostgreSQL answers nothing in a failed savepoint, so the columns
+            // could not be looked up in there. It is rolled back now.
+            $this->rememberMissingColumns();
+
+            [$request, $previous] = $connection->transaction(fn () => $this->save($attributes, $mayExist));
+        }
 
         $connection->afterCommit(function () use ($request, $previous, $tags, $export, $reviewQueues): void {
             rescue(fn () => $this->recordStats($request, $previous));
@@ -222,7 +232,8 @@ class RequestWriter
     {
         $payload = $this->transformer->transform($request);
 
-        RequestTracked::dispatch($payload);
+        // A listener of the app's that throws must not cost it the export.
+        rescue(fn () => RequestTracked::dispatch($payload));
 
         if (config('spectra.integrations.opentelemetry.enabled')) {
             $this->exporter->export($payload);
@@ -264,10 +275,21 @@ class RequestWriter
         $previous = clone $existing;
 
         // Keep the original row identity, start time, origin and place in the
-        // trace (a poll may run in another job). A status poll carries no request body, so keep the
-        // one from the request that started the job.
+        // trace: a poll may run in another job.
         $keep = ['id', 'created_at', 'started_at', 'origin', 'span_id', 'parent_span_id'];
 
+        if (filled($existing->getAttribute('trace_id'))) {
+            $keep[] = 'trace_id';
+        }
+
+        // That job may not know whose call it polls. The one who started it pays for it.
+        if (blank($attributes['trackable_id'] ?? null) && filled($existing->getAttribute('trackable_id'))) {
+            $keep[] = 'trackable_type';
+            $keep[] = 'trackable_id';
+        }
+
+        // A status poll carries no request body, so keep the one from the
+        // request that started the job.
         if (blank($attributes['request'] ?? null) && $bodies === [] && filled($existing->getAttribute('request'))) {
             $keep[] = 'request';
         }
@@ -308,15 +330,28 @@ class RequestWriter
         } catch (QueryException $e) {
             throw_if($e instanceof UniqueConstraintViolationException || ! $this->isMissingColumn($e) || $this->missingColumns !== null, $e);
 
-            $this->missingColumns = $this->detectMissingColumns();
-
-            if ($this->missingColumns !== []) {
-                $columns = collect($this->missingColumns)->implode(', ');
-
-                Log::warning("Spectra: spectra_requests has no {$columns} column yet, so calls are saved without them. Run `php artisan spectra:install` to publish and run the new migrations.");
+            try {
+                $this->rememberMissingColumns();
+            } catch (QueryException) {
+                // Inside a failed PostgreSQL savepoint: see writeInsideHostTransaction().
+                throw $e;
             }
 
             return SpectraRequest::query()->create($this->withoutMissingColumns($attributes));
+        }
+    }
+
+    /**
+     * Look up the optional columns the table lacks, once, and log a warning naming them.
+     */
+    protected function rememberMissingColumns(): void
+    {
+        $this->missingColumns = $this->detectMissingColumns();
+
+        if ($this->missingColumns !== []) {
+            $columns = collect($this->missingColumns)->implode(', ');
+
+            Log::warning("Spectra: spectra_requests has no {$columns} column yet, so calls are saved without them. Run `php artisan spectra:install` to publish and run the new migrations.");
         }
     }
 

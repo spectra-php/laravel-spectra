@@ -8,9 +8,12 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Spectra\Data\Responses\DashboardConversationResponse;
+use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\MessageTextExtractor;
+use Spectra\Support\Tracking\PayloadStore;
+use stdClass;
 
 /**
  * One of the trackable's conversations for a shared dashboard, turn by turn. The
@@ -30,6 +33,7 @@ class GetDashboardConversation
      */
     public function __construct(
         private readonly MessageTextExtractor $messageTextExtractor,
+        private readonly PayloadStore $payloads,
     ) {}
 
     /**
@@ -41,7 +45,17 @@ class GetDashboardConversation
             return null;
         }
 
-        $total = $scope->calls()->where('conversation_id', $conversationId)->count();
+        // Over every call, not only the ones listed below.
+        /** @var stdClass $totals */
+        $totals = $scope->calls()->where('conversation_id', $conversationId)->toBase()
+            ->selectRaw('COUNT(*) as requests')
+            ->selectRaw(DashboardScope::TURNS_SQL.' as turns')
+            ->selectRaw(DashboardScope::FAILED_SQL.' as failed')
+            ->selectRaw(DashboardScope::COST_SQL.' as cost')
+            ->selectRaw(DashboardScope::TOKENS_SQL.' as tokens')
+            ->selectRaw('MIN(COALESCE(started_at, created_at)) as first_started_at')
+            ->selectRaw('MAX(COALESCE(started_at, created_at)) as last_started_at')
+            ->first();
 
         $columns = [
             'id', 'provider', 'model', 'endpoint', 'model_type', 'conversation_turn', 'status_code', 'error_type', 'prompt_tokens', 'completion_tokens',
@@ -56,24 +70,26 @@ class GetDashboardConversation
             ->limit(self::LIMIT)
             ->get();
 
+        if ($showMessages) {
+            $this->payloads->loadInto($calls);
+        }
+
         $turns = $calls
             ->groupBy(fn (SpectraRequest $call) => $call->conversation_turn === null ? "call:{$call->id}" : "turn:{$call->conversation_turn}")
             ->map(fn (Collection $turnCalls) => $this->turn($turnCalls, $showCosts, $showMessages))
             ->values()
             ->all();
 
-        $starts = $calls->map(fn (SpectraRequest $call) => $this->startOf($call));
-
         return new DashboardConversationResponse(
             conversation_id: $conversationId,
-            request_count: $total,
-            turn_count: count($turns),
-            failed_count: $calls->filter(fn (SpectraRequest $call) => $call->isFailed())->count(),
-            total_cost_in_cents: $showCosts ? (float) $calls->filter(fn (SpectraRequest $call) => $call->isSuccessful())->sum('total_cost_in_cents') : null,
-            total_tokens: $calls->sum(fn (SpectraRequest $call) => $call->prompt_tokens + $call->completion_tokens),
-            started_at: $starts->min()?->format(self::ISO_MILLISECONDS),
-            last_activity_at: $starts->max()?->format(self::ISO_MILLISECONDS),
-            truncated: $total > $calls->count(),
+            request_count: (int) $totals->requests,
+            turn_count: (int) $totals->turns,
+            failed_count: (int) $totals->failed,
+            total_cost_in_cents: $showCosts ? (float) $totals->cost : null,
+            total_tokens: (int) $totals->tokens,
+            started_at: Date::parse((string) $totals->first_started_at)->format(self::ISO_MILLISECONDS),
+            last_activity_at: Date::parse((string) $totals->last_started_at)->format(self::ISO_MILLISECONDS),
+            truncated: (int) $totals->requests > $calls->count(),
             turns: $turns,
         );
     }
@@ -90,7 +106,7 @@ class GetDashboardConversation
         $first = $calls->first();
         $start = $this->startOf($first);
         $end = $calls->max(fn (SpectraRequest $call) => $this->startOf($call)->getPreciseTimestamp(3) + ($call->latency_ms ?? 0));
-        $transcript = $showMessages ? $this->transcriptCalls($calls->filter(fn (SpectraRequest $call) => in_array($call->model_type, ['text', null], true))) : collect();
+        $transcript = $showMessages ? $this->transcriptCalls($calls->filter(fn (SpectraRequest $call) => in_array($call->model_type, [ModelType::Text->value, null], true))) : collect();
 
         return [
             'turn' => $first->conversation_turn,
@@ -155,7 +171,7 @@ class GetDashboardConversation
 
         $generation = $request['generationConfig'] ?? null;
 
-        if (is_array($generation) && (($generation['responseMimeType'] ?? null) === 'application/json' || isset($generation['responseSchema']))) {
+        if (is_array($generation) && (($generation['responseMimeType'] ?? null) === 'application/json' || isset($generation['responseSchema']) || isset($generation['responseJsonSchema']))) {
             return true;
         }
 

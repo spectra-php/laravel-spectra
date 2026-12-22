@@ -114,7 +114,7 @@ Some answers can't be exact and fast on a large table. Each of these says so in 
 | Requests list | With a filter the stats don't hold, the total stops counting at 10,000 | `total_is_estimate` |
 | Requests list | Sorted by cost, tokens or latency, only the latest `exact_row_limit` calls are sorted | `sorted_within_latest` |
 | Traces, Conversations | Past `exact_row_limit` calls in the period, they list the latest ones, and the totals scale up from a sample of the latest 2,000 calls | `total_is_estimate`, `summary.estimated` |
-| Performance card | Each model's percentiles cover its latest 2,000 successful calls | `sampled` |
+| Performance card, also on a shared dashboard | Each model's percentiles cover its latest 2,000 successful calls | `sampled` |
 | Errors | A group's models are counted from its latest 1,000 failures | |
 | Filters | Finish reasons and efforts come from the latest 20,000 calls | |
 | Maintenance | Above 100,000 rows, a table's size is the database's own estimate, and a prune preview stops counting at a million | |

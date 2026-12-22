@@ -36,9 +36,7 @@ readonly class ModelTypeStat extends DataTransferObject
     {
         return $items->map(fn (SpectraRequest $row) => new self(
             model_type: $row->model_type ?? 'unknown',
-            label: filled($row->model_type)
-                ? (ModelType::tryFrom($row->model_type)?->label() ?? $row->model_type)
-                : 'Unknown',
+            label: ModelType::labelFor($row->model_type),
             count: $row->count,
             cost: $row->cost,
             avg_latency: $row->avg_latency,

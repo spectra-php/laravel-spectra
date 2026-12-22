@@ -138,7 +138,7 @@ it('resolves text handler for responses endpoint with text-only response data', 
     expect($handler)->toBeInstanceOf(TextHandler::class);
 });
 
-it('responses image handler extracts both token and image metrics', function () {
+it('extracts both token and image metrics from a Responses image call', function () {
     $response = $this->loadMockResponse('openai/responses_image_generation.json');
 
     $metrics = (new ResponsesImageHandler)->extractMetrics([], $response);
@@ -148,7 +148,7 @@ it('responses image handler extracts both token and image metrics', function () 
         ->and($metrics->image->count)->toBe(1);
 });
 
-it('responses image handler extracts response with text content', function () {
+it('extracts the text content of a Responses image call', function () {
     $response = $this->loadMockResponse('openai/responses_image_generation.json');
 
     $content = (new ResponsesImageHandler)->extractResponse($response);

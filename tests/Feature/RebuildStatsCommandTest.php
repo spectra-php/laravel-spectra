@@ -7,11 +7,18 @@ use Spectra\Models\SpectraRequest;
 
 /**
  * spectra:rebuild-stats sums stored requests into daily stats for a date
- * range, and refuses a range that ends before it starts.
+ * range, and refuses a date it can't read or a range that ends before it
+ * starts.
  */
 it('rejects rebuild-stats when --from is after --to', function () {
     $this->artisan('spectra:rebuild-stats', ['--from' => '2026-06-30', '--to' => '2026-06-01'])
         ->expectsOutputToContain('must be before')
+        ->assertFailed();
+});
+
+it('refuses a date it cannot read', function () {
+    $this->artisan('spectra:rebuild-stats', ['--from' => 'not-a-date'])
+        ->expectsOutputToContain('The from field must be a valid date.')
         ->assertFailed();
 });
 

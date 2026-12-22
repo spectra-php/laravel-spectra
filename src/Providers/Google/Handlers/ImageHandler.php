@@ -14,6 +14,7 @@ use Spectra\Data\ImageMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
+use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Providers\Google\ExtractsModelFromGoogleEndpoint;
 use Spectra\Providers\Google\GeminiUsage;
 use Spectra\Providers\Google\ReadsGeminiParts;
@@ -28,6 +29,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
     use ExtractsModelFromGoogleEndpoint;
     use MatchesParametricEndpoints;
     use ReadsGeminiParts;
+    use ReadsImageTypes;
 
     /**
      * Get the model type this handler records.
@@ -156,12 +158,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
                 continue;
             }
 
-            $extension = match ($this->inlineMimeType($part)) {
-                'image/jpeg' => 'jpg',
-                'image/webp' => 'webp',
-                'image/gif' => 'gif',
-                default => 'png',
-            };
+            $extension = $this->imageExtension($this->inlineMimeType($part)) ?? 'png';
 
             $stored[] = $persister->store($requestId, $index, $content, $extension);
             $index++;
@@ -170,7 +167,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
         foreach ($this->generatedImages($responseData) as $image) {
             $imageBytes = data_get($image, 'image.imageBytes');
 
-            if (filled($imageBytes)) {
+            if (is_string($imageBytes) && filled($imageBytes)) {
                 $content = base64_decode($imageBytes, true);
 
                 if ($content === false) {

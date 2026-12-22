@@ -77,13 +77,7 @@ class Google extends Provider implements ExtractsPricingTierFromRequest, Extract
             $requestData['_spectra_model'] = $model;
         }
 
-        $handler = $this->resolveHandlerFor($endpoint, $response);
-
-        if ($handler === null) {
-            return new Metrics;
-        }
-
-        return $handler->extractMetrics($requestData, $this->toArray($response));
+        return parent::extractMetrics($response, $endpoint, $requestData);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
@@ -32,6 +33,12 @@ beforeEach(function () {
     Gate::define('manageSpectra', fn ($user = null) => true);
 });
 
+dataset('maintenance actions', [
+    'prune' => ['/spectra/api/maintenance/prune', ['hours' => 24]],
+    'rebuild stats' => ['/spectra/api/maintenance/rebuild-stats', []],
+    'recording' => ['/spectra/api/maintenance/recording', ['paused' => true]],
+]);
+
 describe('access', function () {
     it('shows the status read-only to a viewer the manageSpectra gate refuses', function () {
         Gate::define('manageSpectra', fn ($user = null) => false);
@@ -50,22 +57,24 @@ describe('access', function () {
 
         Queue::assertNothingPushed();
         expect(RecordingSwitch::isPaused())->toBeFalse();
-    })->with([
-        'prune' => ['/spectra/api/maintenance/prune', ['hours' => 24]],
-        'rebuild stats' => ['/spectra/api/maintenance/rebuild-stats', []],
-        'recording' => ['/spectra/api/maintenance/recording', ['paused' => true]],
-    ]);
+    })->with('maintenance actions');
 
-    it('refuses every action when dashboard.maintenance is off, even to a manager', function () {
+    it('refuses every action when dashboard.maintenance is off, even to a manager', function (string $uri, array $payload) {
         Queue::fake();
         config(['spectra.dashboard.maintenance' => false]);
 
-        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 24])->assertForbidden();
+        $this->postJson($uri, $payload)->assertForbidden();
+
+        Queue::assertNothingPushed();
+        expect(RecordingSwitch::isPaused())->toBeFalse();
+    })->with('maintenance actions');
+
+    it('shows the screen as read-only when dashboard.maintenance is off', function () {
+        config(['spectra.dashboard.maintenance' => false]);
+
         $this->getJson('/spectra/api/maintenance')
             ->assertJsonPath('enabled', false)
             ->assertJsonPath('can_manage', false);
-
-        Queue::assertNothingPushed();
     });
 
     it('hides the status from anyone the viewSpectra gate refuses', function () {
@@ -74,15 +83,18 @@ describe('access', function () {
         $this->getJson('/spectra/api/maintenance')->assertForbidden();
     });
 
-    it('allows managing in the local environment only by default', function () {
+    it('allows viewing and managing in the local environment only by default', function (string $environment, bool $isAllowed) {
+        app()->detectEnvironment(fn () => $environment);
         // Resolve a fresh gate so the package defaults apply, not this file's definitions.
-        app()->forgetInstance(Illuminate\Contracts\Auth\Access\Gate::class);
-        Gate::clearResolvedInstance(Illuminate\Contracts\Auth\Access\Gate::class);
+        app()->forgetInstance(GateContract::class);
+        Gate::clearResolvedInstance(GateContract::class);
 
-        expect(Gate::has('manageSpectra'))->toBeTrue()
-            ->and(Gate::allows('manageSpectra'))->toBe(app()->environment('local'))
-            ->and(Gate::allows('manageSpectra'))->toBeFalse();
-    });
+        expect(Gate::allows('viewSpectra'))->toBe($isAllowed)
+            ->and(Gate::allows('manageSpectra'))->toBe($isAllowed);
+    })->with([
+        'local' => ['local', true],
+        'production' => ['production', false],
+    ]);
 });
 
 describe('status', function () {

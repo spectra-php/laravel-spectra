@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Spectra\Support\Tracking;
 
 use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use JsonException;
 use Psr\Http\Message\RequestInterface;
@@ -156,7 +158,7 @@ class GuzzleMiddleware
             return null;
         }
 
-        $requestData = self::parsePsrRequestData($request);
+        $requestData = [...$this->queryOptions($request), ...self::parsePsrRequestData($request)];
 
         $model = $providerInstance?->extractModelFromRequest($requestData, $path)
             ?? (is_string($requestData['model'] ?? null) ? $requestData['model'] : null)
@@ -176,6 +178,20 @@ class GuzzleMiddleware
         }
 
         return $context;
+    }
+
+    /**
+     * Get the options a provider takes in the query string instead of the
+     * body: ElevenLabs' `output_format`. Named one by one, because a query
+     * can also carry a key (Google's `?key=`), which must never be stored.
+     *
+     * @return array<string, string>
+     */
+    protected function queryOptions(RequestInterface $request): array
+    {
+        parse_str($request->getUri()->getQuery(), $query);
+
+        return Arr::where(Arr::only($query, ['output_format']), fn (mixed $value) => is_string($value));
     }
 
     /**
@@ -368,7 +384,9 @@ class GuzzleMiddleware
             }
 
             if ($job !== []) {
-                Cache::put($this->jobModelKey($context->provider, $jobId), $job, now()->addDay());
+                // Encrypted, because the body holds the prompt before any masking
+                // and whether or not `store_prompts` lets it be stored.
+                Cache::put($this->jobModelKey($context->provider, $jobId), ['encrypted' => Crypt::encrypt($job)], now()->addDay());
             }
         }, report: false);
     }
@@ -407,7 +425,8 @@ class GuzzleMiddleware
     /**
      * Get the model and request body remembered for an async job.
      *
-     * Entries cached by earlier versions hold only the model, as a string.
+     * Entries cached by earlier versions hold only the model, as a string,
+     * or the job unencrypted.
      *
      * @return array{model?: string, request?: array<string, mixed>}
      */
@@ -417,6 +436,10 @@ class GuzzleMiddleware
 
         if (is_string($job)) {
             return ['model' => $job];
+        }
+
+        if (is_array($job) && is_string($job['encrypted'] ?? null)) {
+            $job = Crypt::decrypt($job['encrypted']);
         }
 
         return is_array($job) ? $job : [];

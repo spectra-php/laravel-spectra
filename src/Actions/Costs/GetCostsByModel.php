@@ -6,6 +6,7 @@ namespace Spectra\Actions\Costs;
 
 use Illuminate\Support\Collection;
 use Spectra\Data\CostByModel;
+use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
 use Spectra\Support\Pricing\PricingLookup;
@@ -48,7 +49,7 @@ class GetCostsByModel
             ->map(fn (SpectraRequest $item) => new CostByModel(
                 model: $item->model,
                 provider: $item->provider,
-                model_type: $item->model_type ?? 'text',
+                model_type: $item->model_type ?? ModelType::Text->value,
                 requests: $item->requests,
                 tokens: $item->tokens_sum,
                 images: $item->images_sum,

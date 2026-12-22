@@ -51,7 +51,7 @@ enum AlertMetric: string
         return match ($this) {
             self::ErrorRate => round($value * 100, 1).'%',
             self::LatencyP95, self::LatencyAverage => number_format($value).' ms',
-            self::Cost => '$'.number_format($value / 100, 2),
+            self::Cost => config('spectra.costs.currency_symbol', '$').number_format($value / 100, 2),
             self::Requests => number_format($value),
         };
     }

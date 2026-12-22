@@ -273,52 +273,45 @@ class BudgetEnforcer
         $morphType = $budgetable->getMorphClass();
         $id = (string) $budgetable->getKey();
 
-        if ($budget->daily_limit !== null && $budget->daily_limit > 0) {
-            $dailyLimit = $budget->daily_limit;
-            $dailyCost = $this->getCostForPeriod($morphType, $id, 'day');
-            $this->checkAndDispatchThreshold($budgetable, $budget, 'daily', $dailyCost, $dailyLimit);
+        $limits = [
+            'daily' => ['limit' => $budget->daily_limit, 'period' => 'day'],
+            'weekly' => ['limit' => $budget->weekly_limit, 'period' => 'week'],
+            'monthly' => ['limit' => $budget->monthly_limit, 'period' => 'month'],
+            'total' => ['limit' => $budget->total_limit, 'period' => null],
+        ];
 
-            if ($dailyCost >= $dailyLimit && $budget->hard_limit) {
-                $this->block(BudgetExceededException::dailyLimitExceeded($budgetable, $budget, $dailyLimit, $dailyCost));
+        foreach ($limits as $type => ['limit' => $limit, 'period' => $period]) {
+            if ($limit === null || $limit <= 0) {
+                continue;
             }
-        }
 
-        if ($budget->weekly_limit !== null && $budget->weekly_limit > 0) {
-            $weeklyLimit = $budget->weekly_limit;
-            $weeklyCost = $this->getCostForPeriod($morphType, $id, 'week');
-            $this->checkAndDispatchThreshold($budgetable, $budget, 'weekly', $weeklyCost, $weeklyLimit);
+            $cost = $period
+                ? $this->getCostForPeriod($morphType, $id, $period)
+                : $this->getTotalCost($morphType, $id);
 
-            if ($weeklyCost >= $weeklyLimit && $budget->hard_limit) {
-                $this->block(BudgetExceededException::weeklyLimitExceeded($budgetable, $budget, $weeklyLimit, $weeklyCost));
-            }
-        }
+            $this->checkAndDispatchThreshold($budgetable, $budget, $type, $cost, $limit);
 
-        if ($budget->monthly_limit !== null && $budget->monthly_limit > 0) {
-            $monthlyLimit = $budget->monthly_limit;
-            $monthlyCost = $this->getCostForPeriod($morphType, $id, 'month');
-            $this->checkAndDispatchThreshold($budgetable, $budget, 'monthly', $monthlyCost, $monthlyLimit);
-
-            if ($monthlyCost >= $monthlyLimit && $budget->hard_limit) {
-                $this->block(BudgetExceededException::monthlyLimitExceeded($budgetable, $budget, $monthlyLimit, $monthlyCost));
-            }
-        }
-
-        if ($budget->total_limit !== null && $budget->total_limit > 0) {
-            $totalLimit = $budget->total_limit;
-            $totalCost = $this->getTotalCost($morphType, $id);
-            $this->checkAndDispatchThreshold($budgetable, $budget, 'total', $totalCost, $totalLimit);
-
-            if ($totalCost >= $totalLimit && $budget->hard_limit) {
-                $this->block(BudgetExceededException::totalLimitExceeded($budgetable, $budget, $totalLimit, $totalCost));
+            if ($cost >= $limit && $budget->hard_limit) {
+                $this->block(match ($type) {
+                    'daily' => BudgetExceededException::dailyLimitExceeded($budgetable, $budget, $limit, $cost),
+                    'weekly' => BudgetExceededException::weeklyLimitExceeded($budgetable, $budget, $limit, $cost),
+                    'monthly' => BudgetExceededException::monthlyLimitExceeded($budgetable, $budget, $limit, $cost),
+                    'total' => BudgetExceededException::totalLimitExceeded($budgetable, $budget, $limit, $cost),
+                });
             }
         }
     }
 
     /**
-     * Block the request once a hard token limit is reached.
+     * Block the request once a hard token limit is reached. A soft limit has
+     * nothing to block or announce, so its usage is not read.
      */
     protected function checkTokenLimits(Model $budgetable, SpectraBudget $budget): void
     {
+        if (! $budget->hard_limit) {
+            return;
+        }
+
         $morphType = $budgetable->getMorphClass();
         $id = (string) $budgetable->getKey();
 
@@ -338,17 +331,22 @@ class BudgetEnforcer
                 ? $this->getTokensForPeriod($morphType, $id, $config['period'])
                 : $this->getTotalTokens($morphType, $id);
 
-            if ($tokens >= $config['limit'] && $budget->hard_limit) {
+            if ($tokens >= $config['limit']) {
                 $this->block(BudgetExceededException::tokenLimitExceeded($budgetable, $budget, $name, $config['limit'], $tokens));
             }
         }
     }
 
     /**
-     * Block the request once a hard request-count limit is reached.
+     * Block the request once a hard request-count limit is reached. A soft
+     * limit has nothing to block or announce, so its usage is not read.
      */
     protected function checkRequestLimits(Model $budgetable, SpectraBudget $budget): void
     {
+        if (! $budget->hard_limit) {
+            return;
+        }
+
         $morphType = $budgetable->getMorphClass();
         $id = (string) $budgetable->getKey();
 
@@ -365,7 +363,7 @@ class BudgetEnforcer
 
             $requests = $this->getRequestsForPeriod($morphType, $id, $config['period']);
 
-            if ($requests >= $config['limit'] && $budget->hard_limit) {
+            if ($requests >= $config['limit']) {
                 $this->block(BudgetExceededException::requestLimitExceeded($budgetable, $budget, $name, $config['limit'], $requests));
             }
         }
@@ -491,7 +489,7 @@ class BudgetEnforcer
      */
     protected function getCostForPeriod(string $morphType, string $id, string $period): int
     {
-        return $this->toWholeCents((float) $this->usageRows($morphType, $id, $this->periodStart($period))->sum('total_cost_in_cents'));
+        return $this->sumCost($this->usageRows($morphType, $id, $this->periodStart($period)));
     }
 
     /**
@@ -499,7 +497,20 @@ class BudgetEnforcer
      */
     protected function getTotalCost(string $morphType, string $id): int
     {
-        return $this->toWholeCents((float) $this->usageRows($morphType, $id)->sum('total_cost_in_cents'));
+        return $this->sumCost($this->usageRows($morphType, $id));
+    }
+
+    /**
+     * Add up the cost of the usage rows, in whole cents. The daily stats leave
+     * out the cost of failed requests, so the requests must too.
+     *
+     * @param  Builder<SpectraRequest>  $rows
+     */
+    protected function sumCost(Builder $rows): int
+    {
+        $cost = $this->usesDailyStats() ? $rows : $rows->successful();
+
+        return $this->toWholeCents((float) $cost->sum('total_cost_in_cents'));
     }
 
     /**
@@ -543,8 +554,8 @@ class BudgetEnforcer
     /**
      * Get the rows that hold the usage recorded under a morph type and id,
      * since a moment when given: the daily stats, which every budget period
-     * starts on a day of, or else the requests. Every saved call passes through here, so a heavy user's budget
-     * must not cost more than a light one's.
+     * starts on a day of, or else the requests. Every saved call passes through
+     * here, so a heavy user's budget must not cost more than a light one's.
      *
      * The id arrives as a string: trackable_id is a string column, and MySQL
      * compares it with a number as doubles, which can't use the index.

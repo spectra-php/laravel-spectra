@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 use Spectra\Jobs\PersistSpectraRequestJob;
 use Spectra\Models\SpectraDailyStat;
 use Spectra\Models\SpectraRequest;
@@ -58,7 +61,7 @@ function inParallelWorkers(int $workers, Closure $callback): array
             time_sleep_until($startAt);
 
             try {
-                file_put_contents($file, serialize($callback($worker)));
+                File::put($file, serialize($callback($worker)));
             } finally {
                 // Past the test runner's own shutdown, which belongs to the parent.
                 posix_kill(getmypid(), SIGKILL);
@@ -72,7 +75,10 @@ function inParallelWorkers(int $workers, Closure $callback): array
         pcntl_waitpid($pid, $status);
     }
 
-    return array_map(fn (string $file) => unserialize((string) file_get_contents($file)), $files);
+    $results = Arr::map($files, fn (string $file) => unserialize(File::get($file)));
+    File::delete($files);
+
+    return $results;
 }
 
 function usesRealDatabaseServer(): bool
@@ -176,7 +182,7 @@ describe('a retried or failing write', function () {
         $job->handle(app(RequestWriter::class));
         $writes = [];
         DB::listen(function ($query) use (&$writes) {
-            if (str_contains($query->sql, 'spectra_daily_stats') && ! str_starts_with($query->sql, 'select')) {
+            if (Str::contains($query->sql, 'spectra_daily_stats') && ! Str::startsWith($query->sql, 'select')) {
                 $writes[] = $query->sql;
             }
         });
@@ -235,7 +241,7 @@ describe('a retried or failing write', function () {
 
         app(RequestPersister::class)->persist(highVolumeContext());
 
-        $writes = array_filter($statements, fn (array $statement) => str_contains($statement[0], 'insert into') || str_contains($statement[0], 'update '));
+        $writes = Arr::where($statements, fn (array $statement) => Str::contains($statement[0], ['insert into', 'update ']));
 
         expect($writes)->not->toBeEmpty();
 
@@ -271,7 +277,7 @@ describe('inside the host app\'s transaction', function () {
         DB::table('users')->insert(['name' => 'Before', 'email' => 'a@example.test', 'password' => 'x']);
 
         DB::transaction(function () {
-            // ip_address is 45 characters: the insert fails on MySQL and PostgreSQL.
+            // ip_address is 45 characters, so the insert fails.
             $context = highVolumeContext();
             $context->ipAddress = str_repeat('1', 100);
             app(RequestPersister::class)->persist($context);
@@ -279,11 +285,13 @@ describe('inside the host app\'s transaction', function () {
             DB::table('users')->update(['name' => 'After']);
         });
 
-        expect(DB::table('users')->value('name'))->toBe('After');
-    });
+        expect(DB::table('users')->value('name'))->toBe('After')
+            ->and(SpectraRequest::query()->count())->toBe(0);
+        Exceptions::assertReported(QueryException::class);
+    })->skip(fn () => DB::connection()->getDriverName() === 'sqlite', 'SQLite accepts any length, so nothing fails.');
 
     it('never rolls back the app\'s work when transactions track models in opposite orders', function () {
-        DB::table('users')->insert(array_map(fn (int $id) => ['id' => $id, 'name' => 'New', 'email' => "u{$id}@example.test", 'password' => 'x'], range(1, 6)));
+        DB::table('users')->insert(Arr::map(range(1, 6), fn (int $id) => ['id' => $id, 'name' => 'New', 'email' => "u{$id}@example.test", 'password' => 'x']));
 
         $results = inParallelWorkers(6, function (int $worker) {
             $failures = 0;

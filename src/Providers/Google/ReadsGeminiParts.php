@@ -64,7 +64,7 @@ trait ReadsGeminiParts
     {
         $encoded = data_get($part, 'inlineData.data');
 
-        if (blank($encoded)) {
+        if (! is_string($encoded) || blank($encoded)) {
             return null;
         }
 

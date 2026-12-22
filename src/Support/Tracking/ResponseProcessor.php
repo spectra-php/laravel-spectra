@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Spectra\Support\Tracking;
 
 use Illuminate\Support\Str;
-use JsonException;
 use Spectra\Contracts\ExtractsCostMultiplier;
 use Spectra\Contracts\ExtractsCostMultiplierForModel;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
@@ -21,6 +20,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\Provider;
 use Spectra\Support\AudioDurationExtractor;
+use Spectra\Support\Payload;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\ProviderRegistry;
 
@@ -36,6 +36,28 @@ use Spectra\Support\ProviderRegistry;
  */
 class ResponseProcessor
 {
+    /** Responses API output item types that are a tool call, the model's own or a built-in one. */
+    public const TOOL_CALL_TYPES = [
+        'function_call',
+        'custom_tool_call',
+        'web_search_call',
+        'file_search_call',
+        'code_interpreter_call',
+        'computer_call',
+        'mcp_call',
+        'mcp_list_tools',
+        'mcp_approval_request',
+        'image_generation_call',
+        'local_shell_call',
+        'shell_call',
+        'apply_patch_call',
+        'tool_search_call',
+        'x_search_call',
+    ];
+
+    /** Finish reasons that say the model stopped to call a tool (OpenAI, Anthropic). */
+    public const TOOL_CALL_FINISH_REASONS = ['tool_calls', 'tool_use'];
+
     /**
      * Process a mixed (object or array) response, normalizing to array first.
      *
@@ -425,23 +447,7 @@ class ResponseProcessor
      */
     protected function isToolCallType(string $type): bool
     {
-        return in_array($type, [
-            'function_call',
-            'custom_tool_call',
-            'web_search_call',
-            'file_search_call',
-            'code_interpreter_call',
-            'computer_call',
-            'mcp_call',
-            'mcp_list_tools',
-            'mcp_approval_request',
-            'image_generation_call',
-            'local_shell_call',
-            'shell_call',
-            'apply_patch_call',
-            'tool_search_call',
-            'x_search_call',
-        ], true);
+        return in_array($type, self::TOOL_CALL_TYPES, true);
     }
 
     /**
@@ -449,7 +455,7 @@ class ResponseProcessor
      */
     protected function detectToolCallsFromFinishReason(?string $finishReason): bool
     {
-        return $finishReason !== null && in_array($finishReason, ['tool_calls', 'tool_use'], true);
+        return in_array($finishReason, self::TOOL_CALL_FINISH_REASONS, true);
     }
 
     /**
@@ -561,23 +567,7 @@ class ResponseProcessor
      */
     protected function extractUsageFallback(array $body): array
     {
-        $usage = $body['usage'] ?? [];
-
-        if (! is_array($usage)) {
-            return ['prompt_tokens' => 0, 'completion_tokens' => 0, 'cached_tokens' => 0];
-        }
-
-        return [
-            'prompt_tokens' => $usage['prompt_tokens'] ?? $usage['input_tokens'] ?? 0,
-            'completion_tokens' => $usage['completion_tokens'] ?? $usage['output_tokens'] ?? 0,
-            'cached_tokens' => $usage['prompt_tokens_details']['cached_tokens']
-                ?? $usage['input_tokens_details']['cached_tokens']
-                ?? $usage['cached_tokens']
-                ?? 0,
-            'reasoning_tokens' => $usage['completion_tokens_details']['reasoning_tokens']
-                ?? $usage['output_tokens_details']['reasoning_tokens']
-                ?? 0,
-        ];
+        return Payload::usage($body['usage'] ?? null);
     }
 
     /**
@@ -587,23 +577,7 @@ class ResponseProcessor
      */
     protected function toArray(mixed $response): array
     {
-        if (is_array($response)) {
-            return $response;
-        }
-
-        if (is_object($response)) {
-            if (method_exists($response, 'toArray')) {
-                return $response->toArray();
-            }
-
-            try {
-                return json_decode(json_encode($response, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR) ?? [];
-            } catch (JsonException) {
-                return [];
-            }
-        }
-
-        return [];
+        return Payload::toArray($response);
     }
 
     /**
@@ -674,7 +648,7 @@ class ResponseProcessor
         if (is_array($body['data'] ?? null)) {
             foreach ($body['data'] as $i => $item) {
                 if (isset($item['b64_json'])) {
-                    $body['data'][$i]['b64_json'] = '[stripped]';
+                    $body['data'][$i]['b64_json'] = RequestDataFilter::STRIPPED;
                 }
             }
         }
@@ -683,7 +657,7 @@ class ResponseProcessor
         if (is_array($body['output'] ?? null)) {
             foreach ($body['output'] as $i => $item) {
                 if (($item['type'] ?? null) === 'image_generation_call' && isset($item['result']) && is_string($item['result']) && strlen($item['result']) > 1000) {
-                    $body['output'][$i]['result'] = '[stripped]';
+                    $body['output'][$i]['result'] = RequestDataFilter::STRIPPED;
                 }
             }
         }
@@ -693,7 +667,7 @@ class ResponseProcessor
             foreach ($body['candidates'] as $candidateIndex => $candidate) {
                 foreach ($candidate['content']['parts'] ?? [] as $partIndex => $part) {
                     if (isset($part['inlineData']['data'])) {
-                        $body['candidates'][$candidateIndex]['content']['parts'][$partIndex]['inlineData']['data'] = '[stripped]';
+                        $body['candidates'][$candidateIndex]['content']['parts'][$partIndex]['inlineData']['data'] = RequestDataFilter::STRIPPED;
                     }
                 }
             }
@@ -703,14 +677,14 @@ class ResponseProcessor
         if (is_array($body['generatedImages'] ?? null)) {
             foreach ($body['generatedImages'] as $i => $image) {
                 if (isset($image['image']['imageBytes'])) {
-                    $body['generatedImages'][$i]['image']['imageBytes'] = '[stripped]';
+                    $body['generatedImages'][$i]['image']['imageBytes'] = RequestDataFilter::STRIPPED;
                 }
             }
         }
 
         // Mistral TTS: audio_data (base64 audio)
         if (isset($body['audio_data']) && is_string($body['audio_data']) && strlen($body['audio_data']) > 1000) {
-            $body['audio_data'] = '[stripped]';
+            $body['audio_data'] = RequestDataFilter::STRIPPED;
         }
 
         // OpenRouter image generation: choices[].message.images[].image_url.url (base64 data URLs)
@@ -719,7 +693,7 @@ class ResponseProcessor
                 foreach ($choice['message']['images'] ?? [] as $imageIndex => $image) {
                     $url = $image['image_url']['url'] ?? null;
                     if (is_string($url) && Str::startsWith($url, 'data:') && strlen($url) > 1000) {
-                        $body['choices'][$choiceIndex]['message']['images'][$imageIndex]['image_url']['url'] = '[stripped]';
+                        $body['choices'][$choiceIndex]['message']['images'][$imageIndex]['image_url']['url'] = RequestDataFilter::STRIPPED;
                     }
                 }
             }

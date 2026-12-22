@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Spectra\Enums\DashboardPeriod;
 use Spectra\Enums\DashboardSection;
 use Spectra\Enums\DashboardWidget;
 use Spectra\Http\Controllers\Api\BaseApiController;
@@ -38,7 +39,7 @@ class UpdateDashboardController extends BaseApiController
             'widgets.*' => ['required', 'array:type,size'],
             'widgets.*.type' => ['required', 'distinct', Rule::enum(DashboardWidget::class)],
             'widgets.*.size' => ['required', 'in:full,half'],
-            'default_period' => ['required', 'string', 'in:today,week,month,year'],
+            'default_period' => ['required', Rule::enum(DashboardPeriod::class)],
             'sections' => ['sometimes', 'array'],
             'sections.*' => ['distinct', Rule::enum(DashboardSection::class)],
             'show_messages' => ['sometimes', 'boolean'],
@@ -53,6 +54,7 @@ class UpdateDashboardController extends BaseApiController
 
         // Viewers are matched on the morph class, which isn't the class name on an app with a morph map.
         $input['trackable_type'] = (new $class)->getMorphClass();
+
         if ($trackables->find($input['trackable_type'], $input['trackable_id']) === null) {
             throw ValidationException::withMessages(['trackable_id' => 'No trackable of this type has this id.']);
         }

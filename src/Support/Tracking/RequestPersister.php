@@ -12,6 +12,7 @@ use Spectra\Jobs\ExportTrackedRequestJob;
 use Spectra\Jobs\PersistSpectraRequestJob;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Annotations\AnnotationQueues;
+use Spectra\Support\Concerns\DispatchesOnSpectraQueue;
 use Spectra\Support\Errors\ErrorFingerprint;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Pricing\RequestCostCalculator;
@@ -28,6 +29,8 @@ use Throwable;
  */
 class RequestPersister
 {
+    use DispatchesOnSpectraQueue;
+
     /**
      * Create a new request persister instance.
      */
@@ -121,7 +124,7 @@ class RequestPersister
 
         return [
             'id' => $context->id,
-            'batch_id' => $columns['batch_id'] ?? null,
+            'batch_id' => null,
             'trace_id' => $columns['trace_id'] ?? null,
             'parent_span_id' => $context->parentSpanId,
             'span_id' => $context->spanId,
@@ -143,7 +146,7 @@ class RequestPersister
             'trackable_type' => $context->trackableType,
             'trackable_id' => $context->trackableId,
             'request' => $keepsPayload ? $this->redact($this->sanitizeForJson($requestData)) : null,
-            'response' => $keepsPayload ? $this->redact($this->sanitizeResponse($context, $response)) : null,
+            'response' => $keepsPayload ? $this->redact($this->sanitizeForJson($this->sanitizeResponse($context, $response))) : null,
             'prompt_tokens' => $context->promptTokens,
             'completion_tokens' => $context->completionTokens,
             'cached_tokens' => $context->cachedTokens,
@@ -175,7 +178,7 @@ class RequestPersister
             'error_message' => $this->redact($this->truncate(app(Redactor::class)->scrubSecrets($context->errorMessage), 10_000)),
             'error_fingerprint' => $this->isFailed($context) ? app(ErrorFingerprint::class)->for($context->provider, $context->httpStatus, $context->errorType, $context->errorMessage, [$context->model, $context->snapshot]) : null,
             'media_storage_path' => $context->mediaStoragePath ?: null,
-            'metadata' => $context->metadata ?: null,
+            'metadata' => $this->sanitizeForJson($context->metadata) ?: null,
             'request_source' => $context->requestSource,
             'origin' => $context->origin,
             // The X-Request-ID header is the client's: a long one must not drop the call.
@@ -251,19 +254,7 @@ class RequestPersister
     {
         $job = new PersistSpectraRequestJob($attributes, $tags, $reviewQueues);
 
-        if ($connection = config('spectra.queue.connection')) {
-            $job->onConnection($connection);
-        }
-
-        if ($queue = config('spectra.queue.queue')) {
-            $job->onQueue($queue);
-        }
-
-        if ($delay = config('spectra.queue.delay')) {
-            $job->delay($delay);
-        }
-
-        dispatch($job);
+        $this->dispatchOnSpectraQueue($job);
 
         return new SpectraRequest($attributes);
     }
@@ -300,28 +291,15 @@ class RequestPersister
     {
         $payload = $this->transformer->transform($request);
 
-        RequestTracked::dispatch($payload);
+        // A listener of the app's that throws must not cost it the export.
+        rescue(fn () => RequestTracked::dispatch($payload));
 
         if (! config('spectra.integrations.opentelemetry.enabled')) {
             return;
         }
 
         if (config('spectra.queue.enabled')) {
-            $job = new ExportTrackedRequestJob($payload);
-
-            if ($connection = config('spectra.queue.connection')) {
-                $job->onConnection($connection);
-            }
-
-            if ($queue = config('spectra.queue.queue')) {
-                $job->onQueue($queue);
-            }
-
-            if ($delay = config('spectra.queue.delay')) {
-                $job->delay($delay);
-            }
-
-            dispatch($job);
+            $this->dispatchOnSpectraQueue(new ExportTrackedRequestJob($payload));
 
             return;
         }
@@ -392,14 +370,14 @@ class RequestPersister
             if (is_array($response['data'] ?? null)) {
                 foreach ($response['data'] as $i => $item) {
                     if (isset($item['embedding'])) {
-                        $response['data'][$i]['embedding'] = '[stripped]';
+                        $response['data'][$i]['embedding'] = RequestDataFilter::STRIPPED;
                     }
                 }
             }
 
             // Google single: embedding.values
             if (isset($response['embedding']['values'])) {
-                $response['embedding']['values'] = '[stripped]';
+                $response['embedding']['values'] = RequestDataFilter::STRIPPED;
             }
 
             // Google batch / Ollama: embeddings[]
@@ -407,10 +385,10 @@ class RequestPersister
                 foreach ($response['embeddings'] as $i => $item) {
                     if (is_array($item) && isset($item['values'])) {
                         // Google batch: embeddings[].values
-                        $response['embeddings'][$i]['values'] = '[stripped]';
+                        $response['embeddings'][$i]['values'] = RequestDataFilter::STRIPPED;
                     } elseif (is_array($item)) {
                         // Ollama: embeddings[] (direct float arrays)
-                        $response['embeddings'][$i] = '[stripped]';
+                        $response['embeddings'][$i] = RequestDataFilter::STRIPPED;
                     }
                 }
             }
@@ -424,26 +402,6 @@ class RequestPersister
      */
     protected function sanitizeForJson(mixed $data): mixed
     {
-        if ($data === null) {
-            return null;
-        }
-
-        if (! is_array($data)) {
-            return $data;
-        }
-
-        $sanitized = [];
-
-        foreach ($data as $key => $value) {
-            if (is_array($value)) {
-                $sanitized[$key] = $this->sanitizeForJson($value);
-            } elseif (is_string($value) && ! mb_check_encoding($value, 'UTF-8')) {
-                $sanitized[$key] = '[binary data]';
-            } else {
-                $sanitized[$key] = $value;
-            }
-        }
-
-        return $sanitized;
+        return app(RequestDataFilter::class)->withoutBinary($data);
     }
 }

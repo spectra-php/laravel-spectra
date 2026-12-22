@@ -13,6 +13,7 @@ use InvalidArgumentException;
 use Spectra\Enums\AnnotationStatus;
 use Spectra\Enums\ScoreSource;
 use Spectra\Models\SpectraAnnotationItem;
+use Spectra\Support\Concerns\DetectsMissingTable;
 use Spectra\Support\Scoring\ScoreRecorder;
 use Spectra\Support\Tracking\RecordingSwitch;
 use Spectra\Support\Tracking\RequestContext;
@@ -28,6 +29,8 @@ use Throwable;
  */
 class AnnotationQueues
 {
+    use DetectsMissingTable;
+
     /** Whether the missing table was already reported (bound as a singleton). */
     protected bool $hasWarnedAboutMissingTable = false;
 
@@ -115,14 +118,16 @@ class AnnotationQueues
         }
 
         try {
-            SpectraAnnotationItem::query()->insertOrIgnore([
+            // Behind a savepoint inside the app's own transaction, which
+            // PostgreSQL would otherwise refuse to continue after a failure.
+            SpectraAnnotationItem::query()->withSavepointIfNeeded(fn () => SpectraAnnotationItem::query()->insertOrIgnore([
                 'id' => (string) Str::uuid7(),
                 'queue' => $queue,
                 'trace_id' => Str::limit($traceId, 64, ''),
                 'request_id' => $requestId,
                 'status' => AnnotationStatus::Pending->value,
                 'created_at' => Date::now(),
-            ]);
+            ]));
         } catch (QueryException $e) {
             $this->isMissingTable($e) ? $this->warnAboutMissingTable() : report($e);
 
@@ -203,17 +208,6 @@ class AnnotationQueues
         }
 
         return $isFinished;
-    }
-
-    /**
-     * Determine if the query failed because the annotation table is missing.
-     *
-     * Checked by error code, not message: Postgres quotes the failed SQL.
-     */
-    protected function isMissingTable(QueryException $e): bool
-    {
-        return in_array((string) ($e->errorInfo[0] ?? $e->getCode()), ['42S02', '42P01'], true)
-            || Str::contains((string) ($e->errorInfo[2] ?? ''), 'no such table');
     }
 
     /**

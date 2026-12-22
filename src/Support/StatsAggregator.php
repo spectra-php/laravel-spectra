@@ -214,8 +214,7 @@ class StatsAggregator
     {
         $hasKey = app(RollupSchema::class)->hasStatKey();
         $global = $this->groupedRows($day, ['provider', 'model', 'model_type'], $hasKey);
-        $byTrackable = $this->groupedRows($day, ['provider', 'model', 'model_type', 'trackable_type', 'trackable_id'], $hasKey)
-            ->filter(fn (array $row) => $row['trackable_type'] !== null && $row['trackable_id'] !== null);
+        $byTrackable = $this->groupedRows($day, ['provider', 'model', 'model_type', 'trackable_type', 'trackable_id'], $hasKey);
 
         (new SpectraDailyStat)->getConnection()->transaction(function () use ($day, $global, $byTrackable, $hasKey): void {
             $this->statsBetween($day, $day)->delete();
@@ -236,6 +235,7 @@ class StatsAggregator
 
     /**
      * Add up one day's requests by the given columns, as daily stat rows.
+     * Grouped by trackable, only the requests that have one.
      *
      * @param  list<string>  $dimensions
      * @return Collection<int, non-empty-array<array-key, mixed>>
@@ -251,6 +251,7 @@ class StatsAggregator
             ->toBase()
             ->select($dimensions)
             ->whereBetween('created_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+            ->when(in_array('trackable_type', $dimensions, true), fn ($query) => $query->whereNotNull('trackable_type')->whereNotNull('trackable_id'))
             ->selectRaw('COUNT(*) as request_count')
             ->selectRaw("SUM(CASE WHEN {$successful} THEN 1 ELSE 0 END) as successful_count")
             ->selectRaw("SUM(CASE WHEN {$successful} THEN 0 ELSE 1 END) as failed_count")

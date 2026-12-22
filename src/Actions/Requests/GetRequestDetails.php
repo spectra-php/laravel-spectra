@@ -11,11 +11,13 @@ use Spectra\Actions\Scores\GetScores;
 use Spectra\Actions\Traces\GetTraceDetails;
 use Spectra\Data\Responses\PlaygroundRunResponse;
 use Spectra\Data\Responses\RequestDetailsResponse;
+use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Playground\PlaygroundAccess;
 use Spectra\Support\Playground\PlaygroundClient;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Query\TraceSchema;
+use Spectra\Support\Tracking\RequestDataFilter;
 
 /**
  * Everything the request detail screen shows for one request: its payloads
@@ -52,17 +54,17 @@ class GetRequestDetails
         $details['tags'] = $request->tags->pluck('name')->toArray();
         $details['model_capabilities'] = $this->pricingLookup->getCapabilities($request->provider ?? '', $request->model);
 
-        if ($request->model_type === 'image') {
+        if ($request->model_type === ModelType::Image->value) {
             $details['image_urls'] = $this->resolveImageUrls($id, $request);
         }
 
-        if ($request->model_type === 'tts' && filled($request->media_storage_path)) {
+        if ($request->model_type === ModelType::Tts->value && filled($request->media_storage_path)) {
             $basePath = config('spectra.dashboard.path', 'spectra');
             $details['audio_url'] = "/{$basePath}/api/requests/{$id}/audio";
             $details['audio_download_url'] = "/{$basePath}/api/requests/{$id}/audio/download";
         }
 
-        if (in_array($request->model_type, ['image', 'tts', 'video'], true)) {
+        if (in_array($request->model_type, [ModelType::Image->value, ModelType::Tts->value, ModelType::Video->value], true)) {
             $details['media_storage_enabled'] = (bool) config('spectra.storage.media.enabled');
         }
 
@@ -110,9 +112,12 @@ class GetRequestDetails
             ->filter(fn (mixed $item) => is_array($item) && ($item['type'] ?? '') === 'image_generation_call');
 
         if ($imageOutputs->isNotEmpty()) {
-            return $imageOutputs->values()->keys()->map(
-                fn (int $index) => "/{$basePath}/api/requests/{$requestId}/images/{$index}"
-            )->all();
+            // Numbered among all image outputs, as ResolveImage counts them.
+            return $imageOutputs->values()
+                ->filter(fn (array $item) => filled($item['result'] ?? null) && $item['result'] !== RequestDataFilter::STRIPPED)
+                ->keys()
+                ->map(fn (int $index) => "/{$basePath}/api/requests/{$requestId}/images/{$index}")
+                ->all();
         }
 
         // Replicate's output is one image URL or a list of them.
@@ -123,7 +128,7 @@ class GetRequestDetails
             ->all();
 
         foreach ($response['data'] ?? [] as $index => $item) {
-            if (filled($item['b64_json'] ?? null) && $item['b64_json'] !== '[stripped]') {
+            if (filled($item['b64_json'] ?? null) && $item['b64_json'] !== RequestDataFilter::STRIPPED) {
                 $urls[] = "/{$basePath}/api/requests/{$requestId}/images/{$index}";
             } elseif (filled($item['url'] ?? null)) {
                 $urls[] = $item['url'];

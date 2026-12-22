@@ -86,7 +86,7 @@ class ProviderRegistry
             }
 
             /** @var Provider $instance */
-            $instance = new $providerClass;
+            $instance = app($providerClass);
 
             $hosts = $instance->getHosts();
 

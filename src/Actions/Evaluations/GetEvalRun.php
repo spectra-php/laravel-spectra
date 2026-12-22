@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Actions\Evaluations;
 
+use Illuminate\Support\Collection;
 use Spectra\Models\SpectraEvalResult;
 use Spectra\Models\SpectraEvalRun;
 use Spectra\Models\SpectraRequest;
@@ -19,6 +20,9 @@ class GetEvalRun
     /** Results shown on the screen. */
     private const RESULTS = 500;
 
+    /** Traces added up per query, within every database's limit on bound values. */
+    private const TRACES_PER_QUERY = 1000;
+
     /**
      * Get the run, its results, the runs it can be compared with, and the compared run.
      *
@@ -30,8 +34,8 @@ class GetEvalRun
         $baselineResults = $baseline !== null ? collect($this->getResults($baseline))->keyBy('example_id') : collect();
 
         return [
-            'run' => GetEvaluations::run($run) + ['total_cost_in_cents' => (float) $results->sum('total_cost_in_cents')],
-            'baseline' => $baseline !== null ? GetEvaluations::run($baseline) + ['total_cost_in_cents' => (float) $baselineResults->sum('total_cost_in_cents')] : null,
+            'run' => GetEvaluations::run($run) + ['total_cost_in_cents' => $this->getTotalCost($run)],
+            'baseline' => $baseline !== null ? GetEvaluations::run($baseline) + ['total_cost_in_cents' => $this->getTotalCost($baseline)] : null,
             'results' => $results->map(fn (array $result) => $result + [
                 'baseline' => $result['example_id'] !== null ? $baselineResults->get($result['example_id']) : null,
             ])->values()->all(),
@@ -72,6 +76,18 @@ class GetEvalRun
             'total_cost_in_cents' => $this->readCost($costs->get($result->trace_id)),
             'call_count' => (int) ($costs->get($result->trace_id)->call_count ?? 0),
         ])->all();
+    }
+
+    /**
+     * Get what the whole run cost, also past the results shown (successful calls only).
+     */
+    private function getTotalCost(SpectraEvalRun $run): float
+    {
+        // The ids go in as values: on older PostgreSQL installs the two
+        // columns have different types, which a subquery can't compare.
+        return $run->results()->whereNotNull('trace_id')->distinct()->pluck('trace_id')
+            ->chunk(self::TRACES_PER_QUERY)
+            ->sum(fn (Collection $traceIds) => (float) SpectraRequest::query()->whereIn('trace_id', $traceIds->all())->successful()->sum('total_cost_in_cents'));
     }
 
     /**

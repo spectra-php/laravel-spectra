@@ -8,7 +8,10 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spectra\Data\MediaContent;
+use Spectra\Enums\ModelType;
+use Spectra\Exceptions\MediaUnavailableException;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Tracking\RequestDataFilter;
 
 /**
  * One generated image of a request: from the media disk when it was
@@ -18,12 +21,14 @@ class ResolveImage
 {
     /**
      * Get one generated image of the request from the media disk or the stored response.
+     *
+     * @throws MediaUnavailableException when the request has no such image
      */
     public function __invoke(string $id, int $index): MediaContent
     {
         $request = SpectraRequest::query()->findOrFail($id);
 
-        abort_unless($request->model_type === 'image', 404);
+        throw_unless($request->model_type === ModelType::Image->value, MediaUnavailableException::class);
 
         /** @var array<int|string, string> $media */
         $media = $request->media_storage_path ?? [];
@@ -33,7 +38,7 @@ class ResolveImage
             $disk = config('spectra.storage.media.disk', 'local');
             $content = Storage::disk($disk)->get($path);
 
-            abort_unless((bool) $content, 404);
+            throw_unless(filled($content), MediaUnavailableException::class);
 
             return new MediaContent(
                 content: $content,
@@ -44,7 +49,7 @@ class ResolveImage
 
         $base64 = $this->extractBase64($request->response ?? [], $index);
 
-        abort_unless((bool) $base64, 404);
+        throw_unless(filled($base64), MediaUnavailableException::class);
 
         return new MediaContent(
             content: base64_decode($base64),
@@ -62,19 +67,19 @@ class ResolveImage
     {
         // Responses API: output[].result where type === 'image_generation_call'
         $imageItems = collect(Arr::wrap($response['output'] ?? []))
-            ->filter(fn (mixed $item) => is_array($item) && ($item['type'] ?? '') === 'image_generation_call' && filled($item['result'] ?? null))
+            ->filter(fn (mixed $item) => is_array($item) && ($item['type'] ?? '') === 'image_generation_call')
             ->values();
 
         if ($imageItems->isNotEmpty()) {
             $value = $imageItems[$index]['result'] ?? null;
 
-            return $value !== '[stripped]' ? $value : null;
+            return $value !== RequestDataFilter::STRIPPED ? $value : null;
         }
 
         // DALL-E format: data[].b64_json
         $value = $response['data'][$index]['b64_json'] ?? null;
 
-        return $value !== '[stripped]' ? $value : null;
+        return $value !== RequestDataFilter::STRIPPED ? $value : null;
     }
 
     /**
@@ -88,6 +93,13 @@ class ResolveImage
             'jpg', 'jpeg' => 'image/jpeg',
             'webp' => 'image/webp',
             'gif' => 'image/gif',
+            'bmp' => 'image/bmp',
+            'tif', 'tiff' => 'image/tiff',
+            'avif' => 'image/avif',
+            'heic' => 'image/heic',
+            'heif' => 'image/heif',
+            // An SVG can hold a script, which would run on the dashboard's
+            // origin, so it is never served as one.
             default => 'image/png',
         };
     }

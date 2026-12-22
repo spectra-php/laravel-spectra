@@ -8,10 +8,12 @@ declare(strict_types=1);
  * trace, scored by every scorer), and the runs on the dashboard.
  */
 
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Spectra\Enums\EvalRunStatus;
 use Spectra\Enums\ScoreSource;
+use Spectra\Evaluations\Evaluation;
 use Spectra\Evaluations\Scorers\Contains;
 use Spectra\Evaluations\Scorers\ExactMatch;
 use Spectra\Facades\Spectra;
@@ -113,6 +115,44 @@ it('runs each example in its own trace, scores it, and saves the run', function 
         ->and(Spectra::currentTraceId())->not->toBe($results[3]->trace_id);
 });
 
+it('leaves out a scorer\'s answer that cannot be saved and finishes the run', function (float|string $answer) {
+    Spectra::dataset('capitals')->add(['country' => 'France'], expected: 'Paris');
+    $evaluation = new class($answer) extends Evaluation
+    {
+        public function __construct(private readonly float|string $answer) {}
+
+        public function dataset(): string
+        {
+            return 'capitals';
+        }
+
+        public function run(mixed $input, SpectraDatasetExample $example): mixed
+        {
+            return 'Paris';
+        }
+
+        public function scorers(): array
+        {
+            return ['broken' => fn () => $this->answer, 'correct' => new ExactMatch];
+        }
+    };
+
+    $run = app(EvaluationRunner::class)->run($evaluation);
+
+    expect($run->status)->toBe(EvalRunStatus::Completed)
+        ->and(array_keys($run->summary))->toBe(['correct']);
+})->with(['not a number' => NAN, 'infinite' => INF, 'only spaces' => '  ']);
+
+it('refuses a limit that is not a positive number', function () {
+    seedCapitals();
+
+    $this->artisan('spectra:eval', ['evaluation' => CapitalsEval::class, '--limit' => 'all'])
+        ->expectsOutputToContain('The limit field must be an integer.')
+        ->assertFailed();
+
+    expect(SpectraEvalRun::query()->exists())->toBeFalse();
+});
+
 it('runs an evaluation from the command by its class', function () {
     seedCapitals();
 
@@ -158,6 +198,42 @@ describe('on the dashboard', function () {
         expect($data['migrated'])->toBeTrue()
             ->and($data['evaluations'][0]['name'])->toBe('capitals-eval')
             ->and($data['evaluations'][0]['runs'][0])->toMatchArray(['dataset' => 'capitals', 'example_count' => 4, 'error_count' => 1, 'status' => 'completed']);
+    });
+
+    it('keeps an evaluation on the list however often another one runs', function () {
+        $run = fn (string $evaluation, int $minutesAgo) => SpectraEvalRun::query()->create([
+            'evaluation' => $evaluation, 'dataset' => 'capitals', 'status' => EvalRunStatus::Completed,
+            'example_count' => 1, 'error_count' => 0, 'started_at' => now()->subMinutes($minutesAgo),
+        ]);
+        $run('weekly-eval', 5000);
+        foreach (range(1, 12) as $minute) {
+            $run('ci-eval', $minute);
+        }
+
+        $evaluations = $this->getJson('/spectra/api/evals')->assertOk()->json('evaluations');
+
+        expect(Arr::pluck($evaluations, 'name'))->toBe(['ci-eval', 'weekly-eval'])
+            ->and($evaluations[0]['runs'])->toHaveCount(10)
+            ->and($evaluations[0]['runs'][0]['started_at'])->toBe(now()->subMinute()->toIso8601String());
+    });
+
+    it('adds up what a whole run cost, also past the results it shows', function () {
+        $this->freezeSecond();
+        $run = SpectraEvalRun::query()->create([
+            'evaluation' => 'big-eval', 'dataset' => 'capitals', 'status' => EvalRunStatus::Completed,
+            'example_count' => 503, 'error_count' => 0, 'started_at' => now(),
+        ]);
+        SpectraEvalResult::query()->insert(collect(range(1, 503))->map(fn (int $index) => [
+            'id' => (string) Str::uuid7(), 'run_id' => $run->id, 'trace_id' => "eval-trace-{$index}", 'input' => '"x"', 'created_at' => now()->addSeconds($index),
+        ])->all());
+        foreach ([1, 502, 503] as $index) {
+            SpectraRequest::factory()->create(['trace_id' => "eval-trace-{$index}", 'status_code' => 200, 'error_type' => null, 'total_cost_in_cents' => 10]);
+        }
+
+        $data = $this->getJson("/spectra/api/evals/runs/{$run->id}")->assertOk()->json();
+
+        expect($data['results'])->toHaveCount(500)
+            ->and($data['run']['total_cost_in_cents'])->toEqualWithDelta(30.0, 1e-6);
     });
 
     it('lists the datasets with their number of examples, and whether the user can add to them', function () {

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\OpenRouter\Handlers;
 
-use Illuminate\Support\Str;
 use Spectra\Concerns\MatchesEndpoints;
 use Spectra\Contracts\Handler;
 use Spectra\Contracts\HasMedia;
@@ -13,6 +12,7 @@ use Spectra\Data\ImageMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\Concerns\OpenAiCompatibleStreaming;
+use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Tracking\StreamHandler;
 
@@ -27,6 +27,7 @@ use Spectra\Support\Tracking\StreamHandler;
 class ImageGenerationHandler implements Handler, HasMedia, StreamsResponse
 {
     use MatchesEndpoints;
+    use ReadsImageTypes;
 
     /**
      * Create a new OpenRouter image generation handler instance.
@@ -130,12 +131,6 @@ class ImageGenerationHandler implements Handler, HasMedia, StreamsResponse
      */
     protected function extension(mixed $mediaType): string
     {
-        return match (is_string($mediaType) ? Str::lower($mediaType) : null) {
-            'image/jpeg', 'image/jpg' => 'jpg',
-            'image/webp' => 'webp',
-            'image/svg+xml' => 'svg',
-            'image/gif' => 'gif',
-            default => 'png',
-        };
+        return (is_string($mediaType) ? $this->imageExtension($mediaType) : null) ?? 'png';
     }
 }

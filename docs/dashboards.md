@@ -112,8 +112,8 @@ Spectra::dashboard()->delete($dashboard);
 | `usage_by_provider` | The share of requests by provider and by model type |
 | `recent_requests` | The latest 10 calls: model, usage, status and time |
 | `budget` | Usage against the trackable's [budget](/budgets) limits. Cost limits show only when the Costs page is on |
-| `performance` | Error rate and latency percentiles per model |
-| `scores` | [Scores](/scores) on the trackable's calls, traces and conversations, by name. Comments are never sent |
+| `performance` | Error rate per model, and latency percentiles over its latest 2,000 successful calls |
+| `scores` | [Scores](/scores) on the trackable's calls, traces and conversations, by name. A trace or conversation that also holds someone else's calls is left out, and comments are never sent |
 
 They're the same widgets as the Overview in Spectra's own dashboard, narrowed to the trackable. The Overview's alerts aren't offered, because alert rules cover your whole app. Each widget is `full` or `half` width. Viewers can switch the page between today, this week, this month and this year. The budget widget uses each limit's own period instead.
 

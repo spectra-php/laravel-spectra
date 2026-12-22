@@ -68,6 +68,8 @@ class SpectraFake extends Spectra
      */
     public function __construct(array $responses = [])
     {
+        parent::__construct(app());
+
         $this->fakeResponses = $responses;
     }
 
@@ -97,26 +99,6 @@ class SpectraFake extends Spectra
         $this->enabled = true;
 
         return $this;
-    }
-
-    /**
-     * Start a request context with the global tags, metadata and conversation applied.
-     *
-     * @param  array<string, mixed>  $options
-     */
-    public function startRequest(string $provider, string $model, array $options = []): RequestContext
-    {
-        return new RequestContext([
-            'provider' => $provider,
-            'model' => $model,
-            ...$options,
-            'tags' => $this->mergedTags($options['tags'] ?? []),
-            'metadata' => array_merge($this->globalMetadata, $options['metadata'] ?? []),
-            'prompt_name' => $options['prompt_name'] ?? $this->scopedPrompt['name'] ?? null,
-            'prompt_version' => $options['prompt_version'] ?? $this->scopedPrompt['version'] ?? null,
-            'conversation_id' => $options['conversation_id'] ?? $this->globalConversationId,
-            'conversation_turn' => isset($options['conversation_id']) ? ($options['conversation_turn'] ?? null) : ($options['conversation_turn'] ?? $this->globalConversationTurn),
-        ]);
     }
 
     /**
@@ -574,13 +556,15 @@ class SpectraFake extends Spectra
     }
 
     /**
-     * Forget the recorded requests, spans and scores.
+     * Forget everything recorded: requests, spans, scores, traces queued for review and dashboards.
      */
     public function reset(): self
     {
         $this->recorded = [];
         $this->spans = [];
         $this->scores = [];
+        $this->reviewQueue = [];
+        $this->dashboards = null;
 
         return $this;
     }

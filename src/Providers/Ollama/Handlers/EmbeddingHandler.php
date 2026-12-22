@@ -74,7 +74,14 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
         }
 
         $count = count($response['embeddings']);
-        $dimensions = isset($response['embeddings'][0]) ? count($response['embeddings'][0]) : 0;
+        $first = $response['embeddings'][0] ?? null;
+
+        // A stored response has its vectors stripped unless `store_embeddings` is on.
+        if (! is_array($first)) {
+            return "[embedding: {$count} vectors]";
+        }
+
+        $dimensions = count($first);
 
         return "[embedding: {$count} vectors, {$dimensions} dimensions]";
     }

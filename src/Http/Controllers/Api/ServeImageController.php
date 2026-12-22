@@ -6,6 +6,7 @@ namespace Spectra\Http\Controllers\Api;
 
 use Illuminate\Http\Response;
 use Spectra\Actions\Media\ResolveImage;
+use Spectra\Exceptions\MediaUnavailableException;
 
 /**
  * GET /api/requests/{id}/images/{index}: one generated image of a request,
@@ -18,7 +19,11 @@ class ServeImageController extends BaseApiController
      */
     public function __invoke(string $id, int $index, ResolveImage $resolveImage): Response
     {
-        $media = $resolveImage($id, $index);
+        try {
+            $media = $resolveImage($id, $index);
+        } catch (MediaUnavailableException $e) {
+            abort($e->getCode(), $e->getMessage());
+        }
 
         return response($media->content, 200, [
             'Content-Type' => $media->mime_type,

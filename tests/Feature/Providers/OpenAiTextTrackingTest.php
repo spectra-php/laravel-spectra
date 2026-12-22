@@ -8,8 +8,8 @@ use Spectra\Models\SpectraRequest;
 /**
  * OpenAI text tracking through the HTTP client. Real wire-format responses,
  * faked with Http::fake(), go through the global tracking middleware like a
- * real app. Costs are worked out by hand from OpenAIPricing (cents per 1M
- * tokens) and asserted exactly.
+ * real app. Costs are worked out by hand from the catalog's openai prices
+ * (cents per 1M tokens) and asserted exactly.
  */
 it('bills chat completion cache reads and writes at the tier OpenAI served, not the one requested', function () {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/chat_completion_cache_writes.json'))]);

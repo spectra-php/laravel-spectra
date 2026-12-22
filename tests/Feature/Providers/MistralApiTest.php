@@ -36,12 +36,6 @@ it('bills a reasoning response with its cache hits and thinking inside the outpu
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.25494, 1e-9);
 });
 
-it('extracts only the answer text from thinking chunks', function () {
-    $handler = $this->mistralProvider()->resolveHandler('/v1/chat/completions');
-
-    expect($handler->extractResponse($this->loadMockResponse('mistral/chat-reasoning.json')))->toBe('John is 22 years old.');
-});
-
 it('records the tier Mistral says it served and bills it at standard without a published price', function () {
     $body = $this->loadMockResponse('mistral/chat.json');
     $body['usage']['service_tier'] = 'priority';

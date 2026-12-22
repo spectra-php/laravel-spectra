@@ -81,7 +81,7 @@ class SpeechHandler implements ExtractsModelFromResponse, Handler, HasMedia
     {
         $encoded = $responseData['audio_data'] ?? null;
 
-        if (blank($encoded)) {
+        if (! is_string($encoded) || blank($encoded)) {
             return [];
         }
 

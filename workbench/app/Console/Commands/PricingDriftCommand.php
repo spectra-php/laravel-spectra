@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Workbench\App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use JsonException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Workbench\App\Pricing\DriftFinding;
@@ -59,7 +61,7 @@ class PricingDriftCommand extends Command
         $this->report($new, count($findings) - count($new), $stale);
 
         if ($path = $this->stringOption('markdown')) {
-            file_put_contents($path, $this->markdown($new));
+            File::put($path, $this->markdown($new));
         }
 
         return $new === [] ? self::SUCCESS : self::FAILURE;
@@ -79,9 +81,9 @@ class PricingDriftCommand extends Command
      */
     protected function loadCatalog(string $source): array
     {
-        $json = str_starts_with($source, 'http')
+        $json = Str::startsWith($source, 'http')
             ? Http::timeout(30)->get($source)->throw()->body()
-            : (string) file_get_contents($source);
+            : File::get($source);
 
         $catalog = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 
@@ -93,13 +95,7 @@ class PricingDriftCommand extends Command
      */
     protected function readBaseline(string $path): array
     {
-        if (! is_file($path)) {
-            return [];
-        }
-
-        $baseline = json_decode((string) file_get_contents($path), true);
-
-        return is_array($baseline) ? $baseline : [];
+        return File::exists($path) ? File::json($path, JSON_THROW_ON_ERROR) : [];
     }
 
     /**
@@ -115,7 +111,7 @@ class PricingDriftCommand extends Command
 
         ksort($baseline);
 
-        file_put_contents($path, json_encode($baseline, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION)."\n");
+        File::put($path, json_encode($baseline, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION)."\n");
     }
 
     /**

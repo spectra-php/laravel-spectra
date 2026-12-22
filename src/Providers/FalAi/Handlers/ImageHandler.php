@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Spectra\Providers\FalAi\Handlers;
 
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use Spectra\Contracts\ExtractsModelFromRequest;
 use Spectra\Contracts\Handler;
 use Spectra\Contracts\HasFinishReason;
@@ -15,6 +14,7 @@ use Spectra\Contracts\SkipsResponse;
 use Spectra\Data\ImageMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
+use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Providers\FalAi\Concerns\HandlesFalRequests;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
@@ -30,6 +30,7 @@ use Spectra\Support\Payload;
 class ImageHandler implements ExtractsModelFromRequest, Handler, HasFinishReason, HasMedia, MatchesResponseShape, SkipsResponse
 {
     use HandlesFalRequests;
+    use ReadsImageTypes;
 
     /** Pixels in one billed megapixel. */
     protected const MEGAPIXEL = 1024 * 1024;
@@ -114,7 +115,7 @@ class ImageHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
                     return null;
                 }
 
-                $extension = $this->resolveExtension($image['content_type'] ?? $response->header('Content-Type'));
+                $extension = $this->imageExtension($image['content_type'] ?? $response->header('Content-Type')) ?? 'png';
 
                 return $persister->store($requestId, $index, $response->body(), $extension);
             });
@@ -168,24 +169,5 @@ class ImageHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
         }
 
         return (float) $total;
-    }
-
-    /**
-     * Get the file extension for an image content type, defaulting to png.
-     */
-    private function resolveExtension(?string $contentType): string
-    {
-        if (filled($contentType)) {
-            $mime = Str::lower(trim(Str::before($contentType, ';')));
-
-            return match ($mime) {
-                'image/jpeg' => 'jpg',
-                'image/webp' => 'webp',
-                'image/gif' => 'gif',
-                default => 'png',
-            };
-        }
-
-        return 'png';
     }
 }

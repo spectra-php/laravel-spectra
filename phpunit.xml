@@ -21,5 +21,6 @@
         <ini name="memory_limit" value="1G"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
     </php>
 </phpunit>

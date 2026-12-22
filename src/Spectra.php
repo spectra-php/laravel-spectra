@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
 use InvalidArgumentException;
-use JsonException;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ScoreSource;
 use Spectra\Enums\SpanKind;
@@ -19,6 +18,7 @@ use Spectra\Models\SpectraScore;
 use Spectra\Support\Annotations\AnnotationQueues;
 use Spectra\Support\Dashboards\Dashboards;
 use Spectra\Support\Evaluations\Dataset;
+use Spectra\Support\Payload;
 use Spectra\Support\Query\CostQueryBuilder;
 use Spectra\Support\Query\UsageQueryBuilder;
 use Spectra\Support\Redaction\Redactor;
@@ -123,12 +123,12 @@ class Spectra
             'trackable_type' => $options['trackable_type'] ?? $this->globalTrackableType,
             'trackable_id' => $options['trackable_id'] ?? $this->globalTrackableId,
             // A conversation given for the call wins, with its own turn.
-            'conversation_id' => $options['conversation_id'] ?? $this->globalConversationId,
+            'conversation_id' => isset($options['conversation_id']) ? (string) $options['conversation_id'] : $this->globalConversationId,
             'conversation_turn' => isset($options['conversation_id']) ? ($options['conversation_turn'] ?? null) : ($options['conversation_turn'] ?? $this->globalConversationTurn),
             'trace_id' => $traceId,
             'parent_span_id' => $options['parent_span_id'] ?? $this->parentSpanIdFor($traceId, $options),
             'prompt_name' => $options['prompt_name'] ?? $this->scopedPrompt['name'] ?? null,
-            'prompt_version' => $options['prompt_version'] ?? $this->scopedPrompt['version'] ?? null,
+            'prompt_version' => isset($options['prompt_version']) ? (string) $options['prompt_version'] : $this->scopedPrompt['version'] ?? null,
         ]);
 
         if ($this->globalPricingTier && $context->pricingTier === null) {
@@ -191,7 +191,11 @@ class Spectra
             return $callback(new RequestContext(['provider' => $provider, 'model' => $model]));
         }
 
-        $context = $this->startRequest($provider, $model, $options);
+        // A wrong option must not keep the AI call from being made.
+        $context = rescue(
+            fn () => $this->startRequest($provider, $model, $options),
+            fn () => new RequestContext(['provider' => $provider, 'model' => $model]),
+        );
 
         try {
             $result = $callback($context);
@@ -794,22 +798,6 @@ class Spectra
      */
     protected function toRawResponse(mixed $result): mixed
     {
-        if (is_array($result)) {
-            return $result;
-        }
-
-        if (is_object($result) && method_exists($result, 'toArray')) {
-            return $result->toArray();
-        }
-
-        if (is_object($result)) {
-            try {
-                return json_decode(json_encode($result, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
-            } catch (JsonException) {
-                return null;
-            }
-        }
-
-        return $result;
+        return is_object($result) ? Payload::toArray($result) : $result;
     }
 }

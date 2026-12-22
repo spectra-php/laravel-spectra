@@ -211,7 +211,7 @@ it('leaves a declined change alone until the feed changes that price', function 
         ->expectsOutputToContain('The file already has every price the feed has.')
         ->assertSuccessful();
 
-    Http::swap(new Factory);
+    Http::swap((new Factory)->preventStrayRequests());
     $feed(0.8e-6);
     ($this->sync)()->expectsOutputToContain('1 price changes, 0 new models, 1 declined')->assertSuccessful();
 
@@ -238,6 +238,37 @@ it('converts a per-unit price to the catalog unit and ignores a rounded figure',
         ->and($models)->not->toHaveKey('tts-new');
 });
 
+it('adds a new embedding model as an embedding model', function () {
+    ($this->feeds)(
+        litellm: ['embed-new' => ($this->openai)(['mode' => 'embedding', 'input_cost_per_token' => 0.02e-6, 'output_cost_per_token' => 0.0])],
+        modelsDev: ['openai' => ['models' => ['embed-new' => ['name' => 'Embed New', 'cost' => ['input' => 0.02, 'output' => 0]]]]],
+    );
+
+    ($this->sync)()->expectsOutputToContain('1 new models')->assertSuccessful();
+
+    expect(($this->models)()['embed-new']['type'])->toBe('embedding');
+});
+
+it('declines nothing on a dry run', function () {
+    ($this->feeds)(['gpt-x' => ($this->openai)(['input_cost_per_token' => 0.9e-6, 'output_cost_per_token' => 4e-6])]);
+
+    ($this->sync)(['--decline' => true, '--dry-run' => true])
+        ->expectsOutputToContain('Dry run: 1 changes would be declined. Nothing was written.')
+        ->assertSuccessful();
+
+    expect(File::exists($this->declined))->toBeFalse();
+});
+
+it('refuses a declined changes file it cannot read, so no declined price is written', function () {
+    ($this->feeds)(['gpt-x' => ($this->openai)(['input_cost_per_token' => 0.9e-6, 'output_cost_per_token' => 4e-6])]);
+    File::put($this->declined, '{"openai|gpt-x|standard||input": 90,}');
+    $before = File::get($this->bundled);
+
+    ($this->sync)()->expectsOutputToContain('is not valid JSON')->assertFailed();
+
+    expect(File::get($this->bundled))->toBe($before);
+});
+
 it('writes nothing on a dry run', function () {
     ($this->feeds)(['gpt-y' => ($this->openai)(['input_cost_per_token' => 0.4e-6, 'output_cost_per_token' => 1.2e-6])]);
     $before = File::get($this->bundled);
@@ -257,7 +288,7 @@ it('fails without writing when the feed cannot be loaded', function () {
 
     ($this->sync)()
         ->expectsOutputToContain('Could not load LiteLLM')
-        ->expectsOutputToContain('The feed could not be loaded. Nothing was written.')
+        ->expectsOutputToContain('Nothing was written.')
         ->assertFailed();
 
     expect(File::get($this->bundled))->toBe($before);

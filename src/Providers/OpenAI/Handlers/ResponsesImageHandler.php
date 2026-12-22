@@ -135,7 +135,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
 
             $encodedImage = $outputItem['result'] ?? null;
 
-            if (filled($encodedImage)) {
+            if (is_string($encodedImage) && filled($encodedImage)) {
                 $content = base64_decode($encodedImage, true);
 
                 if ($content === false || blank($content)) {

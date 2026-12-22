@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Spectra\Enums\AlertMetric;
 use Spectra\Events\AlertResolved;
 use Spectra\Events\AlertTriggered;
 use Spectra\Http\Controllers\Api\AlertsController;
@@ -56,6 +57,14 @@ it('notifies mail, Slack and the webhook when a rule fires', function () {
     Http::assertSentCount(2);
     Http::assertSent(fn ($request) => $request->url() === 'https://hooks.slack.test/T1' && Str::contains($request['text'], 'High error rate: 40%'));
     Http::assertSent(fn ($request) => $request->url() === 'https://alerts.example.test/spectra' && $request['status'] === 'firing' && $request['value'] === 0.4);
+});
+
+it('links an alert to the dashboard', function () {
+    recentCalls(succeeded: 6, failed: 4);
+
+    $this->artisan('spectra:check-alerts')->assertSuccessful();
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://alerts.example.test/spectra' && $request['dashboard_url'] === route('spectra.dashboard'));
 });
 
 it('stays quiet when a firing rule is checked again within the cooldown', function () {
@@ -142,6 +151,12 @@ it('keeps a below-spend rule quiet while spend is above it', function () {
     Event::assertNotDispatched(AlertTriggered::class);
 });
 
+it('shows spend in the currency symbol of the config', function () {
+    config(['spectra.costs.currency_symbol' => '€']);
+
+    expect(AlertMetric::Cost->format(12345))->toBe('€123.45');
+});
+
 it('rejects a rule it cannot check', function (array $rule, string $message) {
     expect(fn () => AlertRule::fromConfig($rule))->toThrow(InvalidArgumentException::class, $message);
 })->with([
@@ -151,7 +166,7 @@ it('rejects a rule it cannot check', function (array $rule, string $message) {
     'both thresholds' => [['name' => 'x', 'metric' => 'cost', 'above' => 1, 'below' => 2], 'either `above` or `below`'],
 ]);
 
-it('shows each rule\'s value and state on the dashboard, or why the rules can\'t be read', function () {
+it('shows each rule\'s value and state on the dashboard', function () {
     recentCalls(succeeded: 6, failed: 4);
     $this->artisan('spectra:check-alerts');
 
@@ -164,7 +179,9 @@ it('shows each rule\'s value and state on the dashboard, or why the rules can\'t
             'value' => '40%',
             'firing' => true,
         ]);
+});
 
+it('tells the dashboard why the alert rules can\'t be read', function () {
     config()->set('spectra.alerts.rules', [['name' => 'Broken', 'metric' => 'nope', 'above' => 1]]);
 
     expect(app()->call([app(AlertsController::class), '__invoke'])->toArray()['error'])->toContain('unknown metric');

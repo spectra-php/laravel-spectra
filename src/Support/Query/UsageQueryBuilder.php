@@ -46,6 +46,14 @@ class UsageQueryBuilder
     }
 
     /**
+     * Give a cloned builder a query of its own.
+     */
+    public function __clone(): void
+    {
+        $this->query = $this->query->clone();
+    }
+
+    /**
      * Limit the query to requests to the given provider.
      */
     public function provider(string $provider): self
@@ -229,7 +237,7 @@ class UsageQueryBuilder
     {
         $successful = SpectraRequest::SUCCESSFUL_SQL;
 
-        $result = $this->query
+        $result = $this->query->clone()
             ->selectRaw("
                 COUNT(*) as request_count,
                 {$this->successfulCountExpression()} as successful_count,
@@ -287,7 +295,7 @@ class UsageQueryBuilder
      */
     public function byProvider(): Collection
     {
-        return $this->query
+        return $this->query->clone()
             ->selectRaw("
                 provider,
                 COUNT(*) as request_count,
@@ -314,7 +322,7 @@ class UsageQueryBuilder
      */
     public function byModel(): Collection
     {
-        return $this->query
+        return $this->query->clone()
             ->selectRaw("
                 provider,
                 model,
@@ -343,7 +351,7 @@ class UsageQueryBuilder
      */
     public function dailyUsage(int $days = 30): Collection
     {
-        return $this->lastDays($days)
+        return (clone $this)->lastDays($days)
             ->query
             ->selectRaw("
                 DATE(created_at) as date,

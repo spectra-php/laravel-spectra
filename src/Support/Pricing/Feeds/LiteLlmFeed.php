@@ -6,6 +6,7 @@ namespace Spectra\Support\Pricing\Feeds;
 
 use Illuminate\Support\Str;
 use RuntimeException;
+use Spectra\Enums\ModelType;
 use Spectra\Enums\PricingUnit;
 use Spectra\Pricing\ProviderPricing;
 use Spectra\Support\Pricing\Feeds\Concerns\DownloadsFeed;
@@ -183,6 +184,7 @@ class LiteLlmFeed
                 'priced_per' => 1_000_000,
                 'unit' => PricingUnit::Tokens->value,
                 'kind' => 'text',
+                'model_type' => ($entry['mode'] ?? null) === ModelType::Embedding->value ? ModelType::Embedding->value : ModelType::Text->value,
             ];
             $rows["{$tier}|{$above}"][self::TOKEN_FIELDS[$match[1]]] = round((float) $value * 1_000_000, 8);
         }

@@ -502,7 +502,7 @@ The catalog is read as it is now. A request recorded under an alias, such as a `
 <a name="caching"></a>
 ## Caching
 
-The pricing files are read and indexed once per process. With the cache on (the default), the index is kept in your cache store instead, so a PHP-FPM request doesn't parse the files again. The cached index is rebuilt when a pricing file changes, when the package is updated, and after `spectra:pricing-scrape` writes a file.
+The pricing files are read and indexed once per process. With the cache on (the default), the index is kept in your cache store instead, so a PHP-FPM request doesn't parse the files again. The cached index is rebuilt when a pricing file changes, when the package is updated, and after `spectra:pricing-sync` writes a file.
 
 ```ini
 SPECTRA_PRICING_CACHE=true          # default

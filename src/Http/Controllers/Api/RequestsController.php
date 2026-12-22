@@ -26,6 +26,13 @@ class RequestsController extends BaseApiController
         GetAvailableFilters $getAvailableFilters,
         FormatRequestsList $formatRequestsList,
     ): RequestsResponse {
+        $request->validate([
+            'model' => ['nullable', 'string'],
+            'search' => ['nullable', 'string'],
+            'tag' => ['nullable', 'string'],
+            'trace_id' => ['nullable', 'string'],
+        ]);
+
         $dateRange = DateRange::fromRequest($request);
         $page = $getFilteredRequests($request, $dateRange);
         $paginated = $page->paginator;

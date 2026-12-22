@@ -88,7 +88,7 @@ class GetDashboardCosts
                 ->get()
                 ->map(fn (stdClass $row) => [
                     'model_type' => (string) ($row->model_type ?? 'unknown'),
-                    'label' => is_string($row->model_type) && filled($row->model_type) ? (ModelType::tryFrom($row->model_type)?->label() ?? $row->model_type) : 'Unknown',
+                    'label' => ModelType::labelFor($row->model_type),
                     'cost' => (float) $row->cost,
                 ])
                 ->all(),

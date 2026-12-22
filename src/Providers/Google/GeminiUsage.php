@@ -88,7 +88,7 @@ final class GeminiUsage
      * Search grounding is billed per search query on Gemini 3 and newer, and
      * per grounded prompt on Gemini 2.5, after a free allowance (per day or
      * per month) that a single response can't see. So it is counted here but
-     * deliberately has no price in GooglePricing.
+     * deliberately has no price in the catalog.
      *
      * @param  array<string, mixed>  $response
      * @return array<string, int>

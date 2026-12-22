@@ -55,6 +55,8 @@ describe('gemini embeddings through the HTTP client', function () {
             ->and($record->prompt_tokens)->toBe(8)
             ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.00012, 1e-12)
             ->and(Http::recorded(fn (Request $request) => Str::contains($request->url(), ':countTokens')
+                && $request->hasHeader('x-goog-api-key', 'test-google-key')
+                && ! Str::contains($request->url(), 'test-google-key')
                 && $request->data() === ['contents' => [['parts' => $parts]]]))->toHaveCount(1);
     });
 

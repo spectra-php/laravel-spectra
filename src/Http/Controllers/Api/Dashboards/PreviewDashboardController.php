@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Spectra\Http\Controllers\Api\Dashboards;
 
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Spectra\Actions\Dashboards\BuildDashboard;
 use Spectra\Data\Responses\DashboardResponse;
+use Spectra\Enums\DashboardPeriod;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Models\SpectraDashboard;
 use Spectra\Support\Dashboards\DashboardAccess;
@@ -30,7 +32,7 @@ class PreviewDashboardController extends BaseApiController
         abort_unless(DashboardAccess::allowed(), 403);
 
         $input = $request->validate([
-            'period' => ['nullable', 'string', 'in:today,week,month,year'],
+            'period' => ['nullable', Rule::enum(DashboardPeriod::class)],
         ]);
 
         $dashboard = SpectraDashboard::query()->findOrFail($id);

@@ -115,13 +115,16 @@ class EmbeddingHandler implements ExtractsModelFromRequest, Handler, MatchesResp
      */
     public function extractResponse(array $response): ?string
     {
-        if (isset($response['embedding']['values'])) {
-            $dimensions = count($response['embedding']['values']);
+        $values = $response['embedding']['values'] ?? null;
+
+        // A stored response has its vectors stripped unless `store_embeddings` is on.
+        if (is_array($values)) {
+            $dimensions = count($values);
 
             return "[embedding: {$dimensions} dimensions]";
         }
 
-        if (isset($response['embeddings'])) {
+        if (is_array($response['embeddings'] ?? null)) {
             $count = count($response['embeddings']);
 
             return "[batch embeddings: {$count} items]";

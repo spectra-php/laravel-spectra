@@ -95,6 +95,34 @@ it('records tracked requests on the fake for its assertions', function () {
     SpectraFacade::assertModelUsed('gpt-4o');
 });
 
+it('gives every call of one request the same generated request id', function () {
+    config(['spectra.tracking.capture_request_id' => true]);
+
+    SpectraFacade::track('openai', 'gpt-4o', fn () => ['content' => 'Hello']);
+    SpectraFacade::track('openai', 'gpt-4o', fn () => ['content' => 'Hello again']);
+
+    expect(SpectraRequest::query()->pluck('laravel_request_id')->unique())->toHaveCount(1);
+});
+
+it('applies the globals to the calls on the fake', function () {
+    $fake = SpectraFacade::fake();
+    SpectraFacade::withTraceId('trace-of-the-test');
+    SpectraFacade::withPricingTier('batch');
+
+    SpectraFacade::track('openai', 'gpt-4o', fn () => ['content' => 'Hello']);
+
+    $context = $fake->getRecorded()[0]['context'];
+
+    expect($context->traceId)->toBe('trace-of-the-test')
+        ->and($context->pricingTier)->toBe('batch');
+});
+
+it('sets a redaction callback on the fake', function () {
+    SpectraFacade::fake();
+
+    expect(fn () => SpectraFacade::redactUsing(fn (string $text) => $text))->not->toThrow(Throwable::class);
+});
+
 it('records a failed track() call on the fake', function () {
     SpectraFacade::fake();
 

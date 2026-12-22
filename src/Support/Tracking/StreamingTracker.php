@@ -6,7 +6,6 @@ namespace Spectra\Support\Tracking;
 
 use Generator;
 use Illuminate\Support\Str;
-use JsonException;
 use OpenAI\Responses\StreamResponse;
 use Spectra\Contracts\StreamsResponse;
 use Spectra\Data\TokenMetrics;
@@ -48,20 +47,7 @@ class StreamingTracker
      * Responses API output item types worth keeping the full response for
      * (media storage, tool-call counting).
      */
-    protected const CAPTURE_OUTPUT_TYPES = [
-        'image_generation_call',
-        'web_search_call',
-        'file_search_call',
-        'code_interpreter_call',
-        'computer_call',
-        'mcp_call',
-        'local_shell_call',
-        'shell_call',
-        'apply_patch_call',
-        'custom_tool_call',
-        'tool_search_call',
-        'x_search_call',
-    ];
+    protected const CAPTURE_OUTPUT_TYPES = ResponseProcessor::TOOL_CALL_TYPES;
 
     /** Responses API events that carry the final response object. */
     protected const TERMINAL_RESPONSE_EVENTS = ['response.completed', 'response.incomplete', 'response.failed'];
@@ -97,6 +83,9 @@ class StreamingTracker
     protected array $lastChunkData = [];
 
     protected bool $contextInitialized = false;
+
+    /** Whether starting the context threw, so the next chunk doesn't try (and report) it again. */
+    protected bool $contextFailed = false;
 
     /** Whether any stream chunk, manual content, or manual usage was recorded. */
     protected bool $sawStreamData = false;
@@ -275,17 +264,33 @@ class StreamingTracker
      */
     public function ingest(mixed $chunk): ?string
     {
-        return rescue(function () use ($chunk) {
-            // Delay context init to the first chunk so the model can be detected.
-            if (! $this->contextInitialized) {
-                $this->detectModelFromChunk($chunk);
-                $this->initializeContext();
-            }
+        // Delay context init to the first chunk so the model can be detected.
+        if (! $this->contextInitialized && ! $this->contextFailed) {
+            $this->startContext($chunk);
+        }
 
-            $this->sawStreamData = true;
+        $this->sawStreamData = true;
 
-            return $this->processChunk($chunk);
-        });
+        return rescue(fn () => $this->processChunk($chunk));
+    }
+
+    /**
+     * Start the request context from the first chunk. When that fails the
+     * stream goes untracked, but its text must still reach the caller, which
+     * takes the provider's stream handler.
+     */
+    protected function startContext(mixed $chunk): void
+    {
+        $this->contextFailed = ! rescue(function () use ($chunk): bool {
+            $this->detectModelFromChunk($chunk);
+            $this->initializeContext();
+
+            return true;
+        }, false);
+
+        if ($this->contextFailed) {
+            rescue(fn () => $this->resolveStreamHandler());
+        }
     }
 
     /**
@@ -390,23 +395,7 @@ class StreamingTracker
      */
     protected function normalizeChunk(mixed $chunk): array
     {
-        if (is_array($chunk)) {
-            $data = $chunk;
-        } elseif (is_object($chunk) && method_exists($chunk, 'toArray')) {
-            $data = $chunk->toArray();
-        } elseif (is_object($chunk)) {
-            try {
-                $data = json_decode(json_encode($chunk, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR) ?? [];
-            } catch (JsonException) {
-                return [];
-            }
-        } else {
-            return [];
-        }
-
-        if (! is_array($data)) {
-            return [];
-        }
+        $data = Payload::toArray($chunk);
 
         // OpenAI PHP SDK toArray() returns ['event' => '...', 'data' => [...]]
         // but our extraction methods expect the raw SSE format: ['type' => '...', ...]
@@ -451,7 +440,8 @@ class StreamingTracker
         $error = $data['error'] ?? $data;
 
         $this->streamError = is_array($error)
-            ? (string) ($error['message'] ?? $error['code'] ?? $error['type'] ?? json_encode($error))
+            // Never throws: without a message the failed stream would count as a success.
+            ? (string) ($error['message'] ?? $error['code'] ?? $error['type'] ?? json_encode($error, JSON_PARTIAL_OUTPUT_ON_ERROR))
             : (string) $error;
     }
 
@@ -527,16 +517,7 @@ class StreamingTracker
         $usage = $data['usage'] ?? $data['x_groq']['usage'] ?? null;
 
         if (is_array($usage)) {
-            $this->usage = array_merge($this->usage, [
-                'prompt_tokens' => $usage['prompt_tokens'] ?? $usage['input_tokens'] ?? 0,
-                'completion_tokens' => $usage['completion_tokens'] ?? $usage['output_tokens'] ?? 0,
-                'cached_tokens' => $usage['prompt_tokens_details']['cached_tokens']
-                    ?? $usage['input_tokens_details']['cached_tokens']
-                    ?? 0,
-                'reasoning_tokens' => $usage['completion_tokens_details']['reasoning_tokens']
-                    ?? $usage['output_tokens_details']['reasoning_tokens']
-                    ?? 0,
-            ]);
+            $this->usage = array_merge($this->usage, Payload::usage($usage));
         }
     }
 
@@ -652,16 +633,7 @@ class StreamingTracker
     {
         $manager = app(SpectraManager::class);
 
-        // Nothing streamed, nothing set manually, no error: skip recording
-        // instead of persisting an all-zero request row. Content is compared
-        // with '' because whitespace-only streamed text still counts.
-        if (! $this->contextInitialized
-            && $this->error === null
-            && ! $this->sawStreamData
-            && $this->content === ''
-            && blank($this->usage)
-            && blank($this->completedResponse)
-        ) {
+        if ($this->hasNothingToRecord()) {
             $manager->consumePendingStreamContext();
 
             return new SpectraRequest;
@@ -675,21 +647,48 @@ class StreamingTracker
         $context = $this->context;
 
         $manager->clearPendingStreamContext($context);
+        $this->applyStreamDetails($context);
 
-        // Apply TTFT if it was captured before context was initialized (appendContent path)
+        $failure = $this->error ?? ($this->streamError !== null ? new StreamErrorException($this->streamError) : null);
+
+        if ($failure !== null) {
+            $context->setUsage($this->usage);
+
+            return $manager->recordFailure($context, $failure);
+        }
+
+        return $this->recordCompletedResponse($context) ?? $this->recordStreamedText($context);
+    }
+
+    /**
+     * Determine if nothing was streamed, set by hand or thrown, so there is
+     * no call to record instead of an all-zero row. Content is compared with
+     * '' because whitespace-only streamed text still counts.
+     */
+    protected function hasNothingToRecord(): bool
+    {
+        return ! $this->contextInitialized
+            && $this->error === null
+            && ! $this->sawStreamData
+            && $this->content === ''
+            && blank($this->usage)
+            && blank($this->completedResponse);
+    }
+
+    /**
+     * Set what the stream said about itself on its context: the time to its
+     * first token, its model, id, tier, finish reason and reported cost.
+     */
+    protected function applyStreamDetails(RequestContext $context): void
+    {
+        // Text appended by hand may have come before there was a context.
         if ($this->firstTokenTime !== null && $context->timeToFirstTokenMs === null) {
-            $ttft = (int) (($this->firstTokenTime - $this->startTime) * 1000);
-            $context->setTimeToFirstToken($ttft);
+            $context->setTimeToFirstToken((int) (($this->firstTokenTime - $this->startTime) * 1000));
         }
 
-        // Snapshot is the actual versioned model from the API; context->model is the user's requested model
-        if ($this->model !== null) {
-            $context->snapshot = $this->model;
-        }
-
-        if ($this->responseId !== null) {
-            $context->responseId = $this->responseId;
-        }
+        // The snapshot is the versioned model the API served; the context's model is the one asked for.
+        $context->snapshot = $this->model ?? $context->snapshot;
+        $context->responseId = $this->responseId ?? $context->responseId;
 
         rescue(fn () => $this->applyStreamExtras());
 
@@ -699,54 +698,54 @@ class StreamingTracker
         }
 
         $context->finishReason = $this->finishReason ?? $context->finishReason;
+    }
 
-        if ($this->error !== null) {
-            $context->setUsage($this->usage);
-
-            return $manager->recordFailure($context, $this->error);
+    /**
+     * Record a stream that ended with the full response (image generation,
+     * tool calls) as a plain response is, with its metrics, media and model
+     * type. Null when there is none, or its handler skips it.
+     */
+    protected function recordCompletedResponse(RequestContext $context): ?SpectraRequest
+    {
+        if (blank($this->completedResponse)) {
+            return null;
         }
 
-        if ($this->streamError !== null) {
-            $context->setUsage($this->usage);
+        $result = app(ResponseProcessor::class)->process($context, $this->completedResponse);
 
-            return $manager->recordFailure($context, new StreamErrorException($this->streamError));
+        if ($result === null) {
+            return null;
         }
 
-        // When the stream contained a completed response (e.g. image generation),
-        // delegate to ResponseProcessor to get metrics, media storage, model type, etc.
-        if (filled($this->completedResponse)) {
-            $result = app(ResponseProcessor::class)->process($context, $this->completedResponse);
+        [$response, $usage] = $result;
 
-            if ($result !== null) {
-                [$responseBody, $usage] = $result;
-                $responseBody['streaming'] = true;
+        return app(SpectraManager::class)->recordSuccess($context, [...$response, 'streaming' => true], $usage ?? []);
+    }
 
-                return $manager->recordSuccess($context, $responseBody, $usage ?? []);
-            }
-        }
-
+    /**
+     * Record a stream of text with the content and usage its chunks added up to.
+     */
+    protected function recordStreamedText(RequestContext $context): SpectraRequest
+    {
         $context->finishReason = $this->finishReason;
         $context->reasoningTokens = Payload::int($this->usage['reasoning_tokens'] ?? null);
 
-        if ($this->finishReason !== null && in_array($this->finishReason, ['tool_calls', 'tool_use'], true)) {
+        if (in_array($this->finishReason, ResponseProcessor::TOOL_CALL_FINISH_REASONS, true)) {
             $context->hasToolCalls = true;
         }
 
-        // Resolve model_type if it wasn't set during handler resolution
-        // (happens when no endpoint is available, e.g. standalone Spectra::stream())
+        // Not set by the handler when no endpoint is known (Spectra::stream() on its own).
         if ($context->modelType === null && $this->provider !== null) {
             rescue(fn () => $this->resolveModelType($context));
         }
 
-        $response = [
+        return app(SpectraManager::class)->recordSuccess($context, [
             'id' => $this->responseId,
             'content' => $this->content,
             'finish_reason' => $this->finishReason,
             'model' => $this->model ?? $this->requestedModel ?? 'unknown',
             'streaming' => true,
-        ];
-
-        return $manager->recordSuccess($context, $response, $this->usage);
+        ], $this->usage);
     }
 
     /**

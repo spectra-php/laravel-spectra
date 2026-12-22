@@ -7,6 +7,7 @@ namespace Spectra\Actions\Maintenance;
 use Spectra\Jobs\PruneEntriesJob;
 use Spectra\Jobs\RebuildStatsJob;
 use Spectra\Jobs\RecalculateCostsJob;
+use Spectra\Support\Concerns\DispatchesOnSpectraQueue;
 use Spectra\Support\Maintenance\MaintenanceHistory;
 
 /**
@@ -15,19 +16,13 @@ use Spectra\Support\Maintenance\MaintenanceHistory;
  */
 class QueueMaintenanceJob
 {
+    use DispatchesOnSpectraQueue;
+
     /**
      * Queue the job and mark its task as pending.
      */
     public function __invoke(PruneEntriesJob|RebuildStatsJob|RecalculateCostsJob $job): void
     {
-        if ($connection = config('spectra.queue.connection')) {
-            $job->onConnection($connection);
-        }
-
-        if ($queue = config('spectra.queue.queue')) {
-            $job->onQueue($queue);
-        }
-
         // Before dispatching: on the sync driver the job runs right here,
         // records its run and clears the mark again.
         MaintenanceHistory::markPending(match (true) {
@@ -36,6 +31,6 @@ class QueueMaintenanceJob
             default => MaintenanceHistory::RECALCULATE_COSTS,
         });
 
-        dispatch($job);
+        $this->dispatchOnSpectraQueue($job, withDelay: false);
     }
 }

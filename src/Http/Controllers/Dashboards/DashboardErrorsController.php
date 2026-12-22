@@ -6,8 +6,10 @@ namespace Spectra\Http\Controllers\Dashboards;
 
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Validation\Rule;
 use Spectra\Actions\Dashboards\Sections\GetDashboardErrors;
 use Spectra\Data\Responses\DashboardErrorsResponse;
+use Spectra\Enums\DashboardPeriod;
 use Spectra\Enums\DashboardSection;
 use Spectra\Models\SpectraDashboard;
 use Spectra\Support\Dashboards\DashboardAccess;
@@ -28,7 +30,7 @@ class DashboardErrorsController extends Controller
     {
         abort_unless(DashboardAccess::enabled(), 404);
 
-        $input = $request->validate(['period' => ['nullable', 'string', 'in:today,week,month,year']]);
+        $input = $request->validate(['period' => ['nullable', Rule::enum(DashboardPeriod::class)]]);
 
         $dashboard = SpectraDashboard::query()->where('is_active', true)->findOrFail($id);
         $scope = $viewer->scope($dashboard, $request->user());

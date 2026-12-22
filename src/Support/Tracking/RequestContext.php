@@ -292,7 +292,8 @@ class RequestContext implements Arrayable
             $this->laravelRequestId = match (true) {
                 is_string($headerValue) => $headerValue,
                 is_string($serverValue) => $serverValue,
-                default => (string) Str::uuid(),
+                // The calls of one request share its trace, so they share this id too.
+                default => $this->traceId,
             };
         }
 
@@ -320,8 +321,10 @@ class RequestContext implements Arrayable
 
         // An explicitly given trackable (per call or via Spectra::forTrackable())
         // always wins over the signed-in user.
-        if ($this->trackableType === null && config('spectra.tracking.auto_track_user') && auth()->check()) {
-            $user = auth()->user();
+        if ($this->trackableType === null && config('spectra.tracking.auto_track_user')) {
+            // The guard may query the app's database or a token service.
+            $user = rescue(fn () => auth()->user());
+
             if ($user !== null) {
                 [$this->trackableType, $this->trackableId] = $this->trackableIdentity($user);
             }

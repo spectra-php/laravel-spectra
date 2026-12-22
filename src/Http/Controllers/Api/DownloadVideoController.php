@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Http\Controllers\Api;
 
 use Spectra\Actions\Media\ResolveVideo;
+use Spectra\Exceptions\MediaUnavailableException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -17,6 +18,10 @@ class DownloadVideoController extends BaseApiController
      */
     public function __invoke(string $id, ResolveVideo $resolveVideo): StreamedResponse
     {
-        return $resolveVideo($id);
+        try {
+            return $resolveVideo($id);
+        } catch (MediaUnavailableException $e) {
+            abort($e->getCode(), $e->getMessage());
+        }
     }
 }

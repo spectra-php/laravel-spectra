@@ -145,6 +145,12 @@ it('counts the same requests under a filter the daily stats hold', function (arr
     'a model name' => [['model' => 'gpt'], 5],
 ]);
 
+it('reads the daily stats for whole days', function (array $query) {
+    config(['spectra.dashboard.read_from_rollups' => true]);
+
+    expect(app(RollupSchema::class)->covers(DateRange::fromRequest(new Request($query))))->toBeTrue();
+})->with('periods');
+
 it('reads the requests when a period starts or ends mid-day', function () {
     $range = new DateRange(now()->subHours(2), null);
 

@@ -6,6 +6,7 @@ namespace Spectra\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Validator;
 use Spectra\Actions\Maintenance\RebuildStats;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -37,6 +38,17 @@ class RebuildStatsCommand extends Command
             $this->info("Processed {$count} requests.");
 
             return self::SUCCESS;
+        }
+
+        $validator = Validator::make($this->options(), [
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+        ]);
+
+        if ($validator->fails()) {
+            $this->components->error($validator->errors()->first());
+
+            return self::FAILURE;
         }
 
         $from = $this->option('from')

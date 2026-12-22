@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Providers;
 
+use Illuminate\Support\Arr;
 use JsonException;
 use Spectra\Contracts\ExtractsModelFromRequest;
 use Spectra\Contracts\ExtractsModelFromResponse;
@@ -115,32 +116,34 @@ abstract class Provider
             }
         }
 
-        // No endpoint matches — try response shape matching (specialists last, checked first)
+        // No endpoint matches: only the response shape can tell.
         if (blank($matches) && filled($responseData)) {
-            foreach (array_reverse($this->resolvedHandlers()) as $handler) {
-                if ($handler instanceof MatchesResponseShape && $handler->matchesResponse($responseData)) {
-                    return $handler;
-                }
-            }
-
-            return null;
+            return $this->matchByShape($this->resolvedHandlers(), $responseData);
         }
 
         if (count($matches) <= 1) {
             return $matches[0] ?? null;
         }
 
-        // Multiple handlers match the same endpoint — check specialists (later entries) first.
-        if (filled($responseData)) {
-            foreach (array_reverse($matches) as $handler) {
-                if ($handler instanceof MatchesResponseShape && $handler->matchesResponse($responseData)) {
-                    return $handler;
-                }
-            }
-        }
+        $specialist = filled($responseData) ? $this->matchByShape($matches, $responseData) : null;
 
-        // No specialist matched — fall back to first (default) handler.
-        return $matches[0];
+        // No specialist matched: fall back to the first (default) handler.
+        return $specialist ?? $matches[0];
+    }
+
+    /**
+     * Get the handler whose response shape the body has. Specialists are
+     * listed last (see handlers()), so the later entries are asked first.
+     *
+     * @param  array<int, Handler>  $handlers
+     * @param  array<string, mixed>  $responseData
+     */
+    private function matchByShape(array $handlers, array $responseData): ?Handler
+    {
+        return Arr::first(
+            array_reverse($handlers),
+            fn (Handler $handler) => $handler instanceof MatchesResponseShape && $handler->matchesResponse($responseData),
+        );
     }
 
     /**
@@ -152,16 +155,7 @@ abstract class Provider
             return $this->resolveHandler($endpoint, $this->toArray($response));
         }
 
-        $responseData = $this->toArray($response);
-
-        // Check specialists (later entries) first
-        foreach (array_reverse($this->resolvedHandlers()) as $handler) {
-            if ($handler instanceof MatchesResponseShape && $handler->matchesResponse($responseData)) {
-                return $handler;
-            }
-        }
-
-        return null;
+        return $this->matchByShape($this->resolvedHandlers(), $this->toArray($response));
     }
 
     /**

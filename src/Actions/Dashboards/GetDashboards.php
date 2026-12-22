@@ -29,15 +29,16 @@ class GetDashboards
      */
     public function __invoke(): Collection
     {
-        return SpectraDashboard::query()
-            ->latest()
-            ->get()
+        $dashboards = SpectraDashboard::query()->latest()->get();
+        $names = $this->trackableNames($dashboards);
+
+        return $dashboards
             ->map(fn (SpectraDashboard $dashboard) => new DashboardSummary(
                 id: $dashboard->id,
                 name: $dashboard->name,
                 trackable_type: $dashboard->trackable_type,
                 trackable_id: $dashboard->trackable_id,
-                trackable_name: $this->trackableName($dashboard),
+                trackable_name: $names["{$dashboard->trackable_type}:{$dashboard->trackable_id}"] ?? null,
                 widgets: $dashboard->widgets,
                 default_period: $dashboard->default_period,
                 sections: $dashboard->sections ?? [],
@@ -45,16 +46,28 @@ class GetDashboards
                 is_active: $dashboard->is_active,
                 url: $dashboard->url(),
             ))
-            ->values();
+            ->values()
+            ->toBase();
     }
 
     /**
-     * Get the name of the trackable the dashboard is for.
+     * Get the names of the trackables the dashboards are for, by `type:id`, in one query per type.
+     *
+     * @param  Collection<int, SpectraDashboard>  $dashboards
+     * @return array<string, string>
      */
-    private function trackableName(SpectraDashboard $dashboard): ?string
+    private function trackableNames(Collection $dashboards): array
     {
-        $trackable = $this->trackables->find($dashboard->trackable_type, $dashboard->trackable_id);
+        $names = [];
 
-        return isset($trackable->name) && is_string($trackable->name) ? $trackable->name : null;
+        foreach ($dashboards->groupBy('trackable_type') as $type => $ofType) {
+            foreach ($this->trackables->findMany((string) $type, $ofType->pluck('trackable_id')->unique()->values()->all()) as $id => $trackable) {
+                if (isset($trackable->name) && is_string($trackable->name)) {
+                    $names["{$type}:{$id}"] = $trackable->name;
+                }
+            }
+        }
+
+        return $names;
     }
 }

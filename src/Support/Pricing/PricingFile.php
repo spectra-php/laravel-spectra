@@ -57,6 +57,15 @@ class PricingFile
     }
 
     /**
+     * Determine if a path names a file on its own, on Unix or Windows, rather
+     * than one relative to the app or the current folder.
+     */
+    public static function isAbsolutePath(string $path): bool
+    {
+        return Str::startsWith($path, ['/', '\\']) || Str::isMatch('/^[A-Za-z]:[\\\\\/]/', $path);
+    }
+
+    /**
      * Get the path of the pricing file.
      */
     public function path(): string

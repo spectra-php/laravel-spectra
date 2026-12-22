@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Spectra\Providers\Replicate\Handlers;
 
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use Spectra\Contracts\ExtractsModelFromRequest;
 use Spectra\Contracts\ExtractsModelFromResponse;
 use Spectra\Contracts\Handler;
@@ -18,6 +17,7 @@ use Spectra\Contracts\SkipsResponse;
 use Spectra\Data\ImageMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
+use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Providers\Replicate\Concerns\HandlesPredictions;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
@@ -32,6 +32,7 @@ use Spectra\Support\Payload;
 class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromResponse, Handler, HasFinishReason, HasMedia, HasProviderLatency, MatchesResponseShape, ReportsJobFailure, SkipsResponse
 {
     use HandlesPredictions;
+    use ReadsImageTypes;
 
     /** Seconds to wait for a generated image to download. */
     protected const MEDIA_DOWNLOAD_TIMEOUT_SECONDS = 30;
@@ -80,7 +81,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function matchesResponse(array $data): bool
     {
-        return $this->predictionKind($data) === 'image';
+        return $this->predictionKind($data) === ModelType::Image->value;
     }
 
     /**
@@ -103,7 +104,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
                     return null;
                 }
 
-                $extension = $this->resolveExtensionFromContentType($response->header('Content-Type'));
+                $extension = $this->imageExtension($response->header('Content-Type')) ?? 'png';
 
                 return $persister->store($requestId, $index, $response->body(), $extension);
             });
@@ -128,25 +129,5 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
             ->reject(fn (string $url): bool => in_array($this->fileKind($url), ['video', 'audio'], true))
             ->values()
             ->all();
-    }
-
-    /**
-     * Get the file extension for an image content type, defaulting to png.
-     */
-    private function resolveExtensionFromContentType(?string $contentType): string
-    {
-        if (filled($contentType)) {
-            $mime = Str::lower(trim(Str::before($contentType, ';')));
-
-            return match ($mime) {
-                'image/jpeg' => 'jpg',
-                'image/png' => 'png',
-                'image/webp' => 'webp',
-                'image/gif' => 'gif',
-                default => 'png',
-            };
-        }
-
-        return 'png';
     }
 }

@@ -6,6 +6,7 @@ namespace Spectra\Actions\Dashboards;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Spectra\Data\ScoreSummary;
 use Spectra\Enums\ScoreType;
 use Spectra\Models\SpectraScore;
 use Spectra\Support\Dashboards\DashboardScope;
@@ -14,7 +15,8 @@ use stdClass;
 
 /**
  * The scores on the trackable's calls, traces and conversations on a shared
- * dashboard, by name. A score's comment and author are never read. Empty until
+ * dashboard, by name; a trace or conversation shared with anyone else's calls
+ * is left out. A score's comment and author are never read. Empty until
  * the scores migration runs.
  */
 class GetDashboardScores
@@ -28,7 +30,7 @@ class GetDashboardScores
     /**
      * Get one row per score name and type, most given first.
      *
-     * @return Collection<int, mixed>
+     * @return Collection<int, ScoreSummary>
      */
     public function __invoke(DashboardScope $scope, DateRange $dateRange): Collection
     {
@@ -38,16 +40,18 @@ class GetDashboardScores
     /**
      * Aggregate the period's scores by name and type, with the top labels of categorical ones.
      *
-     * @return Collection<int, mixed>
+     * @return Collection<int, ScoreSummary>
      */
     private function summarize(DashboardScope $scope, DateRange $dateRange): Collection
     {
-        $calls = fn (string $column): Builder => $scope->calls()->whereNotNull($column)->select($column);
+        // A score on a trace or conversation that also holds someone else's call is about them too.
+        $traces = $scope->withoutShared($scope->calls()->whereNotNull('trace_id'), 'trace_id')->select('trace_id');
+        $conversations = $scope->withoutShared($scope->calls()->whereNotNull('conversation_id'), 'conversation_id')->select('conversation_id');
 
         $query = SpectraScore::query()->where(fn (Builder $scores) => $scores
-            ->whereIn('request_id', $calls('id'))
-            ->orWhereIn('trace_id', $calls('trace_id'))
-            ->orWhereIn('conversation_id', $calls('conversation_id')));
+            ->whereIn('request_id', $scope->calls()->select('id'))
+            ->orWhereIn('trace_id', $traces)
+            ->orWhereIn('conversation_id', $conversations));
 
         $dateRange->apply($query);
 
@@ -67,21 +71,21 @@ class GetDashboardScores
             ->orderByDesc('score_count')
             ->limit(self::LIMIT)
             ->get()
-            ->map(fn (stdClass $row) => [
-                'name' => (string) $row->name,
-                'type' => (string) $row->type,
-                'count' => (int) $row->score_count,
-                'average' => $row->average !== null ? round((float) $row->average, 4) : null,
-                'minimum' => $row->minimum !== null ? (float) $row->minimum : null,
-                'maximum' => $row->maximum !== null ? (float) $row->maximum : null,
-                'labels' => $row->type === ScoreType::Categorical->value
+            ->map(fn (stdClass $row) => new ScoreSummary(
+                name: (string) $row->name,
+                type: (string) $row->type,
+                count: (int) $row->score_count,
+                average: $row->average !== null ? round((float) $row->average, 4) : null,
+                minimum: $row->minimum !== null ? (float) $row->minimum : null,
+                maximum: $row->maximum !== null ? (float) $row->maximum : null,
+                labels: $row->type === ScoreType::Categorical->value
                     ? collect($labels->get($row->name, []))
                         ->take(self::TOP_LABELS)
                         ->map(fn (stdClass $label) => ['label' => (string) $label->label, 'count' => (int) $label->label_count])
                         ->values()
                         ->all()
                     : [],
-            ])
+            ))
             ->values();
     }
 }

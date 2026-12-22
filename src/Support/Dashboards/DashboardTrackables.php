@@ -6,6 +6,7 @@ namespace Spectra\Support\Dashboards;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Collection;
 
 /**
  * The Eloquent models behind a shared dashboard's stored trackable type and id.
@@ -38,5 +39,20 @@ class DashboardTrackables
         $class = $this->classFor($type);
 
         return $class === null ? null : $class::query()->find($id);
+    }
+
+    /**
+     * Find the trackables of one type in one query, keyed by id; none when the type doesn't exist.
+     *
+     * @param  array<int, string>  $ids
+     * @return Collection<string, Model>
+     */
+    public function findMany(string $type, array $ids): Collection
+    {
+        $class = $this->classFor($type);
+
+        return $class === null
+            ? new Collection
+            : $class::query()->findMany($ids)->toBase()->mapWithKeys(fn (Model $trackable) => [(string) $trackable->getKey() => $trackable]);
     }
 }

@@ -8,8 +8,10 @@ use Spectra\Mcp\SpectraServer;
 use Spectra\Mcp\Tools\GetConversationTool;
 use Spectra\Mcp\Tools\GetCostsTool;
 use Spectra\Mcp\Tools\GetErrorsTool;
+use Spectra\Mcp\Tools\GetOverviewTool;
 use Spectra\Mcp\Tools\GetRequestTool;
 use Spectra\Mcp\Tools\GetTraceTool;
+use Spectra\Mcp\Tools\GetTrackableTool;
 use Spectra\Mcp\Tools\SearchRequestsTool;
 use Spectra\Models\SpectraRequest;
 use Spectra\SpectraServiceProvider;
@@ -44,7 +46,16 @@ describe('access', function () {
     it('hides every tool from a caller the viewSpectra gate refuses', function () {
         Gate::define('viewSpectra', fn ($user = null) => false);
 
-        SpectraServer::tool(GetCostsTool::class)->assertNotRegistered();
+        SpectraServer::tools()->assertNotRegistered([
+            GetConversationTool::class,
+            GetCostsTool::class,
+            GetErrorsTool::class,
+            GetOverviewTool::class,
+            GetRequestTool::class,
+            GetTraceTool::class,
+            GetTrackableTool::class,
+            SearchRequestsTool::class,
+        ]);
     });
 
     it('registers the local server only when it is turned on', function () {
@@ -55,6 +66,20 @@ describe('access', function () {
 
         expect($isRegisteredOff)->toBeFalse()
             ->and(app(Registrar::class)->getLocalServer('spectra'))->not->toBeNull();
+    });
+
+    it('serves HTTP behind the configured middleware when mcp.web is on', function () {
+        config()->set('spectra.mcp', ['enabled' => true, 'web' => ['enabled' => true, 'path' => 'agents/spectra', 'middleware' => ['auth']]]);
+        app()->register(SpectraServiceProvider::class, force: true);
+
+        $this->postJson('/agents/spectra')->assertUnauthorized();
+    });
+
+    it('answers no HTTP call while mcp.web is off', function () {
+        config()->set('spectra.mcp', ['enabled' => true, 'web' => ['enabled' => false, 'path' => 'agents/spectra', 'middleware' => ['auth']]]);
+        app()->register(SpectraServiceProvider::class, force: true);
+
+        $this->postJson('/agents/spectra')->assertNotFound();
     });
 });
 
@@ -91,6 +116,17 @@ describe('requests', function () {
         SpectraServer::tool(GetRequestTool::class, ['id' => '9f6b1a3e-0000-4000-8000-000000000000'])
             ->assertHasErrors(['No recorded request has the id 9f6b1a3e-0000-4000-8000-000000000000.']);
     });
+});
+
+describe('input', function () {
+    it('refuses a filter that is not text or is half given', function (string $tool, array $arguments, string $message) {
+        SpectraServer::tool($tool, $arguments)->assertHasErrors([$message]);
+    })->with([
+        'a model as a list' => [GetCostsTool::class, ['model' => ['gpt-4o']], 'The model field must be a string.'],
+        'a tag as a list' => [SearchRequestsTool::class, ['tag' => ['support']], 'The tag field must be a string.'],
+        'a trackable id without its type' => [SearchRequestsTool::class, ['trackable_id' => '7'], 'The trackable type field is required when trackable id is present.'],
+        'a period it does not know' => [GetCostsTool::class, ['period' => 'decade'], 'The selected period is invalid.'],
+    ]);
 });
 
 describe('costs', function () {
@@ -139,6 +175,30 @@ describe('costs', function () {
             ->assertOk()
             ->assertStructuredContentPath('total.cents', 120)
             ->assertStructuredContentPath('requests', 1);
+    });
+
+    it('gives the period at a glance, with the models that have no price', function () {
+        SpectraRequest::factory()->withCost(150)->count(2)->create();
+        SpectraRequest::factory()->create(['model' => 'model-without-a-price']);
+
+        SpectraServer::tool(GetOverviewTool::class, ['period' => 'month'])
+            ->assertOk()
+            ->assertStructuredContentPath('total_requests', 3)
+            ->assertStructuredContentPath('total_cost.cents', 300)
+            ->assertStructuredContentPath('top_models.0.count', 2)
+            ->assertSee('model-without-a-price');
+    });
+
+    it('returns a trackable\'s cost and budget without the dashboard\'s can_manage', function () {
+        $user = User::query()->create(['name' => 'Dana', 'email' => 'dana@example.com', 'password' => 'secret']);
+        SpectraRequest::factory()->forTrackable($user)->withCost(100)->create();
+        SpectraRequest::factory()->withCost(5000)->create();
+
+        SpectraServer::tool(GetTrackableTool::class, ['trackable_type' => $user->getMorphClass(), 'trackable_id' => (string) $user->getKey()])
+            ->assertOk()
+            ->assertStructuredContentPath('total_cost.cents', 100)
+            ->assertSee('budget')
+            ->assertDontSee('can_manage');
     });
 });
 

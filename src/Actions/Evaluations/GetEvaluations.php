@@ -22,12 +22,14 @@ class GetEvaluations
      */
     public function __invoke(): array
     {
-        return SpectraEvalRun::query()->latest('started_at')->limit(500)->get()
+        // Limited per evaluation, so one that runs often can't push the others off the screen.
+        return SpectraEvalRun::query()->latest('started_at')->groupLimit(self::RUNS, 'evaluation')->get()
+            ->sortByDesc('started_at')
             ->groupBy('evaluation')
             ->map(fn ($runs, string $name) => [
                 'name' => $name,
                 'dataset' => (string) $runs->first()?->dataset,
-                'runs' => $runs->take(self::RUNS)->map(fn (SpectraEvalRun $run) => self::run($run))->values()->all(),
+                'runs' => $runs->map(fn (SpectraEvalRun $run) => self::run($run))->values()->all(),
             ])
             ->values()
             ->all();

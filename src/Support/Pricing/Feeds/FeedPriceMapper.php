@@ -38,7 +38,7 @@ use Spectra\Support\ProviderRegistry;
  * @phpstan-import-type TierEntry from ModelDefinition
  *
  * @phpstan-type FeedRow array{tier: string, above: int|null, prices: array<string, float>}
- * @phpstan-type FeedModel array{display_name: string|null, unit: string|null, kind: string|null, rows: array<string, FeedRow>}
+ * @phpstan-type FeedModel array{display_name: string|null, unit: string|null, kind: string|null, model_type: string|null, rows: array<string, FeedRow>}
  */
 class FeedPriceMapper
 {
@@ -180,7 +180,7 @@ class FeedPriceMapper
 
             $kind = is_string($row['kind'] ?? null) && in_array(strtolower($row['kind']), self::KINDS, true) ? strtolower($row['kind']) : null;
 
-            $grouped[$id] ??= ['display_name' => $displayName, 'unit' => $unit, 'kind' => $kind, 'rows' => []];
+            $grouped[$id] ??= ['display_name' => $displayName, 'unit' => $unit, 'kind' => $kind, 'model_type' => is_string($row['model_type'] ?? null) ? $row['model_type'] : null, 'rows' => []];
             $grouped[$id]['unit'] ??= $unit;
             $grouped[$id]['kind'] ??= $kind;
 
@@ -437,7 +437,7 @@ class FeedPriceMapper
         $tiers = collect($tiers)->values()->map(ProviderPricing::tierToArray(...))->all();
 
         [$type, $capabilities] = match (PricingUnit::tryFrom($unit) ?? PricingUnit::Tokens) {
-            PricingUnit::Tokens => ['text', ['text']],
+            PricingUnit::Tokens => $feedModel['model_type'] === ModelType::Embedding->value ? ['embedding', ['embeddings']] : ['text', ['text']],
             PricingUnit::Image, PricingUnit::Megapixel => ['image', ['images']],
             PricingUnit::Characters => ['audio', ['audio']],
             PricingUnit::Minute => ['audio', ['text']],

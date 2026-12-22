@@ -6,6 +6,7 @@ namespace Spectra\Actions\Playground;
 
 use Illuminate\Support\Str;
 use Spectra\Data\Responses\PlaygroundCallResponse;
+use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Playground\PlaygroundClient;
 use Spectra\Support\Pricing\PricingLookup;
@@ -64,7 +65,7 @@ class GetNewPlaygroundPrompt
         $withKeys = array_values(array_filter($this->client->providers(), $this->client->hasKey(...)));
 
         $lastUsed = SpectraRequest::query()
-            ->where('model_type', 'text')
+            ->where('model_type', ModelType::Text->value)
             ->whereIn('provider', $withKeys)
             ->latest('created_at')
             ->value('provider');
@@ -79,7 +80,7 @@ class GetNewPlaygroundPrompt
     {
         $model = SpectraRequest::query()
             ->where('provider', $provider)
-            ->where('model_type', 'text')
+            ->where('model_type', ModelType::Text->value)
             ->whereNotNull('snapshot')
             ->latest('created_at')
             ->value('snapshot');

@@ -38,6 +38,14 @@ class CostQueryBuilder
     }
 
     /**
+     * Give a cloned builder a query of its own.
+     */
+    public function __clone(): void
+    {
+        $this->query = $this->query->clone();
+    }
+
+    /**
      * Limit the query to requests to the given provider.
      */
     public function provider(string $provider): self
@@ -157,7 +165,7 @@ class CostQueryBuilder
      */
     public function breakdown(): CostBreakdown
     {
-        $result = $this->query
+        $result = $this->query->clone()
             ->selectRaw('
                 COUNT(*) as request_count,
                 SUM(prompt_cost) as prompt_cost,
@@ -202,7 +210,7 @@ class CostQueryBuilder
      */
     public function byProvider(): Collection
     {
-        return $this->query
+        return $this->query->clone()
             ->selectRaw('
                 provider,
                 COUNT(*) as request_count,
@@ -226,7 +234,7 @@ class CostQueryBuilder
      */
     public function byModel(): Collection
     {
-        return $this->query
+        return $this->query->clone()
             ->selectRaw('
                 provider,
                 model,
@@ -252,7 +260,7 @@ class CostQueryBuilder
      */
     public function daily(int $days = 30): Collection
     {
-        return $this->lastDays($days)
+        return (clone $this)->lastDays($days)
             ->query
             ->selectRaw('
                 DATE(created_at) as date,
@@ -279,7 +287,7 @@ class CostQueryBuilder
     {
         $period = $this->monthlyPeriodExpression();
 
-        return $this->between(now()->subMonths($months), now())
+        return (clone $this)->between(now()->subMonths($months), now())
             ->query
             ->selectRaw("
                 {$period} as period,
@@ -326,7 +334,7 @@ class CostQueryBuilder
      */
     public function topSpenders(int $limit = 10): Collection
     {
-        return $this->query
+        return $this->query->clone()
             ->selectRaw('
                 trackable_type,
                 trackable_id,

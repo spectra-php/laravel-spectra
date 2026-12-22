@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -90,7 +91,7 @@ describe('access', function () {
 
         $this->getJson("/spectra/api/playground/{$call->id}")
             ->assertOk()
-            ->assertJsonPath('unavailable_reason', fn (string $reason) => str_contains($reason, 'chat endpoint'));
+            ->assertJsonPath('unavailable_reason', fn (string $reason) => Str::contains($reason, 'chat endpoint'));
     });
 
     it('offers the playground on a call page only when the user may run it', function () {
@@ -147,7 +148,7 @@ describe('opening a call', function () {
         $details = $this->getJson("/spectra/api/requests/{$original->id}")->assertOk();
 
         expect($details->json('playground_run_count'))->toBe(2)
-            ->and(array_column($details->json('playground_runs'), 'request_id'))->toBe([$second, $first])
+            ->and(Arr::pluck($details->json('playground_runs'), 'request_id'))->toBe([$second, $first])
             ->and($details->json('playground_runs.0.number'))->toBe(2)
             ->and($details->json('playground_runs.0.reply'))->toBe('On its way.')
             ->and($details->json('playground_runs.0'))->not->toHaveKey('response')
@@ -182,7 +183,7 @@ describe('opening a call', function () {
         $opened = $this->getJson("/spectra/api/playground/{$call->id}")->assertOk();
 
         expect($opened->json('run_count'))->toBe(2)
-            ->and(array_column($opened->json('runs'), 'request_id'))->toBe([$failed['request_id'], $first['request_id']])
+            ->and(Arr::pluck($opened->json('runs'), 'request_id'))->toBe([$failed['request_id'], $first['request_id']])
             ->and($opened->json('runs.0.succeeded'))->toBeFalse()
             ->and($opened->json('runs.0.status_code'))->toBe(400)
             ->and($opened->json('runs.0.error_message'))->toBe($failed['error_message'])
@@ -215,7 +216,7 @@ describe('opening a call', function () {
         expect($opened->json('run.request_id'))->toBe($first)
             ->and($opened->json('run.number'))->toBe(1)
             ->and($opened->json('original.id'))->toBe($original->id)
-            ->and(array_column($opened->json('runs'), 'request_id'))->toBe([$second])
+            ->and(Arr::pluck($opened->json('runs'), 'request_id'))->toBe([$second])
             ->and($opened->json('runs.0.number'))->toBe(2);
     });
 
@@ -290,7 +291,7 @@ describe('opening a call', function () {
         config()->set($config);
         $call = storedChatCall($attributes);
 
-        $this->getJson("/spectra/api/playground/{$call->id}")->assertJsonPath('unavailable_reason', fn (string $reason) => str_contains($reason, $expected));
+        $this->getJson("/spectra/api/playground/{$call->id}")->assertJsonPath('unavailable_reason', fn (string $reason) => Str::contains($reason, $expected));
     })->with([
         'not a chat endpoint' => [['endpoint' => '/v1/embeddings'], [], 'chat endpoint'],
         'not a text call' => [['model_type' => 'image', 'endpoint' => '/v1/images/generations'], [], 'chat endpoint'],
@@ -373,7 +374,7 @@ describe('running a call', function () {
 
         playgroundRun($call, ['model' => '../../v1/files?x='])->assertOk();
 
-        Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'https://generativelanguage.googleapis.com/v1beta/models/..%2F..%2Fv1%2Ffiles%3Fx%3D:generateContent'));
+        Http::assertSent(fn (Request $request) => Str::startsWith($request->url(), 'https://generativelanguage.googleapis.com/v1beta/models/..%2F..%2Fv1%2Ffiles%3Fx%3D:generateContent'));
     });
 
     it('sends empty json objects as objects, though the database gave back lists', function () {
@@ -391,7 +392,7 @@ describe('running a call', function () {
         Http::assertSent(function (Request $request) {
             $sent = $request->body();
 
-            return str_contains($sent, '"properties":{}') && str_contains($sent, '"input":{}') && str_contains($sent, '"content":[]');
+            return Str::containsAll($sent, ['"properties":{}', '"input":{}', '"content":[]']);
         });
     });
 
@@ -473,7 +474,7 @@ describe('running a call', function () {
         Http::fake();
         config()->set('spectra.api_keys', []);
 
-        playgroundRun(storedChatCall())->assertStatus(422)->assertJsonPath('message', fn (string $message) => str_contains($message, 'No API key'));
+        playgroundRun(storedChatCall())->assertStatus(422)->assertJsonPath('message', fn (string $message) => Str::contains($message, 'No API key'));
 
         Http::assertNothingSent();
     });
@@ -526,7 +527,7 @@ describe('a new prompt', function () {
             ->and(SpectraRequest::query()->findOrFail($first)->metadata)->toEqual(['playground_session' => $session])
             ->and($opened->json('run.number'))->toBe(3)
             ->and($opened->json('original'))->toBeNull()
-            ->and(array_column($opened->json('runs'), 'request_id'))->toBe([$second, $first]);
+            ->and(Arr::pluck($opened->json('runs'), 'request_id'))->toBe([$second, $first]);
     });
 
     it('refuses to open or run while the option is off or without the gate', function () {
@@ -575,7 +576,7 @@ describe('a new prompt', function () {
     });
 
     it('says when the provider has no key', function () {
-        $this->getJson('/spectra/api/playground/new?provider=groq')->assertJsonPath('unavailable_reason', fn (string $reason) => str_contains($reason, 'No API key'));
+        $this->getJson('/spectra/api/playground/new?provider=groq')->assertJsonPath('unavailable_reason', fn (string $reason) => Str::contains($reason, 'No API key'));
     });
 
     it('rejects a provider that has no chat api to send to', function () {

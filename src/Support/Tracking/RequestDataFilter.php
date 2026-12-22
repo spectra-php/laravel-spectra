@@ -57,6 +57,19 @@ class RequestDataFilter
     }
 
     /**
+     * Replace every string that isn't UTF-8 (an uploaded file, a tool that
+     * returned an image) with a placeholder, because JSON can't hold it.
+     */
+    public function withoutBinary(mixed $data): mixed
+    {
+        if (is_array($data)) {
+            return Arr::map($data, fn (mixed $value) => $this->withoutBinary($value));
+        }
+
+        return is_string($data) && ! mb_check_encoding($data, 'UTF-8') ? '[binary data]' : $data;
+    }
+
+    /**
      * Remove system prompts from a request body, at the top level and in its messages or input.
      *
      * @param  array<string, mixed>  $data

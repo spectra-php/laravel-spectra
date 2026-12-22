@@ -39,6 +39,15 @@ enum ModelType: string
     }
 
     /**
+     * Get the name of a stored model type: a type Spectra doesn't know keeps
+     * its own, and a call without one is "Unknown".
+     */
+    public static function labelFor(?string $type): string
+    {
+        return blank($type) ? 'Unknown' : (self::tryFrom($type)?->label() ?? Str::ucfirst($type));
+    }
+
+    /**
      * Get the model type for a catalog `type`.
      *
      * Null for `audio`, which the caller splits into TTS or STT, and for any

@@ -28,7 +28,7 @@ class GetDashboardConversations
         $paginated = $scope->withoutShared($scope->calls($dateRange)->whereNotNull('conversation_id'), 'conversation_id')->toBase()
             ->select('conversation_id')
             ->selectRaw('COUNT(*) as requests')
-            ->selectRaw('COUNT(DISTINCT conversation_turn) + COALESCE(SUM(CASE WHEN conversation_turn IS NULL THEN 1 ELSE 0 END), 0) as turns')
+            ->selectRaw(DashboardScope::TURNS_SQL.' as turns')
             ->selectRaw(DashboardScope::FAILED_SQL.' as failed')
             ->selectRaw(DashboardScope::COST_SQL.' as cost')
             ->selectRaw(DashboardScope::TOKENS_SQL.' as tokens')

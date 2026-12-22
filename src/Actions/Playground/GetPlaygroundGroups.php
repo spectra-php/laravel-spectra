@@ -11,6 +11,7 @@ use Spectra\Data\PlaygroundGroup;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\MessageTextExtractor;
 use Spectra\Support\Playground\PlaygroundClient;
+use Spectra\Support\Tracking\PayloadStore;
 
 /**
  * What the Playground's start screen lists: the requests sent from it, with the
@@ -31,6 +32,7 @@ class GetPlaygroundGroups
     public function __construct(
         private readonly PlaygroundClient $client,
         private readonly MessageTextExtractor $textExtractor,
+        private readonly PayloadStore $payloads,
     ) {}
 
     /**
@@ -60,6 +62,9 @@ class GetPlaygroundGroups
         $originals = SpectraRequest::query()
             ->findMany(array_values(array_filter(array_map(fn (SpectraRequest $run): ?string => $this->client->sessionOf($run) === null ? $this->client->sourceOf($run) : null, $newest))))
             ->keyBy('id');
+
+        $this->payloads->loadInto($latestRuns);
+        $this->payloads->loadInto($originals);
 
         $groups = [];
 

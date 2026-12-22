@@ -6,9 +6,12 @@ use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Spectra\Actions\Trackables\GetFilteredTrackables;
 use Spectra\Http\Controllers\Api\ShowTrackableController;
 use Spectra\Http\Controllers\Api\TrackablesController;
+use Spectra\Models\SpectraDailyStat;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
 use Workbench\App\Models\User;
@@ -81,6 +84,20 @@ function callTrackables(array $query): array
 {
     return app()->call([app(TrackablesController::class), '__invoke'], ['request' => new Request(['period' => 'all', ...$query])])->toArray();
 }
+
+it('names the most used model of the period, not of all time', function (bool $onRollups) {
+    Gate::define('viewSpectra', fn ($user = null) => true);
+    config(['spectra.dashboard.read_from_rollups' => $onRollups]);
+    $this->travelTo('2026-02-12 12:00:00');
+    foreach ([['gpt-4o', '2026-01-10 08:00:00'], ['gpt-4o', '2026-01-11 08:00:00'], ['gpt-5.4', '2026-02-10 08:00:00']] as [$model, $at]) {
+        SpectraRequest::factory()->create(['model' => $model, 'trackable_type' => 'App\\Models\\User', 'trackable_id' => 7, 'created_at' => $at]);
+        SpectraDailyStat::accumulate(Str::before($at, ' '), 'openai', $model, 'text', 'App\\Models\\User', '7', ['request_count' => 1]);
+    }
+
+    $json = $this->getJson('/spectra/api/trackables?period=custom&start_date=2026-02-09&end_date=2026-02-12')->assertOk()->json();
+
+    expect($json['data'][0]['top_model'])->toBe('gpt-5.4');
+})->with(['from the daily stats' => true, 'from the calls' => false]);
 
 it('sorts trackables by token usage', function () {
     SpectraRequest::factory()->create(['prompt_tokens' => 10, 'completion_tokens' => 0, 'total_cost_in_cents' => 500, 'trackable_type' => 'App\\Models\\User', 'trackable_id' => 'few-tokens']);

@@ -6,6 +6,7 @@ on:
       - '**.php'
       - 'tests/**'
       - 'database/**'
+      - 'resources/pricing/**'
       - '.github/workflows/tests.yml'
       - 'phpunit.xml'
       - 'composer.json'
@@ -15,10 +16,14 @@ on:
       - '**.php'
       - 'tests/**'
       - 'database/**'
+      - 'resources/pricing/**'
       - '.github/workflows/tests.yml'
       - 'phpunit.xml'
       - 'composer.json'
       - 'composer.lock'
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -74,9 +79,8 @@ jobs:
       - name: Execute tests
         run: vendor/bin/pest --ci
 
-  # The suite on the two servers users run in production, on the newest
-  # supported Laravel and the PHP it ships with. tests/TestCase.php reads
-  # SPECTRA_TEST_DB_DRIVER and the DB_* variables.
+  # The suite on the two servers users run in production, on Laravel 12.
+  # tests/TestCase.php reads SPECTRA_TEST_DB_DRIVER and the DB_* variables.
   mysql:
     runs-on: ubuntu-latest
     timeout-minutes: 20

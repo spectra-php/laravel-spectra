@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 use Spectra\Actions\Conversations\GetConversationDetails;
 use Spectra\Actions\Maintenance\PruneEntries;
 use Spectra\Http\Controllers\Api\ShowRequestController;
@@ -113,7 +114,7 @@ it('reads a conversation\'s bodies in one query', function () {
     trackedWithBodies(['conversation_id' => 'chat-1']);
     $payloadQueries = 0;
     DB::listen(function ($query) use (&$payloadQueries) {
-        if (str_contains($query->sql, 'spectra_request_payloads')) {
+        if (Str::contains($query->sql, 'spectra_request_payloads')) {
             $payloadQueries++;
         }
     });
@@ -174,4 +175,16 @@ describe('pruning', function () {
 
         Sleep::assertSleptTimes(2);
     });
+});
+
+it('checks for the payloads table again after a check that failed', function () {
+    $store = new PayloadStore;
+    $connection = config('spectra.storage.connection');
+
+    config(['spectra.storage.connection' => 'not-configured']);
+    $whileDown = $store->isAvailable();
+    config(['spectra.storage.connection' => $connection]);
+
+    expect($whileDown)->toBeFalse()
+        ->and($store->isAvailable())->toBeTrue();
 });

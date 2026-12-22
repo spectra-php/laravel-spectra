@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -72,7 +73,6 @@ it('compares versions on calls, errors, tokens and scores', function () {
     Spectra::withPrompt('support-answer', 'v4', fn () => trackPromptCall());
 
     $versions = collect(app()->call([app(PromptsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray()['versions'])
-        ->map(fn ($row) => is_array($row) ? $row : $row->toArray())
         ->keyBy('prompt_version');
 
     expect($versions['v3'])->toMatchArray([
@@ -91,10 +91,8 @@ it('filters the requests list by prompt and version', function () {
     Spectra::withPrompt('support-answer', 'v4', fn () => trackPromptCall());
 
     $list = app()->call([app(RequestsController::class), '__invoke'], ['request' => new Request(['period' => 'all', 'prompt_name' => 'support-answer', 'prompt_version' => 'v4'])]);
-    $rows = collect($list->toArray()['data'] ?? $list->toArray()['requests']['data'] ?? []);
 
-    expect($rows)->toHaveCount(1)
-        ->and($rows->first()['prompt_version'] ?? SpectraRequest::query()->find($rows->first()['id'])->prompt_version)->toBe('v4');
+    expect(Arr::pluck($list->toArray()['data'], 'id'))->toBe([SpectraRequest::query()->where('prompt_version', 'v4')->sole()->id]);
 });
 
 it('saves calls without the prompt columns, keeping the trace columns, until the migration runs', function () {

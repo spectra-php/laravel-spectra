@@ -14,6 +14,7 @@ use JsonSerializable;
 use ReflectionFunction;
 use Spectra\Enums\EvalRunStatus;
 use Spectra\Enums\ScoreSource;
+use Spectra\Enums\ScoreType;
 use Spectra\Evaluations\Evaluation;
 use Spectra\Models\SpectraDataset;
 use Spectra\Models\SpectraDatasetExample;
@@ -165,7 +166,7 @@ class EvaluationRunner
         foreach ($evaluation->scorers() as $name => $scorer) {
             $value = rescue(fn () => $this->callScorer($scorer, [$output, $example->expected, $example->input]));
 
-            if (! is_bool($value) && ! is_int($value) && ! is_float($value) && (! is_string($value) || $value === '')) {
+            if (! $this->isScore($value)) {
                 continue;
             }
 
@@ -181,6 +182,21 @@ class EvaluationRunner
         }
 
         return $values;
+    }
+
+    /**
+     * Determine if a scorer's answer can be saved as a score. Null (nothing
+     * to compare), an empty label, NAN and INF can't, and must not end the run.
+     *
+     * @phpstan-assert-if-true bool|int|float|string $value
+     */
+    protected function isScore(mixed $value): bool
+    {
+        return match (true) {
+            is_float($value) => is_finite($value),
+            is_string($value) => filled($value),
+            default => is_bool($value) || is_int($value),
+        };
     }
 
     /**
@@ -218,12 +234,12 @@ class EvaluationRunner
             $first = $values[0];
 
             if (is_string($first)) {
-                return ['type' => 'categorical', 'count' => count($values), 'average' => null, 'labels' => collect($values)->countBy()->sortDesc()->all()];
+                return ['type' => ScoreType::Categorical->value, 'count' => count($values), 'average' => null, 'labels' => collect($values)->countBy()->sortDesc()->all()];
             }
 
             $numbers = collect($values)->map(fn (mixed $value) => is_bool($value) || is_numeric($value) ? (float) $value : null)->filter(fn (?float $value) => $value !== null);
 
-            return ['type' => is_bool($first) ? 'boolean' : 'numeric', 'count' => count($values), 'average' => $numbers->isEmpty() ? null : round((float) $numbers->avg(), 4)];
+            return ['type' => is_bool($first) ? ScoreType::Boolean->value : ScoreType::Numeric->value, 'count' => count($values), 'average' => $numbers->isEmpty() ? null : round((float) $numbers->avg(), 4)];
         })->all();
     }
 

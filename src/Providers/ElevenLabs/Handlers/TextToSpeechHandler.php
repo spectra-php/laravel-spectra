@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Providers\ElevenLabs\Handlers;
 
 use Illuminate\Support\Str;
+use Spectra\Concerns\MatchesParametricEndpoints;
 use Spectra\Contracts\ExtractsModelFromRequest;
 use Spectra\Contracts\Handler;
 use Spectra\Contracts\HasMedia;
@@ -21,6 +22,8 @@ use Spectra\Support\MediaPersister;
  */
 class TextToSpeechHandler implements ExtractsModelFromRequest, Handler, HasMedia, ReturnsBinaryResponse
 {
+    use MatchesParametricEndpoints;
+
     /** The model the API uses when the request names none. */
     public const DEFAULT_MODEL = 'eleven_multilingual_v2';
 
@@ -41,14 +44,6 @@ class TextToSpeechHandler implements ExtractsModelFromRequest, Handler, HasMedia
             '/v1/text-to-speech/{voice_id}',
             '/v1/text-to-speech/{voice_id}/stream',
         ];
-    }
-
-    /**
-     * Determine if the path is a text to speech call for a voice, streamed or not.
-     */
-    public function matchesEndpoint(string $endpoint): bool
-    {
-        return Str::isMatch('#^/v1/text-to-speech/[^/]+(/stream)?$#', $endpoint);
     }
 
     /**
@@ -89,7 +84,7 @@ class TextToSpeechHandler implements ExtractsModelFromRequest, Handler, HasMedia
     }
 
     /**
-     * Store the speech body as a pcm or mp3 file, following the requested output format.
+     * Store the speech body in a file of the requested output format.
      *
      * @param  array<string, mixed>  $responseData
      * @return array<string>
@@ -100,12 +95,23 @@ class TextToSpeechHandler implements ExtractsModelFromRequest, Handler, HasMedia
             return [];
         }
 
-        $persister = app(MediaPersister::class);
-        $format = $responseData['_request_data']['output_format'] ?? 'mp3_44100_128';
-        $extension = Str::contains($format, 'pcm') ? 'pcm' : 'mp3';
-
         return [
-            $persister->store($requestId, 0, $rawBody, $extension),
+            app(MediaPersister::class)->store($requestId, 0, $rawBody, $this->audioExtension($responseData)),
         ];
+    }
+
+    /**
+     * Get the file extension for the requested `output_format`, which starts
+     * with the codec (`pcm_16000`, `mp3_44100_128`). The API answers mp3
+     * when the request names none.
+     *
+     * @param  array<string, mixed>  $responseData
+     */
+    protected function audioExtension(array $responseData): string
+    {
+        $format = $responseData['_request_data']['output_format'] ?? null;
+        $codec = is_string($format) ? Str::before($format, '_') : 'mp3';
+
+        return in_array($codec, ['pcm', 'wav', 'opus', 'ulaw', 'alaw'], true) ? $codec : 'mp3';
     }
 }

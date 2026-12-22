@@ -6,6 +6,7 @@ namespace Spectra\Support\Concerns;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
+use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
 
 /**
@@ -23,26 +24,26 @@ trait FiltersByLayout
      */
     protected function applyLayoutFilter(Builder $query, string $layout): void
     {
-        switch ($layout) {
-            case 'text':
-            case 'embedding':
-                $query->whereIn('model_type', ['text', 'embedding']);
-                break;
-            case 'image':
-                $query->where('model_type', 'image');
-                break;
-            case 'video':
-                $query->where('model_type', 'video');
-                break;
-            case 'audio':
-                $query->whereIn('model_type', ['tts', 'stt']);
-                break;
-            case 'full':
-                break;
-            default:
-                Log::warning(
-                    "Spectra: unknown dashboard layout \"{$layout}\" — no model-type filter applied. Valid values: full, text, embedding, image, video, audio."
-                );
+        if ($layout === 'full') {
+            return;
         }
+
+        $modelTypes = match ($layout) {
+            'text', 'embedding' => [ModelType::Text, ModelType::Embedding],
+            'image' => [ModelType::Image],
+            'video' => [ModelType::Video],
+            'audio' => [ModelType::Tts, ModelType::Stt],
+            default => null,
+        };
+
+        if ($modelTypes === null) {
+            Log::warning(
+                "Spectra: unknown dashboard layout \"{$layout}\" — no model-type filter applied. Valid values: full, text, embedding, image, video, audio."
+            );
+
+            return;
+        }
+
+        $query->whereIn('model_type', $modelTypes);
     }
 }

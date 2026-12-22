@@ -260,6 +260,7 @@ it('exports a tool span as execute_tool, as the OpenTelemetry GenAI conventions 
 });
 
 it('forgets the tools wrapped in old traces, so a long-running process does not grow', function () {
+    config()->set('spectra.tracking.tool_spans', true);
     $recorder = app(ToolSpanRecorder::class);
 
     // Tools whose next call happens in another process: no call here ever trims them by trace.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Actions\Dashboards;
 
 use Illuminate\Support\Collection;
+use Spectra\Data\ModelPerformance;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\DateRange;
 use Spectra\Support\Query\Percentiles;
@@ -12,12 +13,16 @@ use stdClass;
 
 /**
  * How the trackable's most used models performed on a shared dashboard: failures
- * over every call, latency percentiles over successful ones.
+ * over every call, latency percentiles over its latest successful ones, up to a
+ * limit; `sampled` says when that was fewer than all of them.
  */
 class GetDashboardPerformance
 {
     /** Models listed. */
     private const LIMIT = 10;
+
+    /** How many of a model's latest successful calls its percentiles read. */
+    private const SAMPLE = 2000;
 
     /**
      * Create a new get dashboard performance action instance.
@@ -29,7 +34,7 @@ class GetDashboardPerformance
     /**
      * Get one row per model in the date range, most used first.
      *
-     * @return Collection<int, mixed>
+     * @return Collection<int, ModelPerformance>
      */
     public function __invoke(DashboardScope $scope, DateRange $dateRange): Collection
     {
@@ -41,27 +46,35 @@ class GetDashboardPerformance
             ->orderByDesc('requests')
             ->limit(self::LIMIT)
             ->get()
-            ->map(function (stdClass $row) use ($scope, $dateRange): array {
-                $successful = $scope->calls($dateRange)->successful()
+            ->map(function (stdClass $row) use ($scope, $dateRange): ModelPerformance {
+                // Ranking a percentile in SQL sorts all of the model's calls each time.
+                $calls = $scope->calls($dateRange)->successful()->toBase()
                     ->where('provider', $row->provider)
-                    ->where('model', $row->model);
+                    ->where('model', $row->model)
+                    ->latest()
+                    ->limit(self::SAMPLE)
+                    ->get(['latency_ms', 'time_to_first_token_ms', 'is_streaming']);
 
-                $latency = $this->percentiles->of($successful, 'latency_ms');
-                $firstToken = $this->percentiles->of($successful->clone()->where('is_streaming', true), 'time_to_first_token_ms');
+                $latency = $this->percentiles->ofValues($calls->whereNotNull('latency_ms')->pluck('latency_ms')->all());
+                $firstToken = $this->percentiles->ofValues(
+                    $calls->filter(fn (stdClass $call) => (bool) $call->is_streaming)->whereNotNull('time_to_first_token_ms')->pluck('time_to_first_token_ms')->all(),
+                    [50],
+                );
                 $requests = (int) $row->requests;
                 $failed = (int) $row->failed;
 
-                return [
-                    'provider' => (string) $row->provider,
-                    'model' => (string) $row->model,
-                    'request_count' => $requests,
-                    'failed_count' => $failed,
-                    'error_rate' => $requests > 0 ? round($failed / $requests, 4) : 0.0,
-                    'latency_p50' => $latency['p50'],
-                    'latency_p95' => $latency['p95'],
-                    'latency_p99' => $latency['p99'],
-                    'ttft_p50' => $firstToken['p50'],
-                ];
+                return new ModelPerformance(
+                    provider: (string) $row->provider,
+                    model: (string) $row->model,
+                    request_count: $requests,
+                    failed_count: $failed,
+                    error_rate: $requests > 0 ? round($failed / $requests, 4) : 0.0,
+                    latency_p50: $latency['p50'],
+                    latency_p95: $latency['p95'],
+                    latency_p99: $latency['p99'],
+                    ttft_p50: $firstToken['p50'],
+                    sampled: $calls->count() === self::SAMPLE,
+                );
             })
             ->values();
     }

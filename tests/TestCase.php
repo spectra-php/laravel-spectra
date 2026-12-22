@@ -176,7 +176,8 @@ class TestCase extends Orchestra
      */
     protected function hasCompleteSchema(Builder $schema): bool
     {
-        $tables = collect($schema->getTableListing(schemaQualified: false));
+        // Of this database only: MySQL lists the tables of every database on the server.
+        $tables = collect($schema->getTableListing($schema->getCurrentSchemaListing(), schemaQualified: false));
 
         if ($tables->diff(static::TABLES)->isNotEmpty() || collect(static::TABLES)->diff($tables)->isNotEmpty()) {
             return false;

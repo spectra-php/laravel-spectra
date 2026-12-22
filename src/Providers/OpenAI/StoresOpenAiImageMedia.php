@@ -6,6 +6,7 @@ namespace Spectra\Providers\OpenAI;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Support\MediaPersister;
 
 /**
@@ -14,6 +15,8 @@ use Spectra\Support\MediaPersister;
  */
 trait StoresOpenAiImageMedia
 {
+    use ReadsImageTypes;
+
     /** Seconds to wait for a generated image to download. */
     protected const MEDIA_DOWNLOAD_TIMEOUT_SECONDS = 30;
 
@@ -59,7 +62,7 @@ trait StoresOpenAiImageMedia
             $encodedImage = data_get($item, 'b64_json');
             $url = data_get($item, 'url');
 
-            if (filled($encodedImage)) {
+            if (is_string($encodedImage) && filled($encodedImage)) {
                 $content = base64_decode($encodedImage, true);
 
                 if ($content === false || blank($content)) {
@@ -71,7 +74,7 @@ trait StoresOpenAiImageMedia
                 continue;
             }
 
-            if (blank($url)) {
+            if (! is_string($url) || blank($url)) {
                 continue;
             }
 
@@ -104,22 +107,10 @@ trait StoresOpenAiImageMedia
      */
     private function resolveImageExtension(string $url, ?string $contentType): string
     {
-        $mime = $this->normalizeContentType($contentType);
+        $fromContentType = $this->imageExtension($contentType);
 
-        $fromMime = match ($mime) {
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-            'image/gif' => 'gif',
-            'image/bmp' => 'bmp',
-            'image/avif' => 'avif',
-            'image/heic' => 'heic',
-            'image/heif' => 'heif',
-            default => null,
-        };
-
-        if ($fromMime !== null) {
-            return $fromMime;
+        if ($fromContentType !== null) {
+            return $fromContentType;
         }
 
         $path = parse_url($url, PHP_URL_PATH);
@@ -131,17 +122,5 @@ trait StoresOpenAiImageMedia
         }
 
         return 'png';
-    }
-
-    /**
-     * Get the lower-cased mime type of a Content-Type header, without parameters.
-     */
-    private function normalizeContentType(?string $contentType): ?string
-    {
-        if (blank($contentType)) {
-            return null;
-        }
-
-        return Str::lower(trim(Str::before($contentType, ';')));
     }
 }

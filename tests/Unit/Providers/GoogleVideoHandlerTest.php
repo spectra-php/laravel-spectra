@@ -7,7 +7,7 @@ declare(strict_types=1);
  * video count and billed seconds it reads from both finished-operation
  * formats (the feature tests cover the Gemini API job end to end).
  */
-it('google video handler matches completed veo response with videos format', function () {
+it('matches a completed veo response in the videos format', function () {
     $response = [
         'name' => 'operations/123',
         'done' => true,
@@ -21,7 +21,7 @@ it('google video handler matches completed veo response with videos format', fun
     expect($this->googleVideoHandler()->matchesResponse($response))->toBeTrue();
 });
 
-it('google video handler matches in-progress veo operation', function () {
+it('matches an in-progress veo operation', function () {
     $response = [
         'name' => 'projects/123/locations/us-central1/publishers/google/models/veo-3.1-generate-001/operations/456',
         'done' => false,
@@ -30,7 +30,7 @@ it('google video handler matches in-progress veo operation', function () {
     expect($this->googleVideoHandler()->matchesResponse($response))->toBeTrue();
 });
 
-it('google video handler does not match text generation response', function () {
+it('leaves a text generation response to another handler', function () {
     $response = [
         'candidates' => [[
             'content' => ['parts' => [['text' => 'Hello']]],

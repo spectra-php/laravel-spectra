@@ -106,7 +106,7 @@ class MessageHandler implements ExtractsModelFromResponse, Handler, HasFinishRea
     }
 
     /**
-     * Get the server tool calls of a usage object, keyed like AnthropicPricing::toolCallPricing().
+     * Get the server tool calls of a usage object, keyed like the catalog's `tool_calls` prices.
      *
      * Web search is billed per search. Web fetch is free and code execution
      * is billed per container-hour, which a response can't tell us; both are

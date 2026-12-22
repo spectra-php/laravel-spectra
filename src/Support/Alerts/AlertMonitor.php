@@ -55,7 +55,8 @@ class AlertMonitor
     }
 
     /**
-     * Get each rule's last known state without measuring again, for the dashboard.
+     * Measure every rule without firing or resolving any, with its last known
+     * state, for the dashboard.
      *
      * @return array<int, AlertStatus>
      */

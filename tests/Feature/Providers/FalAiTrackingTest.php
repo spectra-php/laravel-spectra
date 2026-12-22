@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Spectra\Facades\Spectra;
@@ -217,7 +218,7 @@ it('keeps inline files out of the remembered submit body', function () {
 
     runQueuedFalVideo('fal-ai/kling-video/v3/pro/text-to-video', ['prompt' => 'animate this', 'duration' => '5', 'image_url' => $image, 'elements' => [['image_url' => $image, 'label' => 'cat']]], $this->loadMockResponse('falai/queue-result-video.json'));
 
-    $remembered = Cache::get('spectra:job-model:falai:'.sha1('01a17cef-1744-7083-8396-43b1be6d649c'));
+    $remembered = Crypt::decrypt(Cache::get('spectra:job-model:falai:'.sha1('01a17cef-1744-7083-8396-43b1be6d649c'))['encrypted']);
 
     // Kling 3.0 Pro with audio (the default): $0.168 per second × 5 s.
     expect($remembered['model'])->toBe('fal-ai/kling-video/v3/pro/text-to-video')

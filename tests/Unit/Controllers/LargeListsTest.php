@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spectra\Actions\Stats\GetModelPerformance;
@@ -67,7 +68,7 @@ it('reads a page without selecting the request and response bodies', function ()
 
     expect($page['data'][0])->not->toHaveKey('request')
         ->and($page['data'][0])->not->toHaveKey('response')
-        ->and(collect($statements)->filter(fn (string $sql) => str_contains($sql, '"request"') || str_contains($sql, '`request`')))->toBeEmpty();
+        ->and(collect($statements)->filter(fn (string $sql) => Str::contains($sql, ['"request"', '`request`'])))->toBeEmpty();
 });
 
 it('stops counting a filter the daily stats do not hold, and says so', function () {
@@ -75,7 +76,7 @@ it('stops counting a filter the daily stats do not hold, and says so', function 
     $row = fn () => ['id' => (string) Str::uuid7(), 'provider' => 'openai', 'model' => 'gpt-4o', 'finish_reason' => 'stop', 'created_at' => $now];
 
     foreach (array_chunk(range(0, RequestCounter::LIMIT), 1000) as $chunk) {
-        DB::table('spectra_requests')->insert(array_map(fn () => $row(), $chunk));
+        DB::table('spectra_requests')->insert(Arr::map($chunk, fn () => $row()));
     }
 
     $page = listRequests(['finish_reason' => 'stop', 'page' => 2, 'per_page' => 10]);

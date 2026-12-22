@@ -6,9 +6,8 @@ use Spectra\Providers\Scaleway\Handlers\ChatHandler;
 use Spectra\Providers\Scaleway\Handlers\TranscriptionHandler;
 
 /**
- * The Scaleway provider: transcription duration, cached and reasoning
- * tokens from chat and Responses usage, and the dedicated-only models the
- * catalog dropped.
+ * The Scaleway provider: transcription duration, and cached and reasoning
+ * tokens from chat and Responses usage.
  */
 it('extracts duration from scaleway transcription response', function () {
     $response = $this->loadMockResponse('scaleway/transcription.json');

@@ -93,7 +93,7 @@ class SyncPricingCommand extends Command
             $result = $syncPricingFile($file, $providers, dryRun: $this->option('dry-run') === true, decline: $declines, declinedPath: $declinedPath);
         } catch (RuntimeException $e) {
             $this->components->error($e->getMessage());
-            $this->components->error('The feed could not be loaded. Nothing was written.');
+            $this->components->error('Nothing was written.');
 
             return self::FAILURE;
         }
@@ -109,6 +109,12 @@ class SyncPricingCommand extends Command
         }
 
         $this->newLine();
+
+        if ($result->declined !== null && $this->option('dry-run') === true) {
+            $this->components->info("Dry run: {$result->declined} changes would be declined. Nothing was written.");
+
+            return self::SUCCESS;
+        }
 
         if ($result->declined !== null) {
             $this->components->info("Declined {$result->declined} changes in {$this->displayPath($declinedPath)}. No price was written.");
@@ -212,9 +218,7 @@ class SyncPricingCommand extends Command
         $path = $this->option('path');
 
         if (is_string($path) && $path !== '') {
-            $isAbsolute = str_starts_with($path, '/') || str_starts_with($path, '\\') || preg_match('/^[A-Za-z]:[\\\\\/]/', $path) === 1;
-
-            return new PricingFile($isAbsolute ? $path : getcwd().DIRECTORY_SEPARATOR.$path);
+            return new PricingFile(PricingFile::isAbsolutePath($path) ? $path : getcwd().DIRECTORY_SEPARATOR.$path);
         }
 
         return PricingCatalog::userFile() ?? new PricingFile(resource_path('spectra/pricing.json'));

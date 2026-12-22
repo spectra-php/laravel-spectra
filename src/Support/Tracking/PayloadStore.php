@@ -22,7 +22,7 @@ class PayloadStore
     public const ATTRIBUTES = ['request', 'response'];
 
     /**
-     * Whether the table exists, checked once per process.
+     * Whether the table exists, remembered for the process once the database has answered.
      */
     protected ?bool $hasTable = null;
 
@@ -31,11 +31,12 @@ class PayloadStore
      */
     public function isAvailable(): bool
     {
-        return $this->hasTable ??= rescue(
+        $this->hasTable ??= rescue(
             fn () => Schema::connection((new SpectraRequestPayload)->getConnectionName())->hasTable((new SpectraRequestPayload)->getTable()),
-            false,
             report: false,
         );
+
+        return $this->hasTable ?? false;
     }
 
     /**

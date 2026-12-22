@@ -10,7 +10,7 @@ use Spectra\Models\SpectraRequest;
 /**
  * OpenAI streams through the HTTP client. Server-sent-event bodies in
  * OpenAI's wire format are recorded once the app has read the body. Costs
- * are worked out by hand from OpenAIPricing (cents per 1M tokens).
+ * are worked out by hand from the catalog's openai prices (cents per 1M tokens).
  */
 function openAiStreamFixture(string $name): string
 {

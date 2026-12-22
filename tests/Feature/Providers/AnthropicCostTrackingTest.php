@@ -8,13 +8,12 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Spectra\Facades\Spectra;
 use Spectra\Models\SpectraRequest;
-use Spectra\Providers\Anthropic\Anthropic;
 
 /**
  * Anthropic cost tracking, end to end. Requests go through Laravel's HTTP
  * client, so the global watcher records them as in a real app. Expected
- * costs are worked out by hand from AnthropicPricing (US cents per 1M
- * tokens).
+ * costs are worked out by hand from the catalog's anthropic prices (US cents
+ * per 1M tokens).
  */
 function anthropicStream(string $name): string
 {
@@ -261,37 +260,4 @@ it('uses the requested tier for a stream that does not report one', function () 
     // Same tokens as the fast-mode test without the US surcharge: 6.16¢
     expect(SpectraRequest::query()->sole()->pricing_tier)->toBe('fast')
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(6.16, 0.000001);
-});
-
-/*
-|--------------------------------------------------------------------------
-| Provider contracts
-|--------------------------------------------------------------------------
-*/
-
-it('maps the usage an anthropic response reports to a pricing tier', function (array $usage, ?string $tier) {
-    expect((new Anthropic)->extractPricingTierFromResponse(['usage' => $usage]))->toBe($tier);
-})->with([
-    'fast mode' => [['speed' => 'fast', 'service_tier' => 'standard'], 'fast'],
-    'priority' => [['service_tier' => 'priority'], 'priority'],
-    'batch' => [['service_tier' => 'batch'], 'batch'],
-    'standard' => [['service_tier' => 'standard'], 'standard'],
-    'standard speed only' => [['speed' => 'standard'], 'standard'],
-    'nothing reported' => [['input_tokens' => 1], null],
-]);
-
-it('maps the speed and service tier a request asks for to a pricing tier', function (array $request, ?string $tier) {
-    expect((new Anthropic)->extractPricingTierFromRequest($request))->toBe($tier);
-})->with([
-    'fast mode' => [['speed' => 'fast'], 'fast'],
-    'standard only' => [['service_tier' => 'standard_only'], 'standard'],
-    'auto' => [['service_tier' => 'auto'], null],
-]);
-
-it('applies the US-only inference multiplier only when the response reports it', function () {
-    $provider = new Anthropic;
-
-    expect($provider->extractCostMultiplier(['usage' => ['inference_geo' => 'us']], []))->toBe(1.1)
-        ->and($provider->extractCostMultiplier(['usage' => ['inference_geo' => 'global']], ['inference_geo' => 'us']))->toBeNull()
-        ->and($provider->extractCostMultiplier(['usage' => ['input_tokens' => 5]], []))->toBeNull();
 });

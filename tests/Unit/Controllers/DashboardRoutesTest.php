@@ -52,3 +52,23 @@ it('serves tts audio inline, and as a download when asked', function () {
         ->and($inline->getContent())->toBe('wav-bytes')
         ->and($download->headers->get('Content-Disposition'))->toStartWith('attachment; filename=');
 });
+
+it('refuses a list where a screen filters by one text value', function (string $uri) {
+    $this->getJson("/spectra/api/{$uri}")->assertUnprocessable();
+})->with([
+    'requests by model' => 'requests?model[]=gpt-4o',
+    'requests by tag' => 'requests?tag[]=chat',
+    'requests by search' => 'requests?search[]=gpt',
+    'traces by search' => 'traces?search[]=gpt',
+    'traces by sort column' => 'traces?sort_by[]=cost',
+    'conversations by search' => 'conversations?search[]=chat',
+    'trackables by search' => 'trackables?search[]=1',
+]);
+
+it('refuses a trackable type that is a list', function (string $uri) {
+    $this->getJson("/spectra/api/trackables/view/1{$uri}?type[]=user")->assertBadRequest();
+})->with([
+    'details' => '',
+    'requests by date' => '/requests-by-date',
+    'budget' => '/budget',
+]);

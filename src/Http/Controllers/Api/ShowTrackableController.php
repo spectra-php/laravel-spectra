@@ -24,7 +24,7 @@ class ShowTrackableController extends BaseApiController
     ): TrackableDetailsResponse {
         $type = $request->input('type');
 
-        abort_unless((bool) $type, 400, 'Missing type parameter.');
+        abort_unless(is_string($type) && filled($type), 400, 'Missing type parameter.');
 
         return $getTrackableDetails($type, $id, DateRange::fromRequest($request));
     }

@@ -11,6 +11,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Spectra\Data\Responses\PlaygroundRunResponse;
+use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
 use Spectra\Spectra;
 use Spectra\Support\ApiKeyResolver;
@@ -271,7 +272,7 @@ class PlaygroundClient
      */
     protected function isChatCall(SpectraRequest $call): bool
     {
-        return in_array($call->model_type, ['text', null], true)
+        return in_array($call->model_type, [ModelType::Text->value, null], true)
             && $this->supportsEndpoint($call->provider, (string) $call->endpoint);
     }
 

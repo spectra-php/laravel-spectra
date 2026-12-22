@@ -10,6 +10,7 @@ use Spectra\Exceptions\BudgetExceededException;
 use Spectra\Models\SpectraBudget;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Budget\BudgetEnforcer;
+use Spectra\Support\StatsAggregator;
 use Workbench\App\Models\User;
 
 /**
@@ -219,6 +220,26 @@ it('rounds fractional request costs up to whole cents when enforcing a budget', 
         ->and(fn () => $enforcer->enforce($this->user, $this->defaultProvider, $this->defaultModel))
         ->toThrow(BudgetExceededException::class);
 });
+
+it('leaves the cost of failed requests out of the spend, wherever the spend is read from', function (bool $fromDailyStats) {
+    config(['spectra.dashboard.read_from_rollups' => $fromDailyStats]);
+    $this->user->configureAiBudget()
+        ->dailyCostLimitInCents(100)
+        ->totalCostLimitInCents(100)
+        ->hardLimit()
+        ->save();
+    SpectraRequest::factory()->forTrackable($this->user)->withCost(21)->create();
+    SpectraRequest::factory()->forTrackable($this->user)->withCost(500)->create(['status_code' => 500]);
+    app(StatsAggregator::class)->rebuild();
+
+    $enforcer = app(BudgetEnforcer::class);
+    $enforcer->enforce($this->user, $this->defaultProvider, $this->defaultModel);
+
+    expect($enforcer->getUsage($this->user))
+        ->dailyCost->toBe(21)
+        ->totalCostInCents->toBe(21)
+        ->dailyRequests->toBe(2);
+})->with(['daily stats' => true, 'requests' => false]);
 
 it('saves every limit, allow list and name set on the fluent builder', function () {
     $budget = $this->user->configureAiBudget()

@@ -30,6 +30,14 @@ class TracesController extends BaseApiController
         FormatTracesList $formatTracesList,
         TraceSchema $traceSchema,
     ): TracesResponse {
+        $request->validate([
+            'model' => ['nullable', 'string'],
+            'search' => ['nullable', 'string'],
+            'sort_by' => ['nullable', 'string'],
+            'tag' => ['nullable', 'string'],
+            'trace_id' => ['nullable', 'string'],
+        ]);
+
         $filters = $getAvailableFilters();
 
         if (! $traceSchema->hasTraceColumns()) {

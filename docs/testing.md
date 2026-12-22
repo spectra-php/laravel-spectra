@@ -136,7 +136,7 @@ $fake->assertTracked(function ($recorded) {
 <a name="inspecting-recorded-requests"></a>
 ## Inspecting Recorded Requests
 
-You can also read the raw recorded data yourself. Each recorded request is an array with the provider, model, usage metrics, cost, and other tracking data:
+You can also read the raw recorded data yourself. Each recorded request is an array: `type` (`success` or `failure`) and `context`, the request context with the provider, model, usage, cost, tags and trackable; a successful one also has `response` and `usage`, a failed one `exception` and `http_status`:
 
 ```php
 $fake = Spectra::fake();
@@ -147,8 +147,8 @@ $all = $fake->getRecorded();         // All recorded requests
 $successful = $fake->getSuccessful(); // Only successful requests
 $failed = $fake->getFailed();         // Only failed requests
 
-foreach ($all as $request) {
-    dump($request['provider'], $request['model']);
+foreach ($all as $recorded) {
+    dump($recorded['context']->provider, $recorded['context']->model);
 }
 ```
 
@@ -158,7 +158,7 @@ foreach ($all as $request) {
 The fake can reset its state during a test. This helps when one test checks several phases:
 
 ```php
-$fake->reset();     // Clear all recorded requests
+$fake->reset();     // Forget everything recorded
 $fake->disable();   // Stop tracking entirely
 $fake->enable();    // Re-enable tracking
 ```

@@ -8,7 +8,8 @@ use Spectra\Support\MessageTextExtractor;
 /**
  * The plain text of a stored call for the conversation transcript: the last
  * user message from each request shape chat APIs use, and the reply through
- * the provider's handler or a streamed call's accumulated text.
+ * the provider's handler or a streamed call's accumulated text. An embedding
+ * call is stored without its vectors by default, and still reads.
  */
 
 /**
@@ -103,3 +104,18 @@ it('reads the accumulated text of a streamed reply', function () {
 it('has no reply when the response was not stored', function () {
     expect(app(MessageTextExtractor::class)->reply(storedCall('openai', '/v1/chat/completions', null)))->toBeNull();
 });
+
+it('describes an Ollama embedding call whose vectors were stripped by their count', function () {
+    $call = storedCall('ollama', '/api/embed', ['model' => 'nomic-embed-text', 'embeddings' => ['[stripped]', '[stripped]']]);
+
+    expect(app(MessageTextExtractor::class)->reply($call))->toBe('[embedding: 2 vectors]');
+});
+
+it('has no reply for an embedding call whose vectors were stripped before it was stored', function (string $provider, string $endpoint, array $response) {
+    expect(app(MessageTextExtractor::class)->reply(storedCall($provider, $endpoint, $response)))->toBeNull();
+})->with([
+    'openai' => ['openai', '/v1/embeddings', ['object' => 'list', 'data' => [['embedding' => '[stripped]']]]],
+    'mistral' => ['mistral', '/v1/embeddings', ['object' => 'list', 'data' => [['embedding' => '[stripped]']]]],
+    'scaleway' => ['scaleway', '/v1/embeddings', ['object' => 'list', 'data' => [['embedding' => '[stripped]']]]],
+    'google' => ['google', '/v1beta/models/gemini-embedding-001:embedContent', ['embedding' => ['values' => '[stripped]']]],
+]);

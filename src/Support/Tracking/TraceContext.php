@@ -88,13 +88,10 @@ class TraceContext
      */
     public static function parentSpanId(): ?string
     {
-        try {
-            $parent = Context::getHidden(self::PARENT_SPAN_ID);
+        // Without a Context there is no parent to read.
+        $parent = rescue(fn () => Context::getHidden(self::PARENT_SPAN_ID), report: false);
 
-            return filled($parent) ? $parent : null;
-        } catch (Throwable) {
-            return null;
-        }
+        return filled($parent) ? $parent : null;
     }
 
     /**
@@ -105,11 +102,7 @@ class TraceContext
      */
     public static function pendingSpans(): array
     {
-        try {
-            $spans = Context::getHidden(self::PENDING_SPANS);
-        } catch (Throwable) {
-            return [];
-        }
+        $spans = rescue(fn () => Context::getHidden(self::PENDING_SPANS), report: false);
 
         return is_array($spans)
             ? array_values(array_filter($spans, fn (mixed $span): bool => is_array($span) && is_string($span['span_id'] ?? null) && is_string($span['trace_id'] ?? null)))
@@ -134,11 +127,7 @@ class TraceContext
      */
     public static function tags(): array
     {
-        try {
-            $tags = Context::getHidden(self::TAGS);
-        } catch (Throwable) {
-            return [];
-        }
+        $tags = rescue(fn () => Context::getHidden(self::TAGS), report: false);
 
         return is_array($tags)
             ? collect($tags)->filter(fn (mixed $tag): bool => is_string($tag))->values()->all()

@@ -8,6 +8,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -315,6 +316,7 @@ it('records connection failures and still throws them to the app', function () {
 });
 
 it('never lets a tracking failure reach the app', function () {
+    Exceptions::fake();
     app()->instance(StatsAggregator::class, new class extends StatsAggregator
     {
         public function recordRequest(SpectraRequest $request): void
@@ -329,7 +331,9 @@ it('never lets a tracking failure reach the app', function () {
 
     $response = Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o']);
 
-    expect($response->successful())->toBeTrue();
+    expect($response->successful())->toBeTrue()
+        ->and(SpectraRequest::query()->count())->toBe(1);
+    Exceptions::assertReported(RuntimeException::class);
 });
 
 it('keeps raw request data out of storage when request storage is off', function () {
@@ -467,9 +471,7 @@ it('stores the trackable morph alias so budgets and usage find it', function () 
 
     expect(SpectraRequest::query()->first()->trackable_type)->toBe('user')
         ->and(SpectraRequest::query()->forTrackable($user)->count())->toBe(1);
-
-    Relation::morphMap([], false);
-});
+})->after(fn () => Relation::morphMap([], false));
 
 it('lets an explicit trackable win over the signed-in user', function () {
     $owner = User::query()->create(['name' => 'owner', 'email' => 'owner@example.test', 'password' => 'x']);

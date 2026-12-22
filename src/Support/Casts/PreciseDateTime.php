@@ -24,7 +24,7 @@ class PreciseDateTime implements CastsAttributes
     protected const FORMAT = 'Y-m-d H:i:s.v';
 
     /**
-     * Cast the stored value to a date instance that keeps its microseconds.
+     * Cast the stored value to a date instance that keeps its milliseconds.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -38,7 +38,7 @@ class PreciseDateTime implements CastsAttributes
     }
 
     /**
-     * Prepare the date for storage in the microsecond-precision format.
+     * Prepare the date for storage in the millisecond-precision format.
      *
      * @param  array<string, mixed>  $attributes
      */

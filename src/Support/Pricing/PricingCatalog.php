@@ -221,7 +221,7 @@ class PricingCatalog
             $parts[] = [$path, @filemtime($path), @filesize($path)];
         }
 
-        return sha1((string) json_encode($parts));
+        return sha1(serialize($parts));
     }
 
     /**
@@ -229,11 +229,7 @@ class PricingCatalog
      */
     protected static function absolutePath(string $path): string
     {
-        if (str_starts_with($path, '/') || str_starts_with($path, '\\') || preg_match('/^[A-Za-z]:[\\\\\/]/', $path) === 1) {
-            return $path;
-        }
-
-        return base_path($path);
+        return PricingFile::isAbsolutePath($path) ? $path : base_path($path);
     }
 
     /**

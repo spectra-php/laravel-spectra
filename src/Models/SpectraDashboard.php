@@ -7,6 +7,7 @@ namespace Spectra\Models;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Spectra\Enums\DashboardPeriod;
 use Spectra\Enums\DashboardSection;
 
 /**
@@ -32,7 +33,7 @@ class SpectraDashboard extends Model
     protected $guarded = [];
 
     protected $attributes = [
-        'default_period' => 'month',
+        'default_period' => DashboardPeriod::Month->value,
         'show_messages' => false,
         'is_active' => true,
     ];

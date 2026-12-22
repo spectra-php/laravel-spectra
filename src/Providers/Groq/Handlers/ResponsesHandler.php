@@ -14,6 +14,7 @@ use Spectra\Contracts\StreamsResponse;
 use Spectra\Data\Metrics;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
+use Spectra\Providers\Concerns\OpenAiCompatibleResponses;
 use Spectra\Providers\Groq\Streaming\ResponsesStreaming;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
@@ -30,6 +31,7 @@ class ResponsesHandler implements ExtractsModelFromResponse, Handler, HasFinishR
 {
     use ExtractsModelField;
     use MatchesEndpoints;
+    use OpenAiCompatibleResponses;
 
     /**
      * Get the model type this handler records.
@@ -73,46 +75,6 @@ class ResponsesHandler implements ExtractsModelFromResponse, Handler, HasFinishR
             cachedTokens: Payload::int($usage['input_tokens_details']['cached_tokens'] ?? null),
             reasoningTokens: Payload::int($usage['output_tokens_details']['reasoning_tokens'] ?? null),
         );
-    }
-
-    /**
-     * Get the output text of the response's message items.
-     *
-     * @param  array<string, mixed>  $response
-     */
-    public function extractResponse(array $response): ?string
-    {
-        $texts = [];
-
-        foreach (is_array($response['output'] ?? null) ? $response['output'] : [] as $item) {
-            foreach (is_array($item['content'] ?? null) ? $item['content'] : [] as $content) {
-                if (($content['type'] ?? null) === 'output_text' && filled($content['text'] ?? null)) {
-                    $texts[] = $content['text'];
-                }
-            }
-        }
-
-        return $texts !== [] ? implode("\n", $texts) : null;
-    }
-
-    /**
-     * Get the response's status as the finish reason.
-     *
-     * @param  array<string, mixed>  $response
-     */
-    public function extractFinishReason(array $response): ?string
-    {
-        return is_string($response['status'] ?? null) ? $response['status'] : null;
-    }
-
-    /**
-     * Determine if the body is a Responses API response.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    public function matchesResponse(array $data): bool
-    {
-        return ($data['object'] ?? null) === 'response';
     }
 
     /**

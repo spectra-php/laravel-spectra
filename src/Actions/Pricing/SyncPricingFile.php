@@ -41,7 +41,7 @@ class SyncPricingFile
      * @param  bool  $decline  Record every change the feed would make as declined, and write no prices.
      * @param  string|null  $declinedPath  The declined changes file; null for the one bundled with the package.
      *
-     * @throws RuntimeException When the file can't be read or the feed can't be loaded.
+     * @throws RuntimeException When a file can't be read or the feed can't be loaded.
      */
     public function __invoke(PricingFile $file, array $providers = [], bool $dryRun = false, bool $decline = false, ?string $declinedPath = null): PricingFileSync
     {
@@ -110,8 +110,11 @@ class SyncPricingFile
             // Providers that were not synced keep what they had declined.
             $nowDeclined += Arr::where($previouslyDeclined, fn (mixed $value, string $key) => ! isset($catalogs[Str::before($key, '|')]));
             ksort($nowDeclined);
-            File::put($declinedPath, json_encode($nowDeclined, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR)."\n");
             $declinedCount = count($nowDeclined);
+
+            if (! $dryRun) {
+                File::put($declinedPath, json_encode($nowDeclined, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR)."\n");
+            }
         } elseif ($changed && ! $dryRun) {
             ksort($fileContents['providers']);
             $file->write(['generated_at' => now()->toIso8601String(), 'providers' => $fileContents['providers']]);
@@ -156,6 +159,9 @@ class SyncPricingFile
      * cents (null for a whole model). Empty when the file isn't there.
      *
      * @return array<string, float|null>
+     *
+     * @throws RuntimeException When the file isn't a JSON object: read as empty,
+     *                          every declined price would be written.
      */
     protected function readDeclined(string $path): array
     {
@@ -165,7 +171,9 @@ class SyncPricingFile
 
         $declined = json_decode(File::get($path), true);
 
-        return collect(is_array($declined) ? $declined : [])
+        throw_unless(is_array($declined), RuntimeException::class, "The declined changes file at {$path} is not valid JSON.");
+
+        return collect($declined)
             ->mapWithKeys(fn (mixed $value, int|string $key) => [(string) $key => is_numeric($value) ? (float) $value : null])
             ->all();
     }

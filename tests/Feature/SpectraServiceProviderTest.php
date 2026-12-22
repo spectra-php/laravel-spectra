@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * How the service provider treats a user's published config: built-in
- * providers stay active under it, and a bad watcher
+ * providers stay active under it, and a bad watcher or provider
  * entry is reported instead of breaking the app's boot.
  */
 
@@ -51,6 +51,16 @@ it('reports a watcher class that does not exist and keeps booting', function () 
     (new SpectraServiceProvider($this->app))->boot();
 
     Exceptions::assertReported(fn (InvalidArgumentException $e) => Str::contains($e->getMessage(), 'App\\Watchers\\Misspelled'));
+});
+
+it('reports a provider class that does not exist and registers the others', function () {
+    Exceptions::fake();
+    config(['spectra.providers' => ['acme' => 'App\\Providers\\Misspelled', 'openai' => ['class' => OpenAI::class]]]);
+
+    (new SpectraServiceProvider($this->app))->register();
+
+    Exceptions::assertReported(fn (InvalidArgumentException $e) => Str::contains($e->getMessage(), ['acme', 'App\\Providers\\Misspelled']));
+    expect(app('spectra.provider.openai'))->toBeInstanceOf(OpenAI::class);
 });
 
 /**

@@ -133,7 +133,7 @@ class GetErrorGroups
     }
 
     /**
-     * Get each group's most recent failure in the period, in one query.
+     * Get each group's most recent failure in the period.
      *
      * The rows at their group's latest time (the last saved when two share
      * it: ids are time-ordered).

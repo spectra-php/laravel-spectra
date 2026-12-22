@@ -40,6 +40,13 @@ class TrackablesController extends BaseApiController
         GetUserTrackableTypes $getUserTrackableTypes,
         TrackableBudgets $budgets,
     ): TrackablesResponse {
+        $request->validate([
+            'model' => ['nullable', 'string'],
+            'search' => ['nullable', 'string'],
+            'tag' => ['nullable', 'string'],
+            'trace_id' => ['nullable', 'string'],
+        ]);
+
         $dateRange = DateRange::fromRequest($request);
 
         // Resolved once here: the list, its summary and its latency breakdown all filter by it.
@@ -55,7 +62,7 @@ class TrackablesController extends BaseApiController
         $items = $paginated->items();
         $pageItems = collect($items);
 
-        $topModels = $resolveTopModels($pageItems);
+        $topModels = $resolveTopModels($pageItems, $dateRange);
         $metadata = $resolveTrackableMetadata($pageItems);
         $filters = $getAvailableFilters();
 

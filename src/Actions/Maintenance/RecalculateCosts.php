@@ -222,7 +222,7 @@ class RecalculateCosts
      */
     protected function context(stdClass $row, string $model): RequestContext
     {
-        $toolCalls = is_string($row->tool_call_counts ?? null) ? json_decode($row->tool_call_counts, true) : null;
+        $toolCalls = is_string($row->tool_call_counts ?? null) ? json_decode($row->tool_call_counts, true, flags: JSON_THROW_ON_ERROR) : null;
 
         return new RequestContext([
             'started_at' => Date::parse($row->started_at ?? $row->created_at),

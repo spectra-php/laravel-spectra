@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Spectra\Actions\Maintenance;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Spectra\Data\PruneResult;
@@ -32,6 +34,13 @@ class PruneEntries
      * How long to wait between chunks of this run.
      */
     protected int $pauseMs = 0;
+
+    /**
+     * Create a new prune entries action instance.
+     */
+    public function __construct(
+        protected readonly PayloadStore $payloads,
+    ) {}
 
     /**
      * Prune, record the run for the dashboard, and return what was deleted.
@@ -108,7 +117,7 @@ class PruneEntries
         $requestCount = 0;
         $fileCount = 0;
         $connection = (new SpectraRequest)->getConnection();
-        $hasPayloads = app(PayloadStore::class)->isAvailable();
+        $hasPayloads = $this->payloads->isAvailable();
 
         // Oldest first through the created_at index, one short statement per
         // table, so no lock outlives its own chunk and a live write, which only
@@ -150,7 +159,7 @@ class PruneEntries
     {
         $count = 0;
 
-        if (app(PayloadStore::class)->isAvailable()) {
+        if ($this->payloads->isAvailable()) {
             do {
                 $ids = SpectraRequestPayload::query()->where('created_at', '<', $cutoff)->oldest()->limit($chunk)->pluck('request_id');
                 $deleted = $ids->isEmpty() ? 0 : SpectraRequestPayload::query()->whereKey($ids->all())->delete();
@@ -199,15 +208,7 @@ class PruneEntries
      */
     protected function pruneSpans(CarbonInterface $cutoff, int $chunk): int
     {
-        $count = 0;
-
-        do {
-            $spanIds = SpectraSpan::query()->where('started_at', '<', $cutoff)->limit($chunk)->pluck('id');
-            $deleted = $spanIds->isEmpty() ? 0 : SpectraSpan::query()->whereKey($spanIds->all())->delete();
-            $count += $deleted;
-        } while ($deleted > 0);
-
-        return $count;
+        return $this->deleteInChunks(SpectraSpan::query()->where('started_at', '<', $cutoff), $chunk);
     }
 
     /**
@@ -229,15 +230,7 @@ class PruneEntries
      */
     protected function pruneReviewItems(CarbonInterface $cutoff, int $chunk): int
     {
-        $count = 0;
-
-        do {
-            $itemIds = SpectraAnnotationItem::query()->where('created_at', '<', $cutoff)->limit($chunk)->pluck('id');
-            $deleted = $itemIds->isEmpty() ? 0 : SpectraAnnotationItem::query()->whereKey($itemIds->all())->delete();
-            $count += $deleted;
-        } while ($deleted > 0);
-
-        return $count;
+        return $this->deleteInChunks(SpectraAnnotationItem::query()->where('created_at', '<', $cutoff), $chunk);
     }
 
     /**
@@ -245,12 +238,30 @@ class PruneEntries
      */
     protected function pruneScores(CarbonInterface $cutoff, int $chunk): int
     {
+        return $this->deleteInChunks(SpectraScore::query()->where('created_at', '<', $cutoff), $chunk);
+    }
+
+    /**
+     * Delete the rows a query matches, one chunk of ids at a time with a pause
+     * between them, and return how many were deleted.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function deleteInChunks(Builder $query, int $chunk): int
+    {
         $count = 0;
 
         do {
-            $scoreIds = SpectraScore::query()->where('created_at', '<', $cutoff)->limit($chunk)->pluck('id');
-            $deleted = $scoreIds->isEmpty() ? 0 : SpectraScore::query()->whereKey($scoreIds->all())->delete();
+            $ids = $query->clone()->limit($chunk)->pluck('id');
+
+            if ($ids->isEmpty()) {
+                break;
+            }
+
+            $deleted = $query->getModel()->newQuery()->whereKey($ids->all())->delete();
             $count += $deleted;
+
+            $this->pause();
         } while ($deleted > 0);
 
         return $count;

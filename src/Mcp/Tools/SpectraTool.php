@@ -6,10 +6,13 @@ namespace Spectra\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\Request as HttpRequest;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Tool;
+use Spectra\Enums\DashboardPeriod;
 use Spectra\Support\DateRange;
 
 /**
@@ -38,7 +41,7 @@ abstract class SpectraTool extends Tool
     {
         return [
             'period' => $schema->string()
-                ->enum(['today', 'week', 'month', 'year', 'all'])
+                ->enum($this->periods())
                 ->description('A preset period up to now. Ignored when start_date and end_date are given. Defaults to month (this calendar month).'),
             'start_date' => $schema->string()
                 ->format('date')
@@ -57,10 +60,20 @@ abstract class SpectraTool extends Tool
     protected function periodRules(): array
     {
         return [
-            'period' => ['nullable', 'in:today,week,month,year,all'],
+            'period' => ['nullable', Rule::in($this->periods())],
             'start_date' => ['nullable', 'required_with:end_date', 'date_format:Y-m-d'],
             'end_date' => ['nullable', 'required_with:start_date', 'date_format:Y-m-d'],
         ];
+    }
+
+    /**
+     * Get the preset periods an agent may ask for: the dashboard's, and `all`.
+     *
+     * @return array<int, string>
+     */
+    protected function periods(): array
+    {
+        return [...Arr::pluck(DashboardPeriod::cases(), 'value'), 'all'];
     }
 
     /**

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -174,6 +175,27 @@ it('answers 404 for a stored image index when the output is only a URL', functio
 
     app()->call([app(ServeImageController::class), '__invoke'], ['id' => $request->id, 'index' => 0]);
 })->throws(NotFoundHttpException::class);
+
+it('gives each stored image the URL that serves it when an earlier output has none', function () {
+    Gate::define('viewSpectra', fn ($user = null) => true);
+    $request = SpectraRequest::factory()->create(['model_type' => 'image', 'response' => ['output' => [
+        ['type' => 'image_generation_call', 'result' => null],
+        ['type' => 'image_generation_call', 'result' => base64_encode('second-image')],
+        ['type' => 'image_generation_call', 'result' => '[stripped]'],
+    ]]]);
+
+    $urls = $this->getJson("/spectra/api/requests/{$request->id}")->assertOk()->json('image_urls');
+
+    expect($urls)->toBe(["/spectra/api/requests/{$request->id}/images/1"])
+        ->and($this->get($urls[0])->assertOk()->getContent())->toBe('second-image');
+});
+
+it('answers 410 for a video that has expired', function () {
+    Gate::define('viewSpectra', fn ($user = null) => true);
+    $request = SpectraRequest::factory()->create(['provider' => 'openai', 'model_type' => 'video', 'expires_at' => now()->subHour(), 'response' => ['id' => 'video_123']]);
+
+    $this->getJson("/spectra/api/requests/{$request->id}/video")->assertGone()->assertJsonPath('message', 'Video has expired.');
+});
 
 it('returns tag ids as their UUIDs', function () {
     $tag = SpectraTag::findOrCreateByName('feature:search');

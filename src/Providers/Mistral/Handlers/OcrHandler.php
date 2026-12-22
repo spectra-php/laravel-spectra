@@ -19,7 +19,7 @@ use Spectra\Support\Payload;
  *
  * The page count comes from `usage_info.pages_processed`. Requests with a
  * document or bounding-box annotation format bill a higher "annotated page"
- * rate, which the catalog does not model (see MistralPricing).
+ * rate, which the catalog does not model.
  */
 class OcrHandler implements ExtractsModelFromResponse, Handler, MatchesResponseShape
 {

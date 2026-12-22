@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Validator;
 use Spectra\Actions\Maintenance\PruneEntries;
 use Symfony\Component\Console\Attribute\AsCommand;
 
@@ -31,6 +32,21 @@ class PruneCommand extends Command
      */
     public function handle(PruneEntries $prune): int
     {
+        // A typo casts to 0, and `--hours=0` deletes every request.
+        $validator = Validator::make($this->options(), [
+            'hours' => ['required', 'integer', 'min:0'],
+            'stats-days' => ['nullable', 'integer', 'min:0'],
+            'chunk' => ['required', 'integer', 'min:1'],
+            'payload-hours' => ['nullable', 'integer', 'min:0'],
+            'pause' => ['required', 'integer', 'min:0'],
+        ]);
+
+        if ($validator->fails()) {
+            $this->components->error("{$validator->errors()->first()} Nothing was deleted.");
+
+            return self::FAILURE;
+        }
+
         $statsDays = $this->option('stats-days');
         $payloadHours = $this->option('payload-hours');
 

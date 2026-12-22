@@ -425,6 +425,32 @@ it('flags tool calls from an OpenAI tool_calls finish reason', function () {
         && $r['context']->finishReason === 'tool_calls');
 });
 
+it('flags and counts the function call of an OpenAI Responses API stream', function () {
+    $tracker = Spectra::stream('openai', 'gpt-4o');
+
+    $chunks = [
+        ['type' => 'response.function_call_arguments.done', 'arguments' => '{"order":42}'],
+        ['type' => 'response.completed', 'response' => [
+            'id' => 'resp_1',
+            'object' => 'response',
+            'model' => 'gpt-4o-2024-11-20',
+            'status' => 'completed',
+            'output' => [['type' => 'function_call', 'call_id' => 'call_1', 'name' => 'find_order', 'arguments' => '{"order":42}', 'status' => 'completed']],
+            'usage' => ['input_tokens' => 10, 'output_tokens' => 2],
+        ]],
+    ];
+
+    foreach ($tracker->track($chunks) as $text) {
+        // consume
+    }
+
+    $tracker->finish();
+
+    Spectra::assertTracked(fn (array $recorded) => $recorded['context']->hasToolCalls === true
+        && $recorded['context']->toolCallCounts === ['function_call' => 1]
+        && $recorded['context']->promptTokens === 10);
+});
+
 it('flags tool calls from an Anthropic tool_use stop reason', function () {
     $tracker = Spectra::stream('anthropic', 'claude-3-sonnet');
 

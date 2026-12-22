@@ -47,6 +47,9 @@ class GetPromptVersions
      */
     private function getVersions(DateRange $dateRange): Collection
     {
+        // Checked once, so an app that gives no scores isn't asked for them per version.
+        $hasScores = rescue(fn () => SpectraScore::query()->exists(), false, report: false);
+
         return RequestAggregateQuery::make($dateRange)
             ->withPrompt()
             ->groupByColumns('prompt_name', 'prompt_version')
@@ -73,7 +76,7 @@ class GetPromptVersions
                 avg_latency_ms: round($row->avg_latency, 1),
                 first_seen_at: $this->formatIso($row->getRawOriginal('first_seen_at')),
                 last_seen_at: $this->formatIso($row->getRawOriginal('last_seen_at')),
-                scores: $this->getScores($dateRange, (string) $row->prompt_name, $row->prompt_version),
+                scores: $hasScores ? $this->getScores($dateRange, (string) $row->prompt_name, $row->prompt_version) : [],
             ))
             ->values();
     }

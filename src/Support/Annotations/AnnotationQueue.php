@@ -6,6 +6,7 @@ namespace Spectra\Support\Annotations;
 
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Spectra\Enums\ScoreType;
 use Spectra\Support\Tracking\RequestContext;
 
 /**
@@ -46,8 +47,8 @@ readonly class AnnotationQueue
 
             // A config name is checked as written: filled() would also turn away a whitespace-only name.
             throw_unless(is_string($score) && $score !== '', InvalidArgumentException::class, "The scores of the Spectra annotation queue [{$name}] need names as keys.");
-            throw_unless(in_array($type, ['boolean', 'numeric', 'categorical'], true), InvalidArgumentException::class, "The score [{$score}] of the Spectra annotation queue [{$name}] needs a type: boolean, numeric or categorical.");
-            throw_if($type === 'categorical' && blank($definition['options'] ?? null), InvalidArgumentException::class, "The categorical score [{$score}] of the Spectra annotation queue [{$name}] needs options.");
+            throw_if(ScoreType::tryFrom($type) === null, InvalidArgumentException::class, "The score [{$score}] of the Spectra annotation queue [{$name}] needs a type: boolean, numeric or categorical.");
+            throw_if($type === ScoreType::Categorical->value && blank($definition['options'] ?? null), InvalidArgumentException::class, "The categorical score [{$score}] of the Spectra annotation queue [{$name}] needs options.");
 
             return [
                 'name' => $score,
@@ -107,10 +108,10 @@ readonly class AnnotationQueue
                 continue;
             }
 
-            $scores[$score['name']] = match ($score['type']) {
-                'boolean' => $this->boolean($score['name'], $value),
-                'numeric' => $this->number($score, $value),
-                default => $this->option($score, $value),
+            $scores[$score['name']] = match (ScoreType::from($score['type'])) {
+                ScoreType::Boolean => $this->boolean($score['name'], $value),
+                ScoreType::Numeric => $this->number($score, $value),
+                ScoreType::Categorical => $this->option($score, $value),
             };
         }
 
@@ -127,7 +128,8 @@ readonly class AnnotationQueue
                 'provider' => in_array($context->provider, (array) $expected, true),
                 'model' => in_array($context->model, (array) $expected, true) || in_array($context->snapshot, (array) $expected, true),
                 'prompt_name' => in_array($context->promptName, (array) $expected, true),
-                'prompt_version' => in_array($context->promptVersion, (array) $expected, true),
+                // A version is stored as text, and a config file may well say `3`.
+                'prompt_version' => collect((array) $expected)->contains(fn (mixed $version) => (string) $version === $context->promptVersion),
                 'tag' => array_intersect($context->tags, (array) $expected) !== [],
                 'origin' => in_array($context->origin, (array) $expected, true),
                 'failed' => $failed === (bool) $expected,

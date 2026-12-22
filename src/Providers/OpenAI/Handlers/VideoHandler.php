@@ -80,7 +80,7 @@ class VideoHandler implements ExtractsModelFromResponse, Handler, HasExpiration,
         return new Metrics(
             video: new VideoMetrics(
                 count: 1,
-                durationSeconds: isset($responseData['seconds']) ? (float) $responseData['seconds'] : null,
+                durationSeconds: is_numeric($responseData['seconds'] ?? null) ? Payload::float($responseData['seconds']) : null,
             ),
         );
     }

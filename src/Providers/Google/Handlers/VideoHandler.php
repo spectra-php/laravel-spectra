@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\Google\Handlers;
 
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Spectra\Concerns\MatchesParametricEndpoints;
@@ -13,12 +14,15 @@ use Spectra\Contracts\Handler;
 use Spectra\Contracts\HasFinishReason;
 use Spectra\Contracts\HasMedia;
 use Spectra\Contracts\MatchesResponseShape;
+use Spectra\Contracts\ReportsJobFailure;
 use Spectra\Contracts\SkipsResponse;
 use Spectra\Data\Metrics;
 use Spectra\Data\VideoMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\Google\ExtractsModelFromGoogleEndpoint;
+use Spectra\Support\ApiKeyResolver;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Payload;
 
 /**
  * Veo video generation: the `predictLongRunning` job and the polls of its
@@ -29,13 +33,16 @@ use Spectra\Support\MediaPersister;
  * body is remembered under the operation name and merged back into the poll
  * that finishes the job.
  */
-class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromResponse, Handler, HasFinishReason, HasMedia, MatchesResponseShape, SkipsResponse
+class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromResponse, Handler, HasFinishReason, HasMedia, MatchesResponseShape, ReportsJobFailure, SkipsResponse
 {
     use ExtractsModelFromGoogleEndpoint;
     use MatchesParametricEndpoints;
 
     /** Seconds to wait for a generated video to download. */
     protected const MEDIA_DOWNLOAD_TIMEOUT_SECONDS = 60;
+
+    /** The host whose video downloads need the API key. */
+    protected const GEMINI_API_HOST = 'generativelanguage.googleapis.com';
 
     /**
      * Get the model type this handler records.
@@ -84,8 +91,8 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
             ?? $requestData['instances'][0]['parameters']['durationSeconds']
             ?? null;
 
-        if ($requestedDuration !== null && $videoCount > 0) {
-            $durationSeconds = (float) $requestedDuration * $videoCount;
+        if (is_numeric($requestedDuration) && $videoCount > 0) {
+            $durationSeconds = Payload::float($requestedDuration) * $videoCount;
         }
 
         return new Metrics(
@@ -135,12 +142,34 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
     }
 
     /**
-     * Get `COMPLETE` or `PROCESSING` as the finish reason of a Veo operation.
+     * Get the error message of an operation that ended without a video (still HTTP 200).
+     *
+     * @param  array<string, mixed>  $responseData
+     */
+    public function extractFailure(array $responseData): ?string
+    {
+        $error = $responseData['error'] ?? null;
+
+        if (! is_array($error)) {
+            return null;
+        }
+
+        $message = $error['message'] ?? null;
+
+        return is_string($message) && filled($message) ? $message : 'The Veo operation failed.';
+    }
+
+    /**
+     * Get `COMPLETE`, `FAILED` or `PROCESSING` as the finish reason of a Veo operation.
      *
      * @param  array<string, mixed>  $response
      */
     public function extractFinishReason(array $response): ?string
     {
+        if ($this->extractFailure($response) !== null) {
+            return 'FAILED';
+        }
+
         if (isset($response['done'])) {
             return $response['done'] ? 'COMPLETE' : 'PROCESSING';
         }
@@ -203,7 +232,12 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
 
             // One video that fails to download or store must not lose the others.
             $path = rescue(function () use ($requestId, $index, $uri) {
-                $response = Http::withoutAITracking()->timeout(self::MEDIA_DOWNLOAD_TIMEOUT_SECONDS)->get($uri);
+                $response = Http::withoutAITracking()
+                    ->timeout(self::MEDIA_DOWNLOAD_TIMEOUT_SECONDS)
+                    // Google's own host refuses a download without the key; no other host may see it.
+                    ->when(parse_url($uri, PHP_URL_HOST) === self::GEMINI_API_HOST, fn (PendingRequest $request) => $request
+                        ->withHeaders(['x-goog-api-key' => (string) app(ApiKeyResolver::class)->resolve('google')]))
+                    ->get($uri);
 
                 return $response->successful()
                     ? app(MediaPersister::class)->store($requestId, $index, $response->body(), 'mp4')

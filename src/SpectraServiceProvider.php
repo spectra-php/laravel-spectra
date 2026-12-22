@@ -270,10 +270,11 @@ class SpectraServiceProvider extends ServiceProvider
      */
     protected function registerTracePropagation(): void
     {
+        // Resolved with app(), so under Octane they are the running request's own.
         Context::dehydrating(function (ContextRepository $context): void {
             if (! config('spectra.tracking.propagate_tags', true)) {
                 $context->forgetHidden(TraceContext::TAGS);
-            } elseif (($tags = $this->app->make(Spectra::class)->currentTags()) !== []) {
+            } elseif (($tags = app(Spectra::class)->currentTags()) !== []) {
                 $context->addHidden(TraceContext::TAGS, $tags);
             }
 
@@ -286,7 +287,7 @@ class SpectraServiceProvider extends ServiceProvider
             // The job runs under the span open right now (a Spectra::span()
             // block, or this request's own span), else under `traceparent`.
             $parentSpanId = rescue(
-                fn () => $this->app->make(SpanStack::class)->parentForDispatch(TraceContext::traceId(), TraceContext::parentSpanId()),
+                fn () => app(SpanStack::class)->parentForDispatch(TraceContext::traceId(), TraceContext::parentSpanId()),
                 fn () => TraceContext::parentSpanId(),
             );
 
@@ -296,7 +297,7 @@ class SpectraServiceProvider extends ServiceProvider
 
             // That span, and the ones before it, when nothing saves them: the
             // job saves them with its own, so it never hangs off a missing span.
-            $pending = rescue(fn () => $this->app->make(SpanStack::class)->pendingForDispatch(TraceContext::traceId()), []);
+            $pending = rescue(fn () => app(SpanStack::class)->pendingForDispatch(TraceContext::traceId()), []);
 
             if ($pending === []) {
                 $context->forgetHidden(TraceContext::PENDING_SPANS);
@@ -316,8 +317,10 @@ class SpectraServiceProvider extends ServiceProvider
         /** @var Dispatcher $events */
         $events = $this->app->make('events');
 
-        $origin = fn (): TraceOrigin => $this->app->make(TraceOrigin::class);
-        $spans = fn (): SpanStack => $this->app->make(SpanStack::class);
+        // app(), not $this->app: under Octane each request runs in a copy of the
+        // app, and this provider keeps the original, whose spans nothing saves.
+        $origin = fn (): TraceOrigin => app(TraceOrigin::class);
+        $spans = fn (): SpanStack => app(SpanStack::class);
         $jobKey = fn (object $job): string => 'job:'.spl_object_id($job);
 
         // A failure here must never stop the user's job or command.
@@ -365,11 +368,25 @@ class SpectraServiceProvider extends ServiceProvider
             foreach ($providers as $provider => $providerConfig) {
                 $providerClass = is_array($providerConfig) ? ($providerConfig['class'] ?? null) : $providerConfig;
 
-                if (filled($providerClass) && class_exists($providerClass)) {
-                    $this->app->singleton("spectra.provider.{$provider}", fn () => new $providerClass);
+                if (! is_string($providerClass) || ! class_exists($providerClass)) {
+                    $this->reportInvalidProvider((string) $provider, $providerClass);
+
+                    continue;
                 }
+
+                $this->app->singleton("spectra.provider.{$provider}", $providerClass);
             }
         });
+    }
+
+    /**
+     * Report a provider entry that names no class, so its calls going untracked isn't a mystery.
+     */
+    protected function reportInvalidProvider(string $provider, mixed $providerClass): void
+    {
+        $name = is_string($providerClass) ? $providerClass : get_debug_type($providerClass);
+
+        report(new InvalidArgumentException("Spectra skipped the provider [{$provider}] in spectra.providers: the class [{$name}] does not exist."));
     }
 
     /**

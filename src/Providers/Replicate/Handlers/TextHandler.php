@@ -81,6 +81,6 @@ class TextHandler implements ExtractsModelFromRequest, ExtractsModelFromResponse
      */
     public function matchesResponse(array $data): bool
     {
-        return $this->predictionKind($data) === 'text';
+        return $this->predictionKind($data) === ModelType::Text->value;
     }
 }

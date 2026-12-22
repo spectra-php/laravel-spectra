@@ -34,6 +34,9 @@ readonly class DashboardScope
     /** SQL for how many calls of a group failed. */
     public const FAILED_SQL = 'COALESCE(SUM(CASE WHEN '.SpectraRequest::FAILED_SQL.' THEN 1 ELSE 0 END), 0)';
 
+    /** SQL for the turns of a conversation: calls with the same turn number are one, a call without one is its own. */
+    public const TURNS_SQL = 'COUNT(DISTINCT conversation_turn) + COALESCE(SUM(CASE WHEN conversation_turn IS NULL THEN 1 ELSE 0 END), 0)';
+
     public string $type;
 
     public string $id;

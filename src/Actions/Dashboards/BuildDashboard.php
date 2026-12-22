@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Spectra\Actions\Dashboards;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
+use Spectra\Data\CostByDate;
 use Spectra\Data\DashboardBreakdown;
 use Spectra\Data\DashboardModelTypeRow;
 use Spectra\Data\DashboardUsageRow;
 use Spectra\Data\DashboardWidgetData;
 use Spectra\Data\DataTransferObject;
+use Spectra\Data\RequestByDate;
 use Spectra\Data\Responses\DashboardResponse;
 use Spectra\Enums\DashboardWidget;
 use Spectra\Enums\ModelType;
@@ -85,10 +88,10 @@ class BuildDashboard
         return match ($widget) {
             DashboardWidget::Stats => ($this->getStats)($scope, $dateRange, $showCosts),
             DashboardWidget::CostTrend => $this->perDay($scope, $dateRange, DashboardScope::COST_SQL)
-                ->map(fn (stdClass $row) => ['date' => Date::parse((string) $row->day)->toDateString(), 'cost' => (float) $row->value]),
+                ->map(fn (stdClass $row) => new CostByDate(date: Date::parse((string) $row->day)->toDateString(), cost: (float) $row->value)),
             DashboardWidget::RequestsTrend => $this->perDay($scope, $dateRange, 'COUNT(*)')
-                ->map(fn (stdClass $row) => ['date' => Date::parse((string) $row->day)->toDateString(), 'count' => (int) $row->value]),
-            DashboardWidget::UsageByModel => $this->usage($scope, $dateRange, ['provider', 'model'], $showCosts)->take(5)->values(),
+                ->map(fn (stdClass $row) => new RequestByDate(date: Date::parse((string) $row->day)->toDateString(), count: (int) $row->value)),
+            DashboardWidget::UsageByModel => $this->usage($scope, $dateRange, ['provider', 'model'], $showCosts, limit: 5),
             DashboardWidget::UsageByProvider => new DashboardBreakdown(
                 providers: $this->usage($scope, $dateRange, ['provider'], false),
                 model_types: $this->modelTypes($scope, $dateRange),
@@ -121,7 +124,7 @@ class BuildDashboard
      * @param  list<'provider'|'model'>  $columns
      * @return Collection<int, DashboardUsageRow>
      */
-    private function usage(DashboardScope $scope, DateRange $dateRange, array $columns, bool $showCosts): Collection
+    private function usage(DashboardScope $scope, DateRange $dateRange, array $columns, bool $showCosts, ?int $limit = null): Collection
     {
         return $scope->calls($dateRange)->toBase()
             ->select($columns)
@@ -130,6 +133,7 @@ class BuildDashboard
             ->selectRaw(DashboardScope::COST_SQL.' as cost')
             ->groupBy($columns)
             ->orderByDesc('requests')
+            ->when($limit !== null, fn (Builder $query) => $query->limit((int) $limit))
             ->get()
             ->map(fn (stdClass $row) => new DashboardUsageRow(
                 provider: $row->provider,
@@ -156,7 +160,7 @@ class BuildDashboard
             ->get()
             ->map(fn (stdClass $row) => new DashboardModelTypeRow(
                 model_type: (string) ($row->model_type ?? 'unknown'),
-                label: is_string($row->model_type) && filled($row->model_type) ? (ModelType::tryFrom($row->model_type)?->label() ?? $row->model_type) : 'Unknown',
+                label: ModelType::labelFor($row->model_type),
                 count: (int) $row->requests,
             ))
             ->values();

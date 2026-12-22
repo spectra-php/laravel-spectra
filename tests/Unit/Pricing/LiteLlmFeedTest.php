@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Arr;
 use Spectra\Support\Pricing\Feeds\LiteLlmFeed;
 use Spectra\Tests\Fixtures\FakeCatalogs;
 
@@ -29,7 +30,7 @@ it('reads the tier and the long-prompt threshold from the field names', function
     ]]);
 
     $rows = collect($feed->rows(FakeCatalogs::openai()))
-        ->map(fn (array $row) => array_diff_key($row, array_flip(['model_id', 'priced_per', 'unit', 'kind'])))
+        ->map(fn (array $row) => Arr::except($row, ['model_id', 'priced_per', 'unit', 'kind', 'model_type']))
         ->all();
 
     // USD per token × 1,000,000 = USD per 1M tokens.
@@ -83,7 +84,8 @@ it('skips rows of other hosts, unpriced models and new models not billed per tok
 
     $rows = $feed->rows(FakeCatalogs::openai());
 
-    expect($rows)->toHaveCount(1);
+    // OpenAI's own row, not Azure's at $0.90.
+    expect(Arr::pluck($rows, 'input'))->toBe([0.3]);
 });
 
 it('drops an audio price that repeats the text price', function () {

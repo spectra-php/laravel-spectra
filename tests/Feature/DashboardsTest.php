@@ -12,6 +12,9 @@ use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -168,7 +171,7 @@ describe('who gets in', function () {
         $this->actingAs($user);
         $response = $this->get("/spectra/dashboards/{$dashboard->id}");
 
-        $response->assertOk()->assertSee('Acme usage')->assertSee($dashboard->id, false)->assertDontSee('createRouter', false);
+        $response->assertOk()->assertSee('Acme usage')->assertSee($dashboard->id, false)->assertDontSee('maintenance/prune', false);
         expect(DashboardAssets::viewerScriptVariables())
             ->version->toBe('')
             ->csrfToken->toBeNull();
@@ -380,6 +383,21 @@ describe('what a response may contain', function () {
             ->and($response->getContent())->not->toContain('TOP-SECRET');
     });
 
+    it('leaves out the score of a trace or conversation someone else is part of', function () {
+        $user = dashboardViewer();
+        $other = dashboardViewer();
+        foreach ([$user, $other] as $person) {
+            dashboardCall($person, ['trace_id' => 'trace-shared', 'conversation_id' => 'chat-shared']);
+        }
+        SpectraScore::query()->create(['name' => 'on_shared_trace', 'type' => 'numeric', 'value' => 1, 'source' => 'api', 'trace_id' => 'trace-shared']);
+        SpectraScore::query()->create(['name' => 'on_shared_chat', 'type' => 'numeric', 'value' => 1, 'source' => 'api', 'conversation_id' => 'chat-shared']);
+
+        $this->actingAs($user);
+        $response = dashboardData(dashboardFor($user, ['widgets' => [['type' => 'scores', 'size' => 'full']]]));
+
+        expect(dashboardWidgetData($response, 'scores'))->toBe([]);
+    });
+
     it('breaks the trackable\'s requests down by provider and by model type', function () {
         $user = dashboardViewer();
         dashboardCall($user, ['model_type' => 'text']);
@@ -529,6 +547,21 @@ describe('designing them', function () {
         $id = $this->postJson('/spectra/api/dashboards', dashboardInput())->assertCreated()->json('id');
 
         expect(SpectraDashboard::query()->sole()->id)->toBe($id);
+    });
+
+    it('names the trackables of a long list in one query', function () {
+        foreach (['Ada', 'Grace', 'Edsger'] as $name) {
+            dashboardFor(dashboardViewer($name));
+        }
+        $userQueries = 0;
+        DB::listen(function (QueryExecuted $query) use (&$userQueries) {
+            $userQueries += Str::isMatch('/from ["`]users/', $query->sql) ? 1 : 0;
+        });
+
+        $names = collect($this->getJson('/spectra/api/dashboards')->assertOk()->json('dashboards'))->pluck('trackable_name');
+
+        expect($names->sort()->values()->all())->toBe(['Ada', 'Edsger', 'Grace'])
+            ->and($userQueries)->toBe(1);
     });
 
     it('lists a dashboard with its URL', function () {
@@ -925,6 +958,86 @@ describe('the pages in the header', function () {
         expect(collect(dashboardSection($dashboard, 'conversations')->assertOk()->json('data'))->pluck('conversation_id')->all())->toBe(['chat/with-slash']);
         dashboardSection($dashboard, 'conversations/chat/with-slash')->assertOk();
         dashboardSection($dashboard, 'conversations/group-chat')->assertNotFound();
+    });
+
+    it('adds up a whole conversation and trace, also past the calls it lists', function (string $path, string $column, int $limit) {
+        $user = dashboardViewer();
+        $call = dashboardCall($user, [$column => 'long', 'started_at' => now()->subHour(), 'latency_ms' => 1000]);
+        $rows = Collection::times($limit + 2, fn (int $index) => [
+            ...$call->getAttributes(),
+            'id' => (string) Str::uuid7(),
+            'started_at' => now()->subHour()->addSeconds($index),
+        ]);
+        $rows->chunk(100)->each(fn (Collection $chunk) => SpectraRequest::query()->insert($chunk->all()));
+
+        $this->actingAs($user);
+        $response = dashboardSection(dashboardWithSections($user), $path)->assertOk();
+
+        expect($response->json('truncated'))->toBeTrue()
+            ->and($response->json('request_count'))->toBe($limit + 3)
+            ->and($response->json('total_tokens'))->toBe(15 * ($limit + 3))
+            ->and($response->json('total_cost_in_cents'))->toEqualWithDelta(123.45 * ($limit + 3), 0.01);
+    })->with([
+        'a conversation' => ['conversations/long', 'conversation_id', 200],
+        'a trace' => ['traces/long', 'trace_id', 500],
+    ]);
+
+    it('gives a trace the same duration in the list and on its page', function () {
+        $this->freezeSecond();
+        $user = dashboardViewer();
+        // The request around the calls started two seconds before the first of them.
+        SpectraSpan::query()->create([
+            'trace_id' => 'mine', 'span_id' => 'root', 'name' => 'POST /ask', 'kind' => 'request',
+            'started_at' => now()->subSeconds(10), 'ended_at' => now(), 'duration_ms' => 10000, 'status' => 'ok',
+        ]);
+        dashboardCall($user, ['trace_id' => 'mine', 'started_at' => now()->subSeconds(8), 'latency_ms' => 1500]);
+        dashboardCall($user, ['trace_id' => 'mine', 'started_at' => now()->subSeconds(5), 'latency_ms' => 2000]);
+
+        $this->actingAs($user);
+        $dashboard = dashboardWithSections($user);
+
+        expect(dashboardSection($dashboard, 'traces')->assertOk()->json('data.0.duration_ms'))->toBe(5000)
+            ->and(dashboardSection($dashboard, 'traces/mine')->assertOk()->json('duration_ms'))->toBe(5000);
+    });
+
+    it('does not take a guardrail\'s prompt for the user\'s message', function () {
+        $user = dashboardViewer();
+        $turn = ['conversation_id' => 'chat', 'conversation_turn' => 1, 'model_type' => 'text', 'provider' => 'google'];
+        dashboardCall($user, [...$turn, 'started_at' => now()->subSeconds(2), 'request' => [
+            'contents' => [['role' => 'user', 'parts' => [['text' => 'Is this message safe?']]]],
+            'generationConfig' => ['responseJsonSchema' => ['type' => 'object']],
+        ]]);
+        dashboardCall($user, [...$turn, 'started_at' => now()->subSecond(), 'request' => [
+            'contents' => [['role' => 'user', 'parts' => [['text' => 'Where is my order?']]]],
+        ]]);
+
+        $this->actingAs($user);
+        $response = dashboardSection(dashboardWithSections($user, ['show_messages' => true]), 'conversations/chat')->assertOk();
+
+        expect($response->json('turns.0.prompt'))->toBe('Where is my order?');
+    });
+
+    it('reads the messages of a conversation in one query, however many calls it has', function () {
+        $user = dashboardViewer();
+        foreach (range(1, 4) as $turn) {
+            $context = Spectra::startRequest('openai', 'gpt-4o', [
+                'conversation_id' => 'chat', 'conversation_turn' => $turn, 'model_type' => 'text',
+                'trackable_type' => $user->getMorphClass(), 'trackable_id' => $user->id,
+                'request_data' => ['messages' => [['role' => 'user', 'content' => "Question {$turn}"]]],
+            ]);
+            Spectra::recordSuccess($context, ['choices' => [['message' => ['content' => "Answer {$turn}"]]]]);
+        }
+        $dashboard = dashboardWithSections($user, ['show_messages' => true]);
+        $this->actingAs($user);
+        $payloadQueries = 0;
+        DB::listen(function (QueryExecuted $query) use (&$payloadQueries) {
+            $payloadQueries += Str::isMatch('/from ["`]spectra_request_payloads/', $query->sql) ? 1 : 0;
+        });
+
+        $response = dashboardSection($dashboard, 'conversations/chat')->assertOk();
+
+        expect($response->json('turns.3.prompt'))->toBe('Question 4')
+            ->and($payloadQueries)->toBe(1);
     });
 
     it('keeps a conversation\'s text back unless messages are on', function () {

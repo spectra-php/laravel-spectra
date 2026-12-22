@@ -32,14 +32,6 @@ class TextToSpeechWithTimestampsHandler extends TextToSpeechHandler
     }
 
     /**
-     * Determine if the path is a text to speech with timestamps call for a voice.
-     */
-    public function matchesEndpoint(string $endpoint): bool
-    {
-        return Str::isMatch('#^/v1/text-to-speech/[^/]+(/stream)?/with-timestamps$#', $endpoint);
-    }
-
-    /**
      * Get the placeholder recorded in place of the timed speech.
      *
      * @param  array<string, mixed>  $response
@@ -50,7 +42,7 @@ class TextToSpeechWithTimestampsHandler extends TextToSpeechHandler
     }
 
     /**
-     * Store the base64 audio of every JSON chunk as one mp3 file.
+     * Store the base64 audio of every JSON chunk as one file of the requested output format.
      *
      * @param  array<string, mixed>  $responseData
      * @return array<string>
@@ -75,7 +67,7 @@ class TextToSpeechWithTimestampsHandler extends TextToSpeechHandler
             return [];
         }
 
-        return [app(MediaPersister::class)->store($requestId, 0, $audio, 'mp3')];
+        return [app(MediaPersister::class)->store($requestId, 0, $audio, $this->audioExtension($responseData))];
     }
 
     /**

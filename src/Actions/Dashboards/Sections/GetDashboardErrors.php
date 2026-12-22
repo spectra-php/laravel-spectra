@@ -16,7 +16,8 @@ use stdClass;
 /**
  * The trackable's failures for a shared dashboard, grouped by cause. Provider
  * error messages and error types can hold internal details, such as an exception's
- * class, so they are sent only on a dashboard that shows messages. No groups until the error fingerprint migration runs.
+ * class, so they are sent only on a dashboard that shows messages. No groups until
+ * the error fingerprint migration runs.
  */
 class GetDashboardErrors
 {
@@ -60,16 +61,20 @@ class GetDashboardErrors
     {
         $failures = fn (?DateRange $range = null): Builder => $scope->calls($range ?? $dateRange)->failed()->whereNotNull('error_fingerprint');
 
-        return $failures()->toBase()
+        $rows = $failures()->toBase()
             ->select('error_fingerprint')
             ->selectRaw('COUNT(*) as failures, MIN(created_at) as first_seen_at, MAX(created_at) as last_seen_at')
             ->groupBy('error_fingerprint')
             ->orderByDesc('failures')
             ->limit(self::LIMIT)
-            ->get()
-            ->map(function (stdClass $row) use ($failures, $dateRange, $failed, $showMessages): array {
+            ->get();
+
+        $trends = $this->trends($failures, $dateRange, $rows->map(fn (stdClass $row) => (string) $row->error_fingerprint)->all());
+
+        return $rows
+            ->map(function (stdClass $row) use ($failures, $trends, $failed, $showMessages): array {
                 $fingerprint = (string) $row->error_fingerprint;
-                $inGroup = fn (?DateRange $range = null): Builder => $failures($range)->where('error_fingerprint', $fingerprint);
+                $inGroup = fn (): Builder => $failures()->where('error_fingerprint', $fingerprint);
 
                 /** @var SpectraRequest $latest */
                 $latest = $inGroup()
@@ -97,20 +102,21 @@ class GetDashboardErrors
                         ->all(),
                     'first_seen_at' => Date::parse((string) $row->first_seen_at)->toIso8601String(),
                     'last_seen_at' => Date::parse((string) $row->last_seen_at)->toIso8601String(),
-                    'trend' => $this->trend($inGroup, $dateRange),
+                    'trend' => $trends[$fingerprint],
                 ];
             })
             ->all();
     }
 
     /**
-     * Get the group's failures per day over the last days of the period, oldest
+     * Get each group's failures per day over the last days of the period, oldest
      * first, with days without failures as 0.
      *
-     * @param  callable(?DateRange): Builder<SpectraRequest>  $inGroup
-     * @return array<int, int>
+     * @param  callable(?DateRange): Builder<SpectraRequest>  $failures
+     * @param  array<int, string>  $fingerprints
+     * @return array<string, array<int, int>>
      */
-    private function trend(callable $inGroup, DateRange $dateRange): array
+    private function trends(callable $failures, DateRange $dateRange, array $fingerprints): array
     {
         $end = ($dateRange->end ?? Date::now())->copy()->startOfDay();
         $start = $end->copy()->subDays(self::TREND_DAYS - 1);
@@ -119,14 +125,18 @@ class GetDashboardErrors
             $start = $dateRange->start->copy()->startOfDay();
         }
 
-        $counts = $inGroup(new DateRange($start, $end->copy()->endOfDay()))->toBase()
-            ->selectRaw('DATE(created_at) as day, COUNT(*) as failures')
-            ->groupBy('day')
-            ->get()
-            ->mapWithKeys(fn (stdClass $row) => [Date::parse((string) $row->day)->toDateString() => (int) $row->failures]);
+        $days = collect(range(0, (int) $start->diffInDays($end)))->map(fn (int $offset) => $start->copy()->addDays($offset)->toDateString());
 
-        return collect(range(0, (int) $start->diffInDays($end)))
-            ->map(fn (int $offset) => $counts->get($start->copy()->addDays($offset)->toDateString(), 0))
+        $counts = $failures(new DateRange($start, $end->copy()->endOfDay()))->toBase()
+            ->whereIn('error_fingerprint', $fingerprints)
+            ->select('error_fingerprint')
+            ->selectRaw('DATE(created_at) as day, COUNT(*) as failures')
+            ->groupBy('error_fingerprint', 'day')
+            ->get()
+            ->mapWithKeys(fn (stdClass $row) => ["{$row->error_fingerprint}|".Date::parse((string) $row->day)->toDateString() => (int) $row->failures]);
+
+        return collect($fingerprints)
+            ->mapWithKeys(fn (string $fingerprint) => [$fingerprint => $days->map(fn (string $day) => $counts->get("{$fingerprint}|{$day}", 0))->all()])
             ->all();
     }
 

@@ -35,6 +35,6 @@ class ExactMatch
                 : Str::lower(Str::trim($output)) === Str::lower(Str::trim($expected));
         }
 
-        return json_encode($output) === json_encode($expected);
+        return json_encode($output, JSON_THROW_ON_ERROR) === json_encode($expected, JSON_THROW_ON_ERROR);
     }
 }

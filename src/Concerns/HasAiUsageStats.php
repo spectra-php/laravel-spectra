@@ -63,9 +63,13 @@ trait HasAiUsageStats
                 COUNT(*) as request_count,
                 SUM(CASE WHEN {$successful} THEN 1 ELSE 0 END) as successful_count,
                 SUM(CASE WHEN {$successful} THEN 0 ELSE 1 END) as failed_count,
+                SUM(prompt_tokens) as prompt_sum,
+                SUM(completion_tokens) as completion_sum,
                 SUM(prompt_tokens + completion_tokens) as tokens_sum,
                 SUM(CASE WHEN {$successful} THEN total_cost_in_cents ELSE 0 END) as total_cost_in_cents,
-                AVG(CASE WHEN {$successful} THEN latency_ms END) as avg_latency_ms
+                AVG(CASE WHEN {$successful} THEN latency_ms END) as avg_latency_ms,
+                MIN(CASE WHEN {$successful} THEN latency_ms END) as min_latency_ms,
+                MAX(CASE WHEN {$successful} THEN latency_ms END) as max_latency_ms
             ")
             ->first();
 
@@ -80,10 +84,14 @@ trait HasAiUsageStats
             successRate: $requestCount > 0
                 ? round(($successfulCount / $requestCount) * 100, 2)
                 : 0,
+            promptTokens: (int) $stats->prompt_sum,
+            completionTokens: (int) $stats->completion_sum,
             totalTokens: (int) $stats->tokens_sum,
             totalCostInCents: $totalCostInCents,
             totalCost: round($totalCostInCents / 100, 4),
             avgLatencyMs: round((float) $stats->avg_latency_ms, 2),
+            minLatencyMs: (int) $stats->min_latency_ms,
+            maxLatencyMs: (int) $stats->max_latency_ms,
         );
     }
 

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
+use Spectra\Enums\DashboardPeriod;
 
 /**
  * The period a dashboard screen asks for, read from the request's `period`,
@@ -60,14 +61,9 @@ readonly class DateRange
      */
     public static function forPeriod(string $period): self
     {
-        $start = match ($period) {
-            'today' => today(),
-            'week' => now()->startOfWeek(),
-            'year' => now()->startOfYear(),
-            default => now()->startOfMonth(),
-        };
+        $preset = DashboardPeriod::tryFrom($period) ?? DashboardPeriod::Month;
 
-        return new self($start, null);
+        return new self($preset->start(), null);
     }
 
     /**

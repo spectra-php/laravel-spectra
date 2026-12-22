@@ -7,6 +7,7 @@ namespace Spectra\Actions\Requests;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use Spectra\Data\RowPage;
 use Spectra\Models\SpectraRequest;
@@ -152,7 +153,7 @@ class GetFilteredRequests
 
         $parts = explode('|', (string) base64_decode($cursor, true), 2);
 
-        if (count($parts) !== 2 || ! Str::isUuid($parts[1]) || strtotime($parts[0]) === false) {
+        if (count($parts) !== 2 || ! Str::isUuid($parts[1]) || rescue(fn () => Date::parse($parts[0]), report: false) === null) {
             return null;
         }
 

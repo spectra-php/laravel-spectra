@@ -1,0 +1,9 @@
+{
+  "name": "models/veo-3.1-fast-generate-preview/operations/r8fv1yq3x2tk",
+  "done": true,
+  "error": {
+    "code": 3,
+    "message": "The prompt could not be submitted. This prompt contains words that violate the usage guidelines.",
+    "status": "INVALID_ARGUMENT"
+  }
+}

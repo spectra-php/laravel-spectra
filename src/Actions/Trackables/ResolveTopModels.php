@@ -6,7 +6,8 @@ namespace Spectra\Actions\Trackables;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
-use Spectra\Support\Query\RollupSchema;
+use Spectra\Support\DateRange;
+use Spectra\Support\Query\RequestAggregateQuery;
 
 /**
  * The most used model of each trackable on one page of results, in one query
@@ -15,19 +16,12 @@ use Spectra\Support\Query\RollupSchema;
 class ResolveTopModels
 {
     /**
-     * Create a new resolve top models action instance.
-     */
-    public function __construct(
-        private readonly RollupSchema $rollups,
-    ) {}
-
-    /**
-     * Get the most used model of each trackable on the page, keyed by type and id.
+     * Get the most used model of each trackable on the page in the date range, keyed by type and id.
      *
      * @param  Collection<int, SpectraRequest>  $pageItems
      * @return array<string, string>
      */
-    public function __invoke(Collection $pageItems): array
+    public function __invoke(Collection $pageItems, ?DateRange $dateRange = null): array
     {
         if ($pageItems->isEmpty()) {
             return [];
@@ -41,13 +35,12 @@ class ResolveTopModels
             ->unique(fn ($pair) => "{$pair['trackable_type']}:{$pair['trackable_id']}")
             ->values();
 
-        // The daily stats add up the same numbers, without reading every call.
-        $onRollups = $this->rollups->isReadable();
-        $source = $onRollups ? SpectraRequest::query()->from('spectra_daily_stats') : SpectraRequest::query();
-
-        $modelCounts = $source
-            ->select('trackable_type', 'trackable_id', 'model')
-            ->selectRaw($onRollups ? 'SUM(request_count) as model_count' : 'COUNT(*) as model_count')
+        $modelCounts = RequestAggregateQuery::fromRollups($dateRange)
+            ->withTrackable()
+            ->groupByColumns('trackable_type', 'trackable_id', 'model')
+            ->countAs('model_count')
+            ->orderByDesc('model_count')
+            ->toQuery()
             ->where(function ($query) use ($pairs) {
                 foreach ($pairs as $pair) {
                     $query->orWhere(function ($inner) use ($pair) {
@@ -56,8 +49,6 @@ class ResolveTopModels
                     });
                 }
             })
-            ->groupBy('trackable_type', 'trackable_id', 'model')
-            ->orderByDesc('model_count')
             ->get();
 
         $topModels = [];

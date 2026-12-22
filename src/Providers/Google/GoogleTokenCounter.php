@@ -44,7 +44,7 @@ class GoogleTokenCounter
         return rescue(function () use ($url, $apiKey, $content): ?int {
             $response = Http::withoutAITracking()
                 ->timeout(5)
-                ->withQueryParameters(['key' => $apiKey])
+                ->withHeaders(['x-goog-api-key' => $apiKey])
                 ->post($url, [
                     'contents' => [
                         ['parts' => $content],

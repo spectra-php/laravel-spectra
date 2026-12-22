@@ -6,6 +6,8 @@ namespace Spectra\Actions\Media;
 
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Spectra\Enums\ModelType;
+use Spectra\Exceptions\MediaUnavailableException;
 use Spectra\Models\SpectraRequest;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -25,13 +27,15 @@ class ResolveVideo
 
     /**
      * Get a download stream of the request's generated video.
+     *
+     * @throws MediaUnavailableException when the request has no video, or it expired
      */
     public function __invoke(string $id): StreamedResponse
     {
         $request = SpectraRequest::query()->findOrFail($id);
 
-        abort_unless($request->model_type === 'video', 404);
-        abort_if($request->expires_at && $request->expires_at->isPast(), 410, 'Video has expired.');
+        throw_unless($request->model_type === ModelType::Video->value, MediaUnavailableException::class);
+        throw_if($request->expires_at?->isPast() ?? false, MediaUnavailableException::class, 'Video has expired.', 410);
 
         // Serve from persisted media storage (Google Veo, xAI, Replicate, etc.)
         $media = $request->media_storage_path ?? [];
@@ -46,12 +50,12 @@ class ResolveVideo
         // OpenAI Sora: stream from API
         if ($request->provider === 'openai') {
             $videoId = $request->response['id'] ?? null;
-            abort_unless(filled($videoId), 404);
+            throw_unless(filled($videoId), MediaUnavailableException::class);
 
             return ($this->streamOpenAiVideo)($videoId);
         }
 
-        abort(404, 'Video not available.');
+        throw new MediaUnavailableException('Video not available.');
     }
 
     /**
@@ -61,11 +65,11 @@ class ResolveVideo
     {
         $disk = config('spectra.storage.media.disk', 'local');
 
-        abort_unless(Storage::disk($disk)->exists($path), 404);
+        throw_unless(Storage::disk($disk)->exists($path), MediaUnavailableException::class);
 
         $stream = Storage::disk($disk)->readStream($path);
 
-        abort_unless($stream !== null, 404);
+        throw_if($stream === null, MediaUnavailableException::class);
 
         // Handlers store videos under their real extension (mp4, webm, mov, …).
         $extension = Str::lower(pathinfo($path, PATHINFO_EXTENSION)) ?: 'mp4';

@@ -7,6 +7,7 @@ namespace Spectra\Support\Alerts;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Spectra\Mail\AlertMail;
 
@@ -22,7 +23,8 @@ class AlertNotifier
      */
     public function send(AlertRule $rule, ?float $value, bool $resolved): void
     {
-        $dashboardUrl = url()->to(config('spectra.dashboard.path', 'spectra'));
+        // The route knows the dashboard's own domain; it isn't there when the dashboard is off.
+        $dashboardUrl = Route::has('spectra.dashboard') ? route('spectra.dashboard') : url()->to(config('spectra.dashboard.path', 'spectra'));
 
         $recipients = $this->recipients(config('spectra.alerts.notify.mail'));
 

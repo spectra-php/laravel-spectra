@@ -7,6 +7,8 @@ namespace Spectra\Actions\Media;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spectra\Data\MediaContent;
+use Spectra\Enums\ModelType;
+use Spectra\Exceptions\MediaUnavailableException;
 use Spectra\Models\SpectraRequest;
 
 /**
@@ -17,23 +19,25 @@ class ResolveAudio
 {
     /**
      * Get the stored text-to-speech audio of the request with its mime type and file name.
+     *
+     * @throws MediaUnavailableException when the request has no audio stored
      */
     public function __invoke(string $id): MediaContent
     {
         $request = SpectraRequest::query()->findOrFail($id);
 
-        abort_unless($request->model_type === 'tts', 404);
+        throw_unless($request->model_type === ModelType::Tts->value, MediaUnavailableException::class);
 
         $media = $request->media_storage_path ?? [];
 
-        abort_if($media === [], 404, 'No audio file stored for this request.');
+        throw_if($media === [], MediaUnavailableException::class, 'No audio file stored for this request.');
 
         /** @var string $path */
         $path = $media[array_key_first($media)];
         $disk = config('spectra.storage.media.disk', 'local');
         $content = Storage::disk($disk)->get($path);
 
-        abort_unless((bool) $content, 404);
+        throw_unless(filled($content), MediaUnavailableException::class);
 
         return new MediaContent(
             content: $content,
@@ -56,6 +60,8 @@ class ResolveAudio
             'aac' => 'audio/aac',
             'flac' => 'audio/flac',
             'pcm' => 'audio/pcm',
+            'ulaw' => 'audio/basic',
+            'alaw' => 'audio/x-alaw-basic',
             'ogg' => 'audio/ogg',
             default => 'audio/mpeg',
         };

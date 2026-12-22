@@ -2,16 +2,20 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Spectra\Models\SpectraRequest;
+use Spectra\Providers\Google\Handlers\VideoHandler;
 
 /**
  * Gemini API cost tracking, end to end. Requests go through Laravel's HTTP
  * client so the global watcher records them as in a real app. Expected costs
- * are worked out by hand from GooglePricing (US cents per 1M tokens).
- * Several models change price on a known date, so the clock is fixed.
+ * are worked out by hand from the catalog's google prices (US cents per 1M
+ * tokens). Several models change price on a known date, so the clock is
+ * fixed. A Veo job is recorded by its last poll, and its video stored.
  */
 beforeEach(function () {
     $this->travelTo('2026-10-15 12:00:00');
@@ -282,4 +286,53 @@ it('records a Veo job from the operation poll that finishes it', function () {
         ->and($row->response_id)->toBe($operation)
         ->and($row->pricing_tier)->toBe('hd')
         ->and($row->total_cost_in_cents)->toEqualWithDelta(96.0, 0.000001);
+});
+
+it('records a Veo job that ends in an error as failed, with Google\'s message', function () {
+    Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/veo-operation-failed.json'))]);
+
+    Http::get('https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-fast-generate-preview/operations/r8fv1yq3x2tk');
+
+    $row = SpectraRequest::query()->sole();
+
+    expect($row->isFailed())->toBeTrue()
+        ->and($row->error_message)->toContain('violate the usage guidelines')
+        ->and($row->finish_reason)->toBe('FAILED')
+        ->and($row->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-9);
+});
+
+it('downloads a Veo video with the Google key and stores it', function () {
+    Storage::fake('local');
+    config([
+        'spectra.storage.media.enabled' => true,
+        'spectra.storage.media.disk' => 'local',
+        'spectra.api_keys.google' => 'test-google-key',
+    ]);
+    Http::fake([
+        '*:download*' => fn (Request $request) => $request->hasHeader('x-goog-api-key', 'test-google-key')
+            ? Http::response('fake-mp4-bytes', 200, ['Content-Type' => 'video/mp4'])
+            : Http::response(['error' => ['code' => 403]], 403),
+        'generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/veo-operation-done.json')),
+    ]);
+
+    Http::get('https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-fast-generate-preview/operations/r8fv1yq3x2tk');
+
+    $paths = SpectraRequest::query()->sole()->media_storage_path;
+
+    expect($paths)->toHaveCount(1)
+        ->and(Storage::disk('local')->get($paths[0]))->toBe('fake-mp4-bytes');
+});
+
+it('keeps the Google key from a video host that is not Google\'s API', function () {
+    Storage::fake('local');
+    config([
+        'spectra.storage.media.enabled' => true,
+        'spectra.storage.media.disk' => 'local',
+        'spectra.api_keys.google' => 'test-google-key',
+    ]);
+    Http::fake(['cdn.example.test/*' => Http::response('fake-mp4-bytes')]);
+
+    app(VideoHandler::class)->storeMedia('request-1', ['response' => ['videos' => [['uri' => 'https://cdn.example.test/video.mp4']]]]);
+
+    Http::assertSent(fn (Request $request) => $request->url() === 'https://cdn.example.test/video.mp4' && ! $request->hasHeader('x-goog-api-key'));
 });

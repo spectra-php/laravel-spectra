@@ -82,7 +82,7 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function matchesResponse(array $data): bool
     {
-        return $this->predictionKind($data) === 'video';
+        return $this->predictionKind($data) === ModelType::Video->value;
     }
 
     /**

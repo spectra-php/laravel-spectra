@@ -2,6 +2,49 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v4.4.6 - Unreleased
+
+A review of the whole package. It corrects numbers that were wrong in some reports, keeps your app running in more cases where recording fails, and checks command and API input before acting on it.
+
+#### Changed
+
+- `spectra:prune` refuses an option that isn't a whole number and deletes nothing. A typo such as `--hours=7d` was read as a number, and `--hours=x` as `0`, which deletes every request
+- `spectra:rebuild-stats` refuses a date it can't read, and `spectra:eval` a `--limit` below 1
+- `spectra:pricing-sync` stops when `declined.json` isn't valid JSON, where it wrote every declined price before, and `--decline --dry-run` writes nothing. New embedding models from the feed are added as embedding models
+- MCP server: a filter that isn't text, or a `trackable_type` without a `trackable_id` (or the other way round), is refused with a message the agent can act on
+- Async jobs: the prompt Spectra remembers in the cache while a job runs is encrypted with your app key
+- Shared dashboards: the `performance` widget reads each model's latest 2,000 successful calls for its latency percentiles, so it stays fast for a trackable with many calls. Failures still count every call
+- Request ids: without an `X-Request-ID` header, every call of one request or job gets the same generated id, its trace id, instead of one each
+
+#### Fixed
+
+- `SpectraDailyStat`: its totals counted a request tracked for a user or another trackable twice when you didn't ask for one trackable
+- `Spectra::costs()` and `Spectra::usage()`: a builder can be read more than once. A total read after a breakdown covered only part of the calls
+- `getAiUsageForPeriod()` fills the prompt and completion tokens and the fastest and slowest latency, which were always 0
+- Budgets: when spend is read from the requests instead of the daily stats, the cost of failed calls is left out, as everywhere else
+- Alerts: messages use your `currency_symbol`, and link to the dashboard on its own domain when it has one
+- Google: a Veo job that ends in an error is recorded as failed, with Google's message. Finished Veo videos are downloaded with your API key, so they can be stored, and the key is sent only to Google's own host. Counting tokens sends the key in a header instead of the URL
+- ElevenLabs: speech is stored under the extension of the `output_format` in the URL, where it was always `.mp3`
+- OpenAI: a function call in a streamed Responses API answer counts as a tool call
+- Ollama and Google: an embedding call whose vectors were left out of the stored response no longer breaks its request page
+- Tracking: a wrong option, a signed-in user that can't be looked up, or a response with bytes JSON can't hold no longer breaks the AI call or loses the record. `conversation_id` and `prompt_version` can be numbers
+- Tracking: a status poll no longer replaces the trackable and the trace of the call that started the job
+- Tracking: a listener of `RequestTracked` that throws no longer stops the export to your integrations
+- Tracking: on PostgreSQL, a score, span or review item that can't be saved no longer breaks your app's own transaction
+- Tracking: a provider class in the config that doesn't exist is reported, and the other providers still load. Under Octane, Spectra no longer holds on to the first request's container
+- Review queues: a `prompt_version` filter written as a number in the config matches
+- Evaluations: a scorer that returns an empty label, `NAN` or `INF` is skipped instead of ending the run, an evaluation that runs often no longer pushes others off the screen, and a run's cost covers all its examples
+- Dashboard: the requests, traces, conversations and trackables lists answer a malformed filter with a clear error instead of a server error, an expired video answers 410, and a stored image keeps its own URL when an earlier one has none
+- Dashboard: the top model on the Trackables screen is the one of the chosen period
+- Shared dashboards: a score on a trace or conversation that also holds someone else's calls is left out. Totals of a long trace or conversation cover every call, and a guardrail's prompt is no longer shown as the user's message for Gemini calls with a JSON schema
+- `spectra:prune --pause` also waits between chunks of scores, spans and review items
+- `Spectra::fake()` applies `Spectra::withTraceId()`, `Spectra::withPricingTier()` and the other globals to the calls it records, and accepts `Spectra::redactUsing()`
+
+#### Upgrading
+
+- Nothing to change in your code. If a scheduled `spectra:prune` passes an option that isn't a whole number, correct it: the command now fails instead of guessing
+- Totals you read with `SpectraDailyStat` go down if you track calls for users: they counted those calls twice
+
 ## v4.4.5 - 2026-12-21
 
 #### Fixed

@@ -20,8 +20,8 @@ final class XAiUsage
     public const TICKS_PER_CENT = 100_000_000;
 
     /**
-     * `server_side_tool_usage_details` field => tool pricing key
-     * (see XAiPricing::toolCallPricing()).
+     * `server_side_tool_usage_details` field => key of the catalog's
+     * `tool_calls` prices for xAI.
      *
      * `document_search_calls` counts the `attachment_search` tool (files
      * attached to the message); `file_search_calls` counts collections search.
@@ -52,7 +52,7 @@ final class XAiUsage
     }
 
     /**
-     * Get the server-side tool usage, keyed like XAiPricing::toolCallPricing().
+     * Get the server-side tool usage, keyed like the catalog's `tool_calls` prices.
      *
      * @param  array<string, mixed>  $usage
      * @return array<string, int>

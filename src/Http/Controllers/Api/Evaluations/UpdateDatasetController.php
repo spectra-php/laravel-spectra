@@ -34,9 +34,11 @@ class UpdateDatasetController extends BaseApiController
             'name.unique' => 'A dataset with this name already exists.',
         ]);
 
-        $dataset->update(['description' => $validated['description'] ?? null]);
+        $dataset->getConnection()->transaction(function () use ($dataset, $validated) {
+            $dataset->update(['description' => $validated['description'] ?? null]);
 
-        Spectra::dataset($dataset->name)->rename($validated['name']);
+            Spectra::dataset($dataset->name)->rename($validated['name']);
+        });
 
         return response()->json(['updated' => true]);
     }

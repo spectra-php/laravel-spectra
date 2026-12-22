@@ -14,6 +14,7 @@ use Spectra\Enums\ScoreType;
 use Spectra\Events\ScoreRecorded;
 use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraScore;
+use Spectra\Support\Concerns\DetectsMissingTable;
 use Spectra\Support\Redaction\Redactor;
 use Spectra\Support\Tracking\RecordingSwitch;
 use Throwable;
@@ -28,6 +29,8 @@ use Throwable;
  */
 class ScoreRecorder
 {
+    use DetectsMissingTable;
+
     /** Longest score name the column holds. */
     protected const MAX_NAME_LENGTH = 100;
 
@@ -58,7 +61,9 @@ class ScoreRecorder
         }
 
         try {
-            $score = SpectraScore::query()->create($attributes);
+            // Behind a savepoint inside the app's own transaction, which
+            // PostgreSQL would otherwise refuse to continue after a failure.
+            $score = SpectraScore::query()->withSavepointIfNeeded(fn () => SpectraScore::query()->create($attributes));
         } catch (QueryException $e) {
             $this->isMissingTable($e) ? $this->warnAboutMissingTable() : report($e);
 
@@ -134,20 +139,6 @@ class ScoreRecorder
             'author_id' => $author !== null ? (string) $author->getKey() : null,
             'metadata' => $metadata === [] ? null : $metadata,
         ];
-    }
-
-    /**
-     * Determine if the query failed because the scores table is missing.
-     *
-     * Checked by error code, not message: Postgres quotes the failed SQL.
-     */
-    protected function isMissingTable(QueryException $e): bool
-    {
-        $code = (string) ($e->errorInfo[0] ?? $e->getCode());
-
-        // MySQL, MariaDB and SQL Server use 42S02, Postgres 42P01; SQLite only says so in words.
-        return in_array($code, ['42S02', '42P01'], true)
-            || Str::contains((string) ($e->errorInfo[2] ?? ''), 'no such table');
     }
 
     /**

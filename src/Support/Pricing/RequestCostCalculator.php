@@ -6,6 +6,7 @@ namespace Spectra\Support\Pricing;
 
 use Spectra\Enums\PricingTier;
 use Spectra\Enums\PricingUnit;
+use Spectra\Models\SpectraRequest;
 use Spectra\Support\Tracking\RequestContext;
 
 /**
@@ -100,7 +101,7 @@ class RequestCostCalculator
      */
     protected function hasSucceeded(RequestContext $context): bool
     {
-        return $context->errorType === null && ($context->httpStatus ?? 200) < 400;
+        return SpectraRequest::isSuccessfulOutcome($context->httpStatus, $context->errorType);
     }
 
     /**

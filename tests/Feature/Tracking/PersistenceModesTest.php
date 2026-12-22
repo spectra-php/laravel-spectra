@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Spectra\Contracts\RequestExporter;
 use Spectra\Events\RequestTracked;
@@ -116,6 +117,18 @@ it('exports a saved request once and announces it through RequestTracked', funct
     Event::assertDispatched(RequestTracked::class, fn (RequestTracked $event) => $event->request['id'] === $request->id
         && $event->request['model'] === 'GPT-4o'
         && $event->request['is_failed'] === false);
+});
+
+it('exports a request when a RequestTracked listener of the app throws', function () {
+    Exceptions::fake();
+    Event::listen(RequestTracked::class, fn () => throw new RuntimeException('the listener failed'));
+    config()->set('spectra.integrations.opentelemetry.enabled', true);
+    $exporter = fakeRequestExporter();
+
+    trackPersistedCall();
+
+    expect($exporter->exported)->toHaveCount(1);
+    Exceptions::assertReported(RuntimeException::class);
 });
 
 it('exports inside the persist job in queue mode, without a separate export job', function () {
