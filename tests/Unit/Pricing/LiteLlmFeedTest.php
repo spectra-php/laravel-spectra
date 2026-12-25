@@ -99,6 +99,36 @@ it('drops an audio price that repeats the text price', function () {
         ->and($rows[0]['audio_output'])->toBe(2.0);
 });
 
+it('drops a zero batch cache price when the model has no cache price', function () {
+    $feed = new LiteLlmFeed(['gpt-x' => [
+        'litellm_provider' => 'openai',
+        'mode' => 'chat',
+        'input_cost_per_token' => 1e-6,
+        'output_cost_per_token' => 4e-6,
+        'input_cost_per_token_batches' => 5e-7,
+        'output_cost_per_token_batches' => 2e-6,
+        'cache_read_input_token_cost_batches' => 0.0,
+    ]]);
+
+    $batch = collect($feed->rows(FakeCatalogs::openai()))->firstWhere('tier', 'batch');
+
+    expect($batch)->toMatchArray(['input' => 0.5, 'output' => 2.0])
+        ->not->toHaveKey('cached_input');
+});
+
+it('keeps a zero cache price the model really has', function () {
+    // Fireworks' Flex routers charge nothing for cached input.
+    $feed = new LiteLlmFeed(['gpt-x' => [
+        'litellm_provider' => 'openai',
+        'mode' => 'chat',
+        'input_cost_per_token' => 1e-6,
+        'output_cost_per_token' => 4e-6,
+        'cache_read_input_token_cost' => 0.0,
+    ]]);
+
+    expect($feed->rows(FakeCatalogs::openai())[0])->toMatchArray(['cached_input' => 0.0]);
+});
+
 it('has no rows for a provider LiteLLM is not the feed for', function () {
     $feed = new LiteLlmFeed(['claude-x' => ['litellm_provider' => 'scaleway', 'mode' => 'chat', 'input_cost_per_token' => 3e-6, 'output_cost_per_token' => 1.5e-5]]);
 

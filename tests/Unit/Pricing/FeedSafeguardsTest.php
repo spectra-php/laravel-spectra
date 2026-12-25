@@ -42,6 +42,27 @@ it('ignores tiers and price fields the catalog does not use', function () {
         ]);
 });
 
+it('reports a batch price instead of adding it to a model without one', function () {
+    $result = ($this->map)([
+        // Half the standard price, as LiteLLM fills it in for every model.
+        ['model_id' => 'gpt-y', 'tier' => 'batch', 'input' => 0.15, 'output' => 0.6],
+    ], catalog: FakeCatalogs::openai());
+
+    expect($result->models)->toBe([])
+        ->and($result->changes)->toBe([])
+        ->and($result->skipped)->toHaveCount(1)
+        ->and($result->skipped[0])->toContain('Batch prices not added', 'gpt-y');
+});
+
+it('updates the batch price of a model that has one', function () {
+    $result = ($this->map)([
+        ['model_id' => 'gpt-x', 'tier' => 'batch', 'input' => 0.45, 'output' => 2],
+    ], catalog: FakeCatalogs::openai());
+
+    expect($result->models['gpt-x']['tiers'][2])->toEqual(['tier' => 'batch', 'input_price' => 45.0, 'output_price' => 200.0])
+        ->and($result->skipped)->toBe([]);
+});
+
 it('skips a row whose prices come from another column', function () {
     // The audio prices given as the text prices.
     $result = ($this->map)([

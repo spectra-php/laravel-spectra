@@ -54,22 +54,22 @@ it('updates long-context rows by their threshold', function () {
 
 it('adds a tier the model does not have yet', function () {
     $result = ($this->map)([
-        ['model_id' => 'gpt-y', 'tier' => 'batch', 'input' => 0.15, 'output' => 0.6],
+        ['model_id' => 'gpt-y', 'tier' => 'hd', 'input' => 0.6, 'output' => 2.4],
     ]);
 
     expect($result->models['gpt-y']['tiers'])->toEqual([
         ['tier' => 'standard', 'input_price' => 30.0, 'output_price' => 120.0],
-        ['tier' => 'batch', 'input_price' => 15.0, 'output_price' => 60.0],
+        ['tier' => 'hd', 'input_price' => 60.0, 'output_price' => 240.0],
     ]);
 });
 
 it('does not add a token tier without both input and output prices', function () {
     $result = ($this->map)([
-        ['model_id' => 'gpt-y', 'tier' => 'batch', 'input' => 0.15],
+        ['model_id' => 'gpt-y', 'tier' => 'hd', 'input' => 0.6],
     ]);
 
     expect($result->models)->toBe([])
-        ->and($result->skipped)->toContain('gpt-y: batch is missing input_price or output_price, not added.');
+        ->and($result->skipped)->toContain('gpt-y: hd is missing input_price or output_price, not added.');
 });
 
 it('matches aliases and case to catalog ids', function (string $id) {

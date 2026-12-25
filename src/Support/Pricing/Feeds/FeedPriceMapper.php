@@ -27,7 +27,9 @@ use Spectra\Support\ProviderRegistry;
  * reported: tiers and price fields the catalog doesn't use, ids that aren't
  * API ids, prices off by OUTLIER_RATIO or more, a price that is another
  * column of the same row, a per-unit price for a token model (or the
- * reverse), and new rows missing a price they need. A new model must also be
+ * reverse), and new rows missing a price they need. A batch row is never added
+ * to a model the catalog has without one: LiteLLM fills it in as half the
+ * standard price, also for models with no batch API. A new model must also be
  * a kind the provider's handlers bill and (when billed per unit) cost within
  * OUTLIER_RATIO of the catalog's prices for that unit.
  *
@@ -55,6 +57,9 @@ class FeedPriceMapper
 
     /** @var list<string> */
     protected array $skipped = [];
+
+    /** @var array<string, true> The catalog models without a batch price that the feed has one for. */
+    protected array $modelsWithoutBatch = [];
 
     /** @var array<string, ModelDefinition> */
     protected array $definitions = [];
@@ -103,10 +108,16 @@ class FeedPriceMapper
 
         ksort($models);
 
+        if ($this->modelsWithoutBatch !== []) {
+            $modelIds = implode(', ', array_keys($this->modelsWithoutBatch));
+            $this->skipped[] = "Batch prices not added, because the feed also fills them in for models without a batch API: {$modelIds}. Add one by hand when the provider's page lists it.";
+        }
+
         $result = new FeedPrices($models, array_merge([], ...array_values($this->changes)), $newModels, $this->skipped, $matched);
 
         $this->changes = [];
         $this->skipped = [];
+        $this->modelsWithoutBatch = [];
         $this->definitions = [];
         $this->billableKinds = null;
 
@@ -291,6 +302,12 @@ class FeedPriceMapper
             }
 
             $index = $this->findRowInEffect($tiers, $row['tier'], $row['above'], $today);
+
+            if ($row['tier'] === PricingTier::Batch->value && ! in_array($row['tier'], Arr::pluck($tiers, 'tier'), true)) {
+                $this->modelsWithoutBatch[$id] = true;
+
+                continue;
+            }
 
             if ($index === null) {
                 $newRow = $this->buildNewTierRow($id, $row, $prices, $unit);

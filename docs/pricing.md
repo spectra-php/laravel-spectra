@@ -447,6 +447,7 @@ A feed is not the provider, so the command checks every price and prints why it 
 - **No impossible prices**: cached input above input, output below input, or long-context prices below the regular ones.
 - **No column mix-ups**: a feed price that equals another price of the same catalog row skips the row.
 - **Only what billing can use**: a tier or price field the provider's catalog doesn't use is ignored, and a model billed per unit keeps its unit.
+- **No new batch prices**: the feed lists half the standard price as the batch price, also for models with no batch API. A batch price is updated when the catalog has one, and never added to a model that has none.
 - **A new model needs two sources**: it is added only when [models.dev](https://models.dev) lists it at the same price. A new model billed per image, minute or character is never added from a feed.
 - **Declined changes stay out**: a change Spectra's maintainers reviewed against the provider's page and declined is not applied in your app either. The list ships with the package.
 

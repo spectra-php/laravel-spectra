@@ -197,6 +197,12 @@ class LiteLlmFeed
                     unset($rows[$key][$modality]);
                 }
             }
+
+            // LiteLLM writes a zero cache read on the batch row of a model it
+            // has no cache price for; the catalog would bill that as free.
+            if (($row['cached_input'] ?? null) === 0.0 && ! isset($rows['standard|']['cached_input'])) {
+                unset($rows[$key]['cached_input']);
+            }
         }
 
         // A model LiteLLM lists without a price has zeros: not a price to apply.

@@ -2,6 +2,17 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v4.4.7 - Unreleased
+
+#### Fixed
+
+- `spectra:pricing-sync` no longer adds a batch price to a model that has none in the catalog. LiteLLM's cost map now lists half the standard price as the batch price of nearly every model, also those with no batch API, such as OpenAI's realtime and Codex models. A batch price the catalog has is still updated
+- `spectra:pricing-sync` ignores a cached input price of $0 on the batch tier of a model with no cached input price, which billed cached tokens as free
+
+#### Upgrading
+
+- If you ran `spectra:pricing-sync` on or after December 22, 2026, run it again after updating: it replaces the batch prices it saved to your pricing file
+
 ## v4.4.6 - 2026-12-22
 
 A review of the whole package. It corrects numbers that were wrong in some reports, keeps your app running in more cases where recording fails, and checks command and API input before acting on it. Run `composer update spectra-php/laravel-spectra` to get it.
