@@ -8,7 +8,7 @@ Prices are kept current from LiteLLM's cost map with `composer pricing-sync`. A 
 
 - Claude API prices, in US cents per 1M tokens.
 - Checked against: https://platform.claude.com/docs/en/about-claude/pricing
-- Cache writes bill 1.25x (5 minutes) or 2x (1 hour) the input price and cache reads 0.1x (0.05x on Opus 5.5 / Sonnet 5.5, 0.025x on Fable 5.1 / Mythos 5.1). The batch and fast-mode discounts or premiums apply to those rates too, so each tier lists all five prices. Fast mode is not offered with batch.
+- Cache writes bill 1.25x (5 minutes) or 2x (1 hour) the input price and cache reads 0.1x (0.05x on Opus 5.6 / Sonnet 5.6 and Opus 5.5 / Sonnet 5.5, 0.025x on Fable 5.1 / Mythos 5.1). The batch and fast-mode discounts or premiums apply to those rates too, so each tier lists all five prices. Fast mode is not offered with batch.
 - Claude Haiku 5.5 is priced by prompt length: a prompt over 100,000 tokens (cache reads and writes included) pays the higher row for the whole request.
 - Not modelled here: Priority Tier (contract prices, it bills like standard below), the 1.1x US-only inference surcharge (applied per request from `usage.inference_geo`, see Anthropic::extractCostMultiplier()) and code execution container-hours (not visible in a response).
 
@@ -62,7 +62,7 @@ Prices are kept current from LiteLLM's cost map with `composer pricing-sync`. A 
 
 - Mistral AI prices, from docs.mistral.ai (API pricing page and model cards).
 - Units: chat and embedding models are US cents per 1M tokens; OCR is cents per page, Voxtral TTS cents per 1M characters and Voxtral transcription cents per audio minute (`usage.prompt_audio_seconds`).
-- Cached input is 10% of the input price on every model the pricing page lists (GLM 5.3 Flash: 20%, DeepSeek V4.1 Flash: 2.3%). The Batch API is 50% off for models that support batching, and the batch discount applies to every token type. Retired models predate prompt caching, so they carry no cached price and bill cached tokens at the input rate. Model cards list each model's dated ids (`mistral-medium-2508`, ...); those resolve through aliases or their own entry when the price differs. Retirement dates are the ones the model cards publish. A priority `service_tier` is recorded, but Mistral publishes no separate priority price, so it bills at the standard rate here.
+- Cached input is 10% of the input price on every model the pricing page lists (GLM 5.3 Flash: 20%, GLM 5.4: 13%, Mistral 5 Flash and Nano: 12%, DeepSeek V4.1 Flash: 2.3%). The Batch API is 50% off for models that support batching, and the batch discount applies to every token type. Retired models predate prompt caching, so they carry no cached price and bill cached tokens at the input rate. Model cards list each model's dated ids (`mistral-medium-2508`, ...); those resolve through aliases or their own entry when the price differs. Retirement dates are the ones the model cards publish. A priority `service_tier` is recorded, but Mistral publishes no separate priority price, so it bills at the standard rate here.
 
 ## OpenAI (`openai`)
 

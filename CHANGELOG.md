@@ -2,10 +2,18 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
-## v4.4.7 - Unreleased
+## v4.4.7 - 2026-12-25
+
+#### Added
+
+- Anthropic: `claude-opus-5-6` ($4 / $20, fast mode $8 / $40) and `claude-sonnet-5-6` ($2 / $10), with their batch and cache prices
+- Fireworks AI: `glm-5p4` ($1.40 / $4.40), and the routers `deepseek-v4p1-flash-1214-flex`, `deepseek-v4p1-flash-1214-flex-spot` and `minimax-m3p1-flash-spot`
+- Mistral: batch prices for `zai-glm-5-4`, `mistral-5-flash` and `mistral-5-nano`, half their standard prices. Batch requests on them were billed at the standard price
 
 #### Fixed
 
+- Mistral: cached input on `zai-glm-5-4` is $0.18 per 1M tokens, was $0.14
+- Mistral: batch output on `voxtral-small-latest` is $0.15 per 1M tokens, was $0.20
 - `spectra:pricing-sync` no longer adds a batch price to a model that has none in the catalog. LiteLLM's cost map now lists half the standard price as the batch price of nearly every model, also those with no batch API, such as OpenAI's realtime and Codex models. A batch price the catalog has is still updated
 - `spectra:pricing-sync` ignores a cached input price of $0 on the batch tier of a model with no cached input price, which billed cached tokens as free
 
