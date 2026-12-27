@@ -2,6 +2,32 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v4.5.0 - 2026-12-27
+
+Spectra now tracks Perplexity. Run `composer update spectra-php/laravel-spectra` to get it.
+
+#### Added
+
+- Perplexity: the Agent API (`/v1/agent` and `/v1/responses`, streamed and background runs included), Sonar chat completions and embeddings are tracked as `perplexity`. The cost is the one Perplexity reports in the response, with its search and tool fees, so its models need no price in the catalog. The Orchestrator, Search, Decisions and Context APIs, and async Sonar requests, are not tracked
+
+#### Upgrading
+
+Nothing you must do: there is no migration, and a published `config/spectra.php` gets the new provider on its own, without republishing. If your app caches its config, run `php artisan config:cache` again after updating, as a deploy normally does.
+
+- Perplexity: calls to `api.perplexity.ai` are recorded from this version on. To list the provider in your published config next to the others, add it under `providers`:
+
+  ```php
+  use Spectra\Providers\Perplexity\Perplexity;
+
+  'providers' => [
+      // ...
+      'perplexity' => ['class' => Perplexity::class, 'name' => 'Perplexity'],
+  ],
+  ```
+
+- Perplexity: to leave these calls out, set `'perplexity' => false` there instead
+- Perplexity: a custom provider you registered under the `perplexity` key keeps winning over the built-in one. If yours handles `api.perplexity.ai` under another key, remove it, or keep it and set `'perplexity' => false`
+
 ## v4.4.7 - 2026-12-25
 
 #### Added
