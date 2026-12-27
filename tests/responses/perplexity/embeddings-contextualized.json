@@ -1,0 +1,42 @@
+{
+    "object": "list",
+    "data": [
+        {
+            "object": "list",
+            "index": 0,
+            "data": [
+                {
+                    "object": "embedding",
+                    "index": 0,
+                    "embedding": "/v8DBPz+"
+                },
+                {
+                    "object": "embedding",
+                    "index": 1,
+                    "embedding": "Av4BAwD9"
+                }
+            ]
+        },
+        {
+            "object": "list",
+            "index": 1,
+            "data": [
+                {
+                    "object": "embedding",
+                    "index": 0,
+                    "embedding": "AQID/f7/"
+                }
+            ]
+        }
+    ],
+    "model": "pplx-embed-v2-context-0.6b",
+    "usage": {
+        "prompt_tokens": 1500,
+        "total_tokens": 1500,
+        "cost": {
+            "input_cost": 3e-05,
+            "total_cost": 3e-05,
+            "currency": "USD"
+        }
+    }
+}

@@ -372,6 +372,13 @@ class RequestPersister
                     if (isset($item['embedding'])) {
                         $response['data'][$i]['embedding'] = RequestDataFilter::STRIPPED;
                     }
+
+                    // Perplexity contextualized: data[].data[].embedding
+                    if (is_array($item['data'] ?? null)) {
+                        foreach (array_keys($item['data']) as $chunk) {
+                            $response['data'][$i]['data'][$chunk]['embedding'] = RequestDataFilter::STRIPPED;
+                        }
+                    }
                 }
             }
 

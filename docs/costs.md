@@ -13,7 +13,7 @@ All costs are stored in **cents** of your reporting currency (`spectra.costs.cur
 
 When a tracked request completes, Spectra works out its cost in these steps:
 
-1. **Reported cost.** If the provider sent the real cost in the response (OpenRouter, xAI), Spectra uses it. See [Reported Cost](#reported-cost).
+1. **Reported cost.** If the provider sent the real cost in the response (OpenRouter, xAI, DeepInfra, Perplexity), Spectra uses it. See [Reported Cost](#reported-cost).
 2. **Model identification.** Spectra prices the model the provider actually served (from the response, stored as `snapshot`) when the catalog knows it. Otherwise it prices the model you asked for. See [How Spectra Finds a Model](/pricing#model-lookup).
 3. **Pricing lookup.** Spectra looks up the provider, model, and [tier](#pricing-tiers) in the in-memory pricing catalog. The prompt size picks [long-context prices](/pricing#long-context-prices), and the request date picks [dated prices](/pricing#dated-prices).
 4. **Pricing unit resolution.** The model's `pricing_unit` in the catalog decides which formula to use.
@@ -138,7 +138,7 @@ Custom providers can do the same with the [`ExtractsCostMultiplier`](/custom-pro
 <a name="reported-cost"></a>
 ## Reported Cost
 
-When the provider sends the real cost of the request (OpenRouter `usage.cost`, xAI `cost_in_usd_ticks`, DeepInfra `usage.estimated_cost`), Spectra uses it as the total cost, instead of the catalog price, tool fees, and multiplier. OpenRouter is priced this way only: it sends the cost with every response, so the catalog has no OpenRouter prices. The reported cost is in US dollars, so it is converted to your reporting currency. `prompt_cost` and `completion_cost` keep the same share of the total as the catalog estimate gave them.
+When the provider sends the real cost of the request (OpenRouter `usage.cost`, xAI `cost_in_usd_ticks`, DeepInfra `usage.estimated_cost`, Perplexity `usage.cost.total_cost`), Spectra uses it as the total cost, instead of the catalog price, tool fees, and multiplier. OpenRouter and Perplexity are priced this way only: they send the cost with every response, so the catalog has no prices for them. The reported cost is in US dollars, so it is converted to your reporting currency. `prompt_cost` and `completion_cost` keep the same share of the total as the catalog estimate gave them.
 
 <a name="currency-conversion"></a>
 ## Currency Conversion

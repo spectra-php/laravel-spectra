@@ -21,6 +21,7 @@ import MistralLogo from './logos/MistralLogo.vue';
 import OllamaLogo from './logos/OllamaLogo.vue';
 import OpenaiLogo from './logos/OpenaiLogo.vue';
 import OpenrouterLogo from './logos/OpenrouterLogo.vue';
+import PerplexityLogo from './logos/PerplexityLogo.vue';
 import ReplicateLogo from './logos/ReplicateLogo.vue';
 import ScalewayLogo from './logos/ScalewayLogo.vue';
 import TogetherLogo from './logos/TogetherLogo.vue';
@@ -51,6 +52,7 @@ const logos: Record<string, Component> = {
     ollama: OllamaLogo,
     openai: OpenaiLogo,
     openrouter: OpenrouterLogo,
+    perplexity: PerplexityLogo,
     replicate: ReplicateLogo,
     scaleway: ScalewayLogo,
     together: TogetherLogo,

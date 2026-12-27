@@ -15,6 +15,7 @@ use Spectra\Providers\Mistral\Mistral;
 use Spectra\Providers\Ollama\Ollama;
 use Spectra\Providers\OpenAI\OpenAI;
 use Spectra\Providers\OpenRouter\OpenRouter;
+use Spectra\Providers\Perplexity\Perplexity;
 use Spectra\Providers\Replicate\Replicate;
 use Spectra\Providers\Scaleway\Scaleway;
 use Spectra\Providers\Together\Together;
@@ -1247,6 +1248,7 @@ return [
         'fireworks' => ['class' => Fireworks::class, 'name' => 'Fireworks AI'],
         'deepinfra' => ['class' => DeepInfra::class, 'name' => 'DeepInfra'],
         'cerebras' => ['class' => Cerebras::class, 'name' => 'Cerebras'],
+        'perplexity' => ['class' => Perplexity::class, 'name' => 'Perplexity'],
     ],
 
     /*

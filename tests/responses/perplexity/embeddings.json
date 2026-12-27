@@ -1,0 +1,25 @@
+{
+    "object": "list",
+    "data": [
+        {
+            "object": "embedding",
+            "index": 0,
+            "embedding": "/v8DBPz+"
+        },
+        {
+            "object": "embedding",
+            "index": 1,
+            "embedding": "Av4BAwD9"
+        }
+    ],
+    "model": "pplx-embed-v1-4b",
+    "usage": {
+        "prompt_tokens": 2000,
+        "total_tokens": 2000,
+        "cost": {
+            "input_cost": 6e-05,
+            "total_cost": 6e-05,
+            "currency": "USD"
+        }
+    }
+}

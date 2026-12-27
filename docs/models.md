@@ -22,6 +22,7 @@ Every tracked request gets a **model type**. The model type decides which metric
 - Fireworks AI
 - DeepInfra
 - Cerebras
+- Perplexity (the Agent API, Sonar and embeddings)
 
 To support a provider not listed here, see [Custom Providers](/custom-providers).
 

@@ -1,0 +1,126 @@
+{
+    "background": false,
+    "completed_at": 1797461484,
+    "created_at": 1797461484,
+    "effort": "low@2026-11-11.0",
+    "error": null,
+    "frequency_penalty": 0,
+    "id": "resp_38e6840a-a49d-4e83-80ae-632f918328ab",
+    "incomplete_details": null,
+    "instructions": null,
+    "max_output_tokens": null,
+    "max_tool_calls": null,
+    "metadata": {},
+    "model": "openai/gpt-6-luna",
+    "object": "response",
+    "output": [
+        {
+            "queries": [
+                "MMLU benchmark 57 subjects multiple choice knowledge reasoning paper",
+                "Apache License 2.0 permissions commercial use redistribution modification official",
+                "research only license model weights noncommercial restriction license example"
+            ],
+            "results": [
+                {
+                    "id": 1,
+                    "last_updated": "2026-12-12",
+                    "snippet": "Published as a conference paper at ICLR 2021\n## MEASURING MASSIVE MULTITASK LANGUAGE UNDERSTANDING\n**Dan Hendrycks**\nUC Berkeley... (truncated)",
+                    "source": "web",
+                    "title": "Measuring Massive Multitask Language Understanding",
+                    "url": "https://arxiv.org/pdf/2009.03300"
+                },
+                {
+                    "date": "2026-10-21",
+                    "id": 2,
+                    "last_updated": "2026-10-27",
+                    "snippet": "ETH Non-Commercial No-Distribution Licence – ETH transfer | ETH Zurich\n- ETH Zurich\n...\n- ETH transfer\n...\n# ETH Non-Commercial... (truncated)",
+                    "source": "web",
+                    "title": "ETH Non-Commercial No-Distribution Licence",
+                    "url": "https://transfer.ethz.ch/researchers/noncommercial/ncnd-license.html"
+                },
+                {
+                    "id": 3,
+                    "last_updated": "2026-12-16",
+                    "snippet": "FLUX [dev] Non-Commercial License v2.0 | Black Forest Labs\n# FLUX [dev] Non-Commercial License v2.0\n...\n**Black Forest Labs**\nFLUX... (truncated)",
+                    "source": "web",
+                    "title": "FLUX [dev] Non-Commercial License v2.0 | Black Forest Labs",
+                    "url": "https://bfl.ai/legal/non-commercial-license-terms"
+                }
+            ],
+            "type": "search_results"
+        },
+        {
+            "content": [
+                {
+                    "annotations": [],
+                    "text": "**MMLU** (Massive Multitask Language Understanding) measures a language model’s accuracy on multiple-choice questions across 57 subjects, from elementary mathematics and history to advanced science, law, and other professional topics... (truncated)",
+                    "type": "output_text"
+                }
+            ],
+            "id": "msg_8ec32833-e440-4624-ae39-d2877af7e119",
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+        }
+    ],
+    "parallel_tool_calls": true,
+    "presence_penalty": 0,
+    "preset": "low@2026-11-11.0",
+    "previous_response_id": null,
+    "prompt_cache_key": null,
+    "reasoning": null,
+    "safety_identifier": null,
+    "service_tier": "default",
+    "status": "completed",
+    "store": true,
+    "temperature": 1,
+    "text": {
+        "format": {
+            "type": "text"
+        }
+    },
+    "tool_choice": "auto",
+    "tools": [
+        {
+            "type": "web_search"
+        },
+        {
+            "type": "fetch_url"
+        }
+    ],
+    "top_logprobs": 0,
+    "top_p": 1,
+    "truncation": "",
+    "usage": {
+        "cost": {
+            "cache_creation_cost": 0.00116,
+            "cache_read_cost": 3e-05,
+            "currency": "USD",
+            "input_cost": 0,
+            "output_cost": 0.00013,
+            "tool_calls_cost": 0.001,
+            "tool_calls_cost_details": {
+                "search_web": 0.001
+            },
+            "total_cost": 0.00232
+        },
+        "input_tokens": 12213,
+        "input_tokens_details": {
+            "cache_creation_input_tokens": 9269,
+            "cache_read_input_tokens": 2938,
+            "cached_tokens": 2938
+        },
+        "output_tokens": 267,
+        "output_tokens_details": {
+            "reasoning_tokens": 0
+        },
+        "tool_calls_details": {
+            "search_web": {
+                "cost_usd": 0.001,
+                "invocation": 1
+            }
+        },
+        "total_tokens": 12480
+    },
+    "user": null
+}

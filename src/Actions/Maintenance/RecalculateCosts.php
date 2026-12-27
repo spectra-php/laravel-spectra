@@ -31,7 +31,7 @@ use stdClass;
  * its model, or a corrected one. A request keeps the cost it was recorded
  * with when the catalog can't say better:
  *
- * - its provider reported the cost itself (OpenRouter, xAI, DeepInfra);
+ * - its provider reported the cost itself (OpenRouter, xAI, DeepInfra, Perplexity);
  * - the catalog has no price for its model, tier or date;
  * - it was recorded in another reporting currency;
  * - its cost was made from something the row doesn't keep (the split of

@@ -1,0 +1,34 @@
+{
+    "id": "11d634c8-cf22-4154-9f09-d8f501ae29b5",
+    "model": "sonar-deep-research",
+    "created": 1756488074,
+    "usage": {
+        "prompt_tokens": 33,
+        "completion_tokens": 11395,
+        "total_tokens": 11428,
+        "citation_tokens": 19028,
+        "num_search_queries": 21,
+        "reasoning_tokens": 193947,
+        "cost": {
+            "input_tokens_cost": 0.0,
+            "output_tokens_cost": 0.091,
+            "citation_tokens_cost": 0.038,
+            "reasoning_tokens_cost": 0.582,
+            "search_queries_cost": 0.105,
+            "total_cost": 0.816
+        }
+    },
+    "citations": [
+        "https://www.moodys.com/web/en/us/insights/quantum/quantum-computings-six-most-important-trends-for-2025.html"
+    ],
+    "choices": [
+        {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+                "role": "assistant",
+                "content": "<think>\nThis is a comprehensive query about the quantum computing industry that requires me to analyze multiple dimensions"
+            }
+        }
+    ]
+}

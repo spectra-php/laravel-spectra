@@ -415,7 +415,7 @@ class StreamingTracker
     }
 
     /**
-     * Capture the error message of a stream error event or a failed OpenAI response.
+     * Capture the error message of a stream error event or a failed response.
      *
      * @param  array<string, mixed>  $data
      */
@@ -423,9 +423,10 @@ class StreamingTracker
     {
         $type = $data['type'] ?? null;
 
-        // OpenAI Responses: the final event of a failed response; its usage still counts.
+        // Responses API: the final event of a failed response; its usage still
+        // counts. Perplexity puts the error beside the response, not inside it.
         if ($type === 'response.failed') {
-            $message = $data['response']['error']['message'] ?? null;
+            $message = $data['response']['error']['message'] ?? $data['error']['message'] ?? null;
             $this->streamError = filled($message) ? $message : 'Response failed';
 
             return;

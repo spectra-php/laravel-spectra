@@ -299,8 +299,9 @@ Some providers send the real cost of a request in the response:
 - **OpenRouter**: `usage.cost`
 - **xAI**: `cost_in_usd_ticks`
 - **DeepInfra**: `usage.estimated_cost`
+- **Perplexity**: `usage.cost.total_cost`
 
-When a response has this cost, Spectra stores it as is, instead of the catalog price. It is converted from US dollars to your [reporting currency](#currency). For xAI and DeepInfra, the catalog price is the fallback for a response without a cost. OpenRouter has no catalog, so a response without a cost is recorded at $0.
+When a response has this cost, Spectra stores it as is, instead of the catalog price. It is converted from US dollars to your [reporting currency](#currency). For xAI and DeepInfra, the catalog price is the fallback for a response without a cost. OpenRouter and Perplexity have no catalog, so a response without a cost is recorded at $0.
 
 <a name="currency"></a>
 ## Currency
@@ -429,6 +430,7 @@ The feed publishes prices as data, so nothing has to be read off a web page:
 | --- | --- |
 | OpenAI, Anthropic, Google, xAI, Mistral, Cohere, Groq, ElevenLabs, fal.ai, Replicate, Together AI, Fireworks AI, DeepInfra, Cerebras | [LiteLLM's cost map](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json), a JSON file LiteLLM's team and contributors update several times a day |
 | OpenRouter | Not in the catalog. OpenRouter sends the cost of every request in the response, and Spectra records that cost, whatever the model. |
+| Perplexity | Not in the catalog, for the same reason. |
 | Scaleway | None: LiteLLM lists only a couple of its models. Its prices come with each Spectra release. |
 
 LiteLLM is not the provider, so its file can be wrong or late, and it doesn't list every model: a model it leaves out keeps its bundled price. Review the changes the command prints before you deploy the file, as you would review any other change.
@@ -491,7 +493,7 @@ Where it runs follows [`spectra.queue.enabled`](/configuration#queue), the setti
 
 A request keeps the cost it was recorded with when the catalog can't say better:
 
-- **The provider reported the cost.** OpenRouter, xAI and DeepInfra send what a request cost in the response, and Spectra stored that figure. See [Reported Costs](#reported-costs).
+- **The provider reported the cost.** OpenRouter, xAI, DeepInfra and Perplexity send what a request cost in the response, and Spectra stored that figure. See [Reported Costs](#reported-costs).
 - **The catalog has no price for its model.** It stays at $0 until the model is in the catalog.
 - **It was recorded in another reporting currency** than the one `spectra.costs.currency` names now.
 - **Its cost was made from something the request row doesn't keep.** The row holds the token totals, cached tokens, cache writes, images, videos, pages, seconds and characters. It doesn't hold how many of the tokens were audio or image tokens, how many cache writes were kept for an hour, megapixels, searches, or a surcharge read from the request (Anthropic's US-only inference, a fal.ai video's resolution and length). A request on a model or provider that bills one of these keeps its cost, with one exception: when it was recorded at $0, it is priced from the usage the row does keep, which is closer than $0.
@@ -592,7 +594,7 @@ To spot prices that need a review, the repository has a maintainer command (not 
 vendor/bin/testbench spectra:pricing-drift
 ```
 
-It lists token prices that differ (including long-context prices, and fallbacks such as a missing cached-input price billing at the input price) and models that models.dev prices but the catalog doesn't have. Per-unit models (images, audio, video), providers in another currency (Scaleway), and providers models.dev doesn't cover (Replicate, fal.ai, ElevenLabs) are skipped. OpenRouter isn't compared: it has no catalog, because it reports each request's cost itself.
+It lists token prices that differ (including long-context prices, and fallbacks such as a missing cached-input price billing at the input price) and models that models.dev prices but the catalog doesn't have. Per-unit models (images, audio, video), providers in another currency (Scaleway), and providers models.dev doesn't cover (Replicate, fal.ai, ElevenLabs) are skipped. OpenRouter and Perplexity aren't compared: they have no catalog, because they report each request's cost themselves.
 
 models.dev is not a price source (the feed sync uses it only to confirm a new model): check every finding against the provider's pricing page. When a difference is intentional (models.dev is wrong, or it counts something differently), record it with `--update-baseline` and commit `workbench/pricing-drift-baseline.json`. A recorded difference is reported again if models.dev changes that price. The `pricing-drift` workflow runs the check every Monday and keeps one open issue with the unreviewed findings.
 
@@ -602,6 +604,8 @@ When a provider renames a model, keep the old id in `aliases`. When a provider s
 **Ollama** runs models locally, so its requests are deliberately tracked at **$0**. The catalog has no Ollama section, so its models are never reported as unpriced.
 
 **OpenRouter** is not in the catalog either. It sends the cost of every request in the response (`usage.cost`), and Spectra records that cost, for every model OpenRouter offers. An OpenRouter model shows under the id you called it with, such as `anthropic/claude-sonnet-4.5`. To price a response that carries no cost, add an `openrouter` section to [your own file](#your-own-prices).
+
+**Perplexity** is not in the catalog either. The Agent API, Sonar and the embeddings endpoints send the cost of every request in the response (`usage.cost.total_cost`), with the search and tool fees included. It is Perplexity's list price, so credits and discounts on your account are not in it. The Orchestrator, Search, Decisions and Context APIs, and async Sonar requests, are not tracked.
 
 **Google Imagen** is shut down: Google removed the Imagen models from the Gemini API and from its pricing page. Spectra still records a `:generateImages` call, with its images, but has no price for it, so it is reported as [unpriced](/costs#zero-cost-requests). Use the Gemini image models (`gemini-2.5-flash-image`, `gemini-3.1-flash-image`, `gemini-3-pro-image`), which are priced.
 

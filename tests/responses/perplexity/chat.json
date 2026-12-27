@@ -1,0 +1,68 @@
+{
+    "id": "74c299b6-fac7-45af-a69f-e0d08be695e5",
+    "choices": [
+        {
+            "delta": {
+                "content": "",
+                "role": "assistant",
+                "reasoning_steps": null,
+                "tool_call_id": null,
+                "tool_calls": null
+            },
+            "index": 0,
+            "message": {
+                "content": "Quantum computing is a model of computation that uses **quantum-mechanical effects such as superposition and entanglement** to process information in ways that ",
+                "role": "assistant",
+                "reasoning_steps": null,
+                "tool_call_id": null,
+                "tool_calls": null
+            },
+            "finish_reason": "stop"
+        }
+    ],
+    "created": 1779896060,
+    "model": "sonar-pro",
+    "citations": [
+        "https://scienceexchange.caltech.edu/topics/quantum-science-explained/quantum-computing-computers",
+        "https://aws.amazon.com/what-is/quantum-computing/"
+    ],
+    "object": "chat.completion",
+    "search_results": [
+        {
+            "title": "What Is Quantum Computing? - Caltech Science Exchange",
+            "url": "https://scienceexchange.caltech.edu/topics/quantum-science-explained/quantum-computing-computers",
+            "date": null,
+            "last_updated": "2026-05-26",
+            "snippet": "Quantum computers will help us learn about, model, and manipulate other quantum systems. That ability will improve our understanding of physics.",
+            "source": "web"
+        },
+        {
+            "title": "What is Quantum Computing? - AWS",
+            "url": "https://aws.amazon.com/what-is/quantum-computing/",
+            "date": "2026-05-13",
+            "last_updated": "2026-05-18",
+            "snippet": "Quantum computing is a multidisciplinary field comprising aspects of computer science, physics, and mathematics that utilizes quantum mechanics to solve ...",
+            "source": "web"
+        }
+    ],
+    "status": null,
+    "type": null,
+    "usage": {
+        "completion_tokens": 1541,
+        "cost": {
+            "input_tokens_cost": 8e-05,
+            "output_tokens_cost": 0.02312,
+            "total_cost": 0.0292,
+            "citation_tokens_cost": null,
+            "reasoning_tokens_cost": null,
+            "request_cost": 0.006,
+            "search_queries_cost": null
+        },
+        "prompt_tokens": 28,
+        "total_tokens": 1569,
+        "citation_tokens": null,
+        "num_search_queries": null,
+        "reasoning_tokens": null,
+        "search_context_size": "low"
+    }
+}
