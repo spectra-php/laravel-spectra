@@ -2,6 +2,16 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v4.5.1 - 2026-12-28
+
+Updates the bundled pricing catalog from the price feeds (#33).
+
+### What's Changed
+
+* Update the pricing catalog by @github-actions\[bot\] in https://github.com/spectra-php/laravel-spectra/pull/33
+
+**Full Changelog**: https://github.com/spectra-php/laravel-spectra/compare/v4.5.0...v4.5.1
+
 ## v4.5.0 - 2026-12-27
 
 Spectra now tracks Perplexity. Run `composer update spectra-php/laravel-spectra` to get it.
@@ -15,18 +25,19 @@ Spectra now tracks Perplexity. Run `composer update spectra-php/laravel-spectra`
 Nothing you must do: there is no migration, and a published `config/spectra.php` gets the new provider on its own, without republishing. If your app caches its config, run `php artisan config:cache` again after updating, as a deploy normally does.
 
 - Perplexity: calls to `api.perplexity.ai` are recorded from this version on. To list the provider in your published config next to the others, add it under `providers`:
-
+  
   ```php
   use Spectra\Providers\Perplexity\Perplexity;
-
+  
   'providers' => [
       // ...
       'perplexity' => ['class' => Perplexity::class, 'name' => 'Perplexity'],
   ],
   ```
-
 - Perplexity: to leave these calls out, set `'perplexity' => false` there instead
+  
 - Perplexity: a custom provider you registered under the `perplexity` key keeps winning over the built-in one. If yours handles `api.perplexity.ai` under another key, remove it, or keep it and set `'perplexity' => false`
+  
 
 ## v4.4.7 - 2026-12-25
 
