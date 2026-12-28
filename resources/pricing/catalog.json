@@ -619,7 +619,7 @@
                 "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot": {"display_name":"DeepSeek V4.1 Flash 1017 Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":20,"output_price":80,"cached_input_price":0.4}]},
                 "deepseek-ai/DeepSeek-V4.1-Flash-1214": {"display_name":"DeepSeek V4.1 Flash 1214","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":24,"output_price":96,"cached_input_price":0.48}]},
                 "deepseek-ai/DeepSeek-V4.1-Flash-1214-fast": {"display_name":"DeepSeek V4.1 Flash 1214 Fast","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":48,"output_price":192,"cached_input_price":0.96}]},
-                "deepseek-ai/DeepSeek-V4.1-Flash-1214-spot": {"display_name":"DeepSeek V4.1 Flash 1214 Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":7.5,"output_price":30,"cached_input_price":0.15}]}
+                "deepseek-ai/DeepSeek-V4.1-Flash-1214-spot": {"display_name":"DeepSeek V4.1 Flash 1214 Spot","type":"text","pricing_unit":"tokens","capabilities":["text"],"tiers":[{"tier":"standard","input_price":6,"output_price":24,"cached_input_price":0.12},{"tier":"standard","input_price":7.5,"output_price":30,"cached_input_price":0.15,"since":"2026-12-28"}]}
             }
         },
         "xai": {
