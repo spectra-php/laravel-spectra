@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Date;
 use Spectra\Support\Payload;
 
 /**
- * Generation time of an async OpenAI job (background response, video) from
- * its `created_at` / `completed_at` timestamps.
+ * Generation time of an async OpenAI job (a background response) from its
+ * `created_at` / `completed_at` timestamps.
  *
  * The HTTP call that fetched the finished job only measured a status poll,
  * so the job's own timestamps are the better latency.

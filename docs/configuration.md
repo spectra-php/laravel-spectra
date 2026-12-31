@@ -105,7 +105,7 @@ A redacted request in the dashboard, with the card number and email masked:
 <a name="media-persistence"></a>
 ### Media Persistence
 
-Some AI endpoints return media with expiring URLs. For example, DALL-E images expire after about one hour, and Sora videos include an `expires_at` timestamp. When media persistence is enabled, Spectra downloads the generated media and stores it on a Laravel filesystem disk before the URLs expire.
+Some AI endpoints return media with expiring URLs. When media persistence is enabled, Spectra downloads the generated media and stores it on a Laravel filesystem disk before the URLs expire.
 
 ```php
 'storage' => [

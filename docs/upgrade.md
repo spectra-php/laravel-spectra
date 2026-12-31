@@ -5,7 +5,7 @@ What to do when you move to a new major version of Spectra. The newest version c
 <a name="from-4x-to-5"></a>
 ## From 4.x to 5.0 {#from-4x-to-5}
 
-Spectra 5.0 reads its prices from GitHub once a day, needs Laravel 13.5 and PHP 8.3, and has a much shorter config file. There is no migration, and most apps only need to update the package. Read the rest of this section if your servers can't reach GitHub, if your published `config/spectra.php` sets pricing keys, if a script runs `spectra:pricing-sync`, or if you extend one of Spectra's models or commands.
+Spectra 5.0 reads its prices from GitHub once a day, needs Laravel 13.5 and PHP 8.3, and has a much shorter config file. There is no migration, and most apps only need to update the package. Read the rest of this section if your servers can't reach GitHub, if your published `config/spectra.php` sets pricing keys, if a script runs `spectra:pricing-sync`, if you generated videos with Sora, or if you extend one of Spectra's models or commands.
 
 **Quick checklist:**
 
@@ -13,7 +13,8 @@ Spectra 5.0 reads its prices from GitHub once a day, needs Laravel 13.5 and PHP 
 2. Decide whether your servers may [download prices from GitHub](#v5-latest-prices). It is on by default.
 3. If your published config sets pricing keys, [move them to `costs.catalog`](#v5-config).
 4. If a script or the scheduler runs `spectra:pricing-sync` or `spectra:pricing-scrape`, [remove it](#v5-sync).
-5. If you extend a Spectra model or command, [check your subclass](#v5-attributes).
+5. If you generated videos with Sora, see [what stays of them](#v5-sora).
+6. If you extend a Spectra model or command, [check your subclass](#v5-attributes).
 
 <a name="v5-requirements"></a>
 ### Requirements {#v5-requirements}
@@ -88,6 +89,17 @@ php artisan vendor:publish --tag=spectra-config --force
 - Remove both commands from your deploy scripts and the scheduler. They now fail with "command not found".
 - **Clean up a pricing file the sync wrote.** A model in [your own file](/pricing#your-own-prices) replaces the catalog's model with the same id, so a price the sync saved months ago would keep winning over newer ones. Delete the models you didn't price yourself, and keep the ones you did (a negotiated rate, a fine-tune, a provider of your own). If nothing is left, delete the file and unset `SPECTRA_PRICING_PATH`.
 - To bill a new price before it is reviewed, write it in your own file by hand.
+
+<a name="v5-sora"></a>
+### Sora Is No Longer Tracked {#v5-sora}
+
+OpenAI shut down its Videos API and the Sora models on September 24, 2026, and Azure retired its last Sora version on November 2, 2026. Spectra no longer tracks calls to OpenAI's `/v1/videos`.
+
+- The Sora requests you recorded stay on the dashboard with their costs, and Sora keeps its price in the catalog.
+- A video saved by [media persistence](/configuration#media-persistence) can still be played and downloaded, also after its expiry date. A video that wasn't saved can't be: Spectra no longer asks OpenAI for it.
+- If you call another video model through an OpenAI-compatible gateway at `/v1/videos`, track it with a [custom provider](/custom-providers).
+
+Videos from Google, xAI, fal.ai, Replicate and OpenRouter are tracked as before.
 
 <a name="v5-attributes"></a>
 ### Classes You Extend {#v5-attributes}

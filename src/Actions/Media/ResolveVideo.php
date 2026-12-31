@@ -13,32 +13,21 @@ use Spectra\Support\Value;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The generated video of a request as a download stream: from the media disk
- * when it was persisted, or straight from OpenAI for Sora videos, which
- * OpenAI keeps until they expire.
+ * The generated video of a request as a download stream from the media disk.
  */
 class ResolveVideo
 {
     /**
-     * Create a new resolve video action instance.
-     */
-    public function __construct(
-        private readonly StreamOpenAiVideo $streamOpenAiVideo,
-    ) {}
-
-    /**
      * Get a download stream of the request's generated video.
      *
-     * @throws MediaUnavailableException when the request has no video, or it expired
+     * @throws MediaUnavailableException when no copy of the video was saved, or it can't be read
      */
     public function __invoke(string $id): StreamedResponse
     {
         $request = SpectraRequest::query()->findOrFail($id);
 
         throw_unless($request->model_type === ModelType::Video->value, MediaUnavailableException::class);
-        throw_if($request->expires_at?->isPast() ?? false, MediaUnavailableException::class, 'Video has expired.', 410);
 
-        // Serve from persisted media storage (Google Veo, xAI, Replicate, etc.)
         $media = $request->media_storage_path ?? [];
 
         if ($media !== []) {
@@ -48,13 +37,8 @@ class ResolveVideo
             return $this->streamFromStorage($firstMediaPath, $id);
         }
 
-        // OpenAI Sora: stream from API
-        if ($request->provider === 'openai') {
-            $videoId = Value::stringOrNull($request->response['id'] ?? null);
-            throw_unless(filled($videoId), MediaUnavailableException::class);
-
-            return ($this->streamOpenAiVideo)($videoId);
-        }
+        // The date is about the provider's own copy; a saved one outlives it.
+        throw_if($request->expires_at?->isPast() ?? false, MediaUnavailableException::class, 'Video has expired.', 410);
 
         throw new MediaUnavailableException('Video not available.');
     }

@@ -8,7 +8,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Support\Tracking\ProviderErrorException;
 
 /**
- * OpenAI background responses, video, images and audio. Real wire-format
+ * OpenAI background responses, images and audio. Real wire-format
  * responses go through the HTTP client and the global tracking middleware.
  * Costs are worked out by hand from the catalog's openai prices.
  */
@@ -98,21 +98,6 @@ it('does not record again a stored response fetched later', function () {
     Http::delete('https://api.openai.com/v1/responses/resp_0a1b2c3d4e5f60718293a4b5c6d7e8f9');
 
     expect(SpectraRequest::query()->count())->toBe(0);
-});
-
-it('records a finished sora video with its generation time as latency', function () {
-    Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/video_completed.json'))]);
-
-    Http::get('https://api.openai.com/v1/videos/video_abc123');
-
-    $row = SpectraRequest::query()->sole();
-
-    // sora-2: 10¢ per second, 10 seconds = 100¢. completed_at - created_at = 63 s.
-    expect($row->provider)->toBe('openai')
-        ->and($row->model)->toBe('Sora 2')
-        ->and($row->model_type)->toBe('video')
-        ->and($row->latency_ms)->toBe(63_000)
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(100.0, 1e-9);
 });
 
 it('bills gpt-image output as image tokens and the text part at the text rate', function () {

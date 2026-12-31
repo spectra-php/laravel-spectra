@@ -32,7 +32,7 @@ Each model in the pricing catalog has a `pricing_unit` that decides how its cost
 | `megapixel` | fal.ai FLUX models | Per megapixel of output |
 | `video` | Video models billed per video | Per video generated |
 | `minute` | Whisper STT | Audio duration in minutes |
-| `second` | Sora, Veo, Replicate video/audio | Duration in seconds |
+| `second` | Veo, Grok Imagine, Replicate video/audio | Duration in seconds |
 | `characters` | TTS models billed per character | Per 1M characters of input text |
 | `search` | Cohere Rerank | Per search unit |
 | `page` | OCR models | Per page |

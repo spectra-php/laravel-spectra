@@ -25,6 +25,7 @@ beforeEach(function () {
     $openai['models'] += [
         'audio-x' => ['tiers' => [['tier' => 'standard', 'input_price' => 100, 'output_price' => 400, 'audio_input_price' => 3200]]],
         'cache-x' => ['tiers' => [['tier' => 'standard', 'input_price' => 100, 'output_price' => 400, 'cache_write_5m_price' => 125, 'cache_write_1h_price' => 200]]],
+        'video-x' => ['type' => 'video', 'pricing_unit' => 'second', 'retired_on' => '2026-09-24', 'tiers' => [['tier' => 'standard', 'price_per_unit' => 10]]],
         'pixel-x' => ['pricing_unit' => 'megapixel', 'tiers' => [['tier' => 'standard', 'price_per_unit' => 3]]],
     ];
 
@@ -89,6 +90,8 @@ it('recalculates a wrong cost from the usage and tier stored on the row', functi
     'a long prompt' => [['prompt_tokens' => 300_000, 'completion_tokens' => 0], 60.0],
     // Image X hd: 3 images × 8 cents
     'an image count' => [['model' => 'Image X', 'snapshot' => 'image-x', 'pricing_tier' => 'hd', 'prompt_tokens' => 0, 'completion_tokens' => 0, 'image_count' => 3], 24.0],
+    // Video X, shut down since and no longer tracked: 12 seconds × 10 cents
+    'the seconds of a retired video model' => [['model' => 'video-x', 'snapshot' => 'video-x', 'model_type' => 'video', 'endpoint' => '/v1/videos/video_123', 'prompt_tokens' => 0, 'completion_tokens' => 0, 'video_count' => 1, 'duration_seconds' => 12], 120.0],
 ]);
 
 it('prices by the stored model when the row has no snapshot', function () {

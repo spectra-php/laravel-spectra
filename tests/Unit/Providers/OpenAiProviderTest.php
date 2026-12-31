@@ -226,3 +226,11 @@ it('never claims a response by shape for background polling', function () {
     expect($this->openAiProvider()->resolveHandler('', $response))->toBeInstanceOf(TextHandler::class)
         ->and($this->openAiProvider()->resolveHandler('', $response))->not->toBeInstanceOf(BackgroundResponseHandler::class);
 });
+
+it('measures a background response from its own timestamps', function (array $timestamps, ?int $latency) {
+    expect((new BackgroundResponseHandler)->extractProviderLatency($timestamps))->toBe($latency);
+})->with([
+    'Unix seconds' => [['created_at' => 1_770_410_000, 'completed_at' => 1_770_410_063], 63_000],
+    'ISO-8601' => [['created_at' => '2026-09-01T10:00:00.250Z', 'completed_at' => '2026-09-01T10:01:30.750Z'], 90_500],
+    'an unfinished response' => [['created_at' => 1_770_410_000, 'completed_at' => null], null],
+]);

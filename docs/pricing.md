@@ -251,12 +251,12 @@ A missing price works like a missing parameter above: it falls back, or counts a
 **Video (per second):**
 
 ```json
-"sora-2": {
-    "display_name": "Sora 2",
+"veo-3.1-generate-001": {
+    "display_name": "Veo 3.1",
     "type": "video",
     "pricing_unit": "second",
     "capabilities": ["video"],
-    "tiers": [{ "tier": "standard", "price_per_unit": 10 }]
+    "tiers": [{ "tier": "standard", "price_per_unit": 40 }]
 }
 ```
 

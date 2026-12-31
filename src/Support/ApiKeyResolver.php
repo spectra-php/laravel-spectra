@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Spectra\Support;
 
 use Illuminate\Container\Attributes\Singleton;
-use Illuminate\Support\Str;
 
 /**
  * Finds a provider's API key and base URL in the config keys apps already use
@@ -89,28 +88,6 @@ class ApiKeyResolver
         }
 
         return null;
-    }
-
-    /**
-     * Get the URL a provider's API is called at: its configured base URL, or
-     * the given default, with a scheme and without a trailing slash.
-     *
-     * "api.openai.com/v1" in openai-php's config has no scheme, so one is added.
-     * A host alone ("https://api.openai.com") gets the default's path, "/v1".
-     */
-    public function resolveApiUrl(string $provider, string $default): string
-    {
-        $baseUrl = $this->resolveBaseUrl($provider) ?? $default;
-
-        if (! Str::startsWith($baseUrl, ['http://', 'https://'])) {
-            $baseUrl = "https://{$baseUrl}";
-        }
-
-        $baseUrl = Str::rtrim($baseUrl, '/');
-
-        return blank(parse_url($baseUrl, PHP_URL_PATH))
-            ? $baseUrl.parse_url($default, PHP_URL_PATH)
-            : $baseUrl;
     }
 
     /**

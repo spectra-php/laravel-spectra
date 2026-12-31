@@ -15,7 +15,6 @@ use Spectra\Providers\OpenAI\Handlers\ResponsesImageHandler;
 use Spectra\Providers\OpenAI\Handlers\SpeechHandler;
 use Spectra\Providers\OpenAI\Handlers\TextHandler;
 use Spectra\Providers\OpenAI\Handlers\TranscriptionHandler;
-use Spectra\Providers\OpenAI\Handlers\VideoHandler;
 use Spectra\Providers\Provider;
 
 /**
@@ -27,9 +26,6 @@ use Spectra\Providers\Provider;
  */
 class OpenAI extends Provider implements ExtractsPricingTierFromRequest, ExtractsPricingTierFromResponse
 {
-    /** Where the API is called when the app configures no base URL of its own. */
-    public const string API_URL = 'https://api.openai.com/v1';
-
     /**
      * Get the provider's slug.
      */
@@ -113,7 +109,6 @@ class OpenAI extends Provider implements ExtractsPricingTierFromRequest, Extract
         return [
             app(TextHandler::class),
             app(ImageHandler::class),
-            app(VideoHandler::class),
             app(EmbeddingHandler::class),
             app(TranscriptionHandler::class),
             app(SpeechHandler::class),

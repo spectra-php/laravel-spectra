@@ -62,7 +62,15 @@ and published to every app through the download above.
   yourself. A model in your file replaces the catalog's, so it would keep
   its old price.
 
-### 4. Classes you extend
+### 4. Sora is no longer tracked
+
+OpenAI shut down its Videos API and the Sora models on September 24, 2026,
+so Spectra no longer tracks calls to OpenAI's `/v1/videos`. The requests you
+recorded keep their costs, and a video saved on your media disk can still be
+downloaded. If you call another video model through an OpenAI-compatible
+gateway at that path, track it with a custom provider.
+
+### 5. Classes you extend
 
 Commands, models, jobs and controllers use Laravel 13's attributes in place
 of properties and methods. Calling them is unchanged. If you extend one:

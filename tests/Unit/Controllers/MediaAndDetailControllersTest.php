@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -133,35 +132,6 @@ it('serves persisted tts audio with the stored mime type', function () {
         ->and($response->getContent())->toBe('wav-bytes');
 });
 
-it('streams Sora videos from the configured OpenAI base URL', function () {
-    config(['spectra.api_keys.openai' => 'sk-test', 'spectra.endpoint_urls.openai' => 'https://gateway.example.com/openai/v1/']);
-    Http::fake(['gateway.example.com/*' => Http::response('mp4-bytes')]);
-    $request = SpectraRequest::factory()->create(['provider' => 'openai', 'model_type' => 'video', 'response' => ['id' => 'video_123']]);
-
-    $response = app()->call([app(DownloadVideoController::class), '__invoke'], ['id' => $request->id]);
-
-    expect($response->getStatusCode())->toBe(200);
-    Http::assertSent(fn ($sent) => $sent->url() === 'https://gateway.example.com/openai/v1/videos/video_123/content');
-});
-
-it('answers without a server error when OpenAI does not serve a Sora video', function (int $openAiStatus, int $expected) {
-    Gate::define('viewSpectra', fn ($user = null) => true);
-    config(['spectra.api_keys.openai' => 'sk-test']);
-    Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Video not found']], $openAiStatus)]);
-    $request = SpectraRequest::factory()->create(['provider' => 'openai', 'model_type' => 'video', 'response' => ['id' => 'video_123']]);
-
-    $this->getJson("/spectra/api/requests/{$request->id}/video")->assertStatus($expected);
-})->with([
-    'a video OpenAI deleted' => [404, 404],
-    'an OpenAI failure' => [500, 502],
-]);
-
-it('answers 404 when a stored Sora response has no usable video id', function () {
-    $request = SpectraRequest::factory()->create(['provider' => 'openai', 'model_type' => 'video', 'response' => ['id' => '']]);
-
-    app()->call([app(DownloadVideoController::class), '__invoke'], ['id' => $request->id]);
-})->throws(MediaUnavailableException::class);
-
 it('leaves failed calls out of a trace total cost', function () {
     $current = SpectraRequest::factory()->create(['trace_id' => '0b6f3a52-6d47-4a5e-9a51-2a7c1f0e9d11', 'status_code' => 200, 'total_cost_in_cents' => 40]);
     SpectraRequest::factory()->create(['trace_id' => '0b6f3a52-6d47-4a5e-9a51-2a7c1f0e9d11', 'status_code' => 500, 'total_cost_in_cents' => 900]);
@@ -231,12 +201,24 @@ it('gives each stored image the URL that serves it when an earlier output has no
         ->and($this->get($urls[0])->assertOk()->getContent())->toBe('second-image');
 });
 
-it('answers 410 for a video that has expired', function () {
+it('serves a saved video after the provider\'s own copy expired', function () {
     Gate::define('viewSpectra', fn ($user = null) => true);
-    $request = SpectraRequest::factory()->create(['provider' => 'openai', 'model_type' => 'video', 'expires_at' => now()->subHour(), 'response' => ['id' => 'video_123']]);
+    Storage::fake('local');
+    Storage::disk('local')->put('spectra/req-4/0.mp4', 'mp4-bytes');
+    $request = SpectraRequest::factory()->create(['provider' => 'openai', 'model_type' => 'video', 'expires_at' => now()->subHour(), 'media_storage_path' => ['spectra/req-4/0.mp4']]);
 
-    $this->getJson("/spectra/api/requests/{$request->id}/video")->assertGone()->assertJsonPath('message', 'Video has expired.');
+    $this->get("/spectra/api/requests/{$request->id}/video")->assertOk()->assertStreamedContent('mp4-bytes');
 });
+
+it('says why a video that was not saved cannot be downloaded', function (?string $expiresAt, int $status, string $message) {
+    Gate::define('viewSpectra', fn ($user = null) => true);
+    $request = SpectraRequest::factory()->create(['provider' => 'openai', 'model_type' => 'video', 'expires_at' => $expiresAt, 'response' => ['id' => 'video_123']]);
+
+    $this->getJson("/spectra/api/requests/{$request->id}/video")->assertStatus($status)->assertJsonPath('message', $message);
+})->with([
+    'the provider\'s copy expired' => ['2026-01-01 00:00:00', 410, 'Video has expired.'],
+    'no known expiry' => [null, 404, 'Video not available.'],
+]);
 
 it('returns tag ids as their UUIDs', function () {
     $tag = SpectraTag::findOrCreateByName('feature:search');
