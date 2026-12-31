@@ -32,6 +32,7 @@ use Spectra\Http\Controllers\Api\Evaluations\StoreDatasetController;
 use Spectra\Http\Controllers\Api\Evaluations\StoreDatasetExampleController;
 use Spectra\Http\Controllers\Api\Evaluations\UpdateDatasetController;
 use Spectra\Http\Controllers\Api\Evaluations\UpdateDatasetExampleController;
+use Spectra\Http\Controllers\Api\JudgesController;
 use Spectra\Http\Controllers\Api\Maintenance\MaintenanceStatusController;
 use Spectra\Http\Controllers\Api\Maintenance\PricingStatusController;
 use Spectra\Http\Controllers\Api\Maintenance\PruneController;
@@ -90,6 +91,7 @@ Route::prefix('api')->group(function (): void {
     Route::get('/annotations/{queue}/next', NextAnnotationItemController::class)->where('queue', '[A-Za-z0-9._\-]+');
     Route::post('/annotations/{queue}/items', QueueTraceForReviewController::class)->where('queue', '[A-Za-z0-9._\-]+');
     Route::post('/annotations/items/{id}', ReviewAnnotationItemController::class)->whereUuid('id');
+    Route::get('/judges', JudgesController::class);
     Route::get('/evals', EvalsController::class);
     Route::get('/evals/runs/{id}', ShowEvalRunController::class)->whereUuid('id');
     Route::get('/datasets', DatasetsController::class);

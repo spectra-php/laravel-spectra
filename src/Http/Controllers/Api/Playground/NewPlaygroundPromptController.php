@@ -9,8 +9,8 @@ use Illuminate\Validation\Rule;
 use Spectra\Actions\Playground\GetNewPlaygroundPrompt;
 use Spectra\Data\Responses\PlaygroundCallResponse;
 use Spectra\Http\Controllers\Api\BaseApiController;
+use Spectra\Support\Chat\ProviderChatClient;
 use Spectra\Support\Playground\PlaygroundAccess;
-use Spectra\Support\Playground\PlaygroundClient;
 use Spectra\Support\Value;
 
 /**
@@ -22,12 +22,12 @@ class NewPlaygroundPromptController extends BaseApiController
     /**
      * Get the new prompt with its starting body, models and providers.
      */
-    public function __invoke(Request $request, PlaygroundClient $client, GetNewPlaygroundPrompt $getNewPlaygroundPrompt): PlaygroundCallResponse
+    public function __invoke(Request $request, ProviderChatClient $chat, GetNewPlaygroundPrompt $getNewPlaygroundPrompt): PlaygroundCallResponse
     {
         abort_unless(PlaygroundAccess::allowed(), 403);
 
         $input = $request->validate([
-            'provider' => ['nullable', 'string', Rule::in($client->providers())],
+            'provider' => ['nullable', 'string', Rule::in($chat->providers())],
         ]);
 
         return $getNewPlaygroundPrompt(Value::stringOrNull($input['provider'] ?? null));

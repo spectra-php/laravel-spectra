@@ -28,6 +28,7 @@ use Spectra\Console\Commands\EvalCommand;
 use Spectra\Console\Commands\FetchPricingCommand;
 use Spectra\Console\Commands\GroupErrorsCommand;
 use Spectra\Console\Commands\InstallCommand;
+use Spectra\Console\Commands\JudgeCommand;
 use Spectra\Console\Commands\PauseCommand;
 use Spectra\Console\Commands\PruneCommand;
 use Spectra\Console\Commands\RebuildStatsCommand;
@@ -598,6 +599,7 @@ class SpectraServiceProvider extends ServiceProvider
                 FetchPricingCommand::class,
                 GroupErrorsCommand::class,
                 InstallCommand::class,
+                JudgeCommand::class,
                 PauseCommand::class,
                 PruneCommand::class,
                 RebuildStatsCommand::class,

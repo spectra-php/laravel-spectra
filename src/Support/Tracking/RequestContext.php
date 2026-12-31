@@ -226,6 +226,9 @@ class RequestContext implements Arrayable
 
     public ?string $sessionId = null;
 
+    /** Whether the signed-in user, IP address and user agent are captured; not for a call Spectra makes itself. */
+    public bool $capturesUser = true;
+
     public ?string $ipAddress = null;
 
     public ?string $userAgent = null;
@@ -301,7 +304,7 @@ class RequestContext implements Arrayable
 
         // In queued jobs and commands the bound request is a placeholder
         // (127.0.0.1, "Symfony"), so origin is only captured for web requests.
-        $webRequest = app()->has('request') && ! app()->runningInConsole();
+        $webRequest = $this->capturesUser && app()->has('request') && ! app()->runningInConsole();
 
         if (config('spectra.tracking.capture_ip') && $webRequest) {
             $this->ipAddress = request()->ip();
@@ -323,7 +326,7 @@ class RequestContext implements Arrayable
 
         // An explicitly given trackable (per call or via Spectra::forTrackable())
         // always wins over the signed-in user.
-        if ($this->trackableType === null && config('spectra.tracking.auto_track_user')) {
+        if ($this->capturesUser && $this->trackableType === null && config('spectra.tracking.auto_track_user')) {
             // The guard may query the app's database or a token service.
             $user = rescue(fn () => auth()->user());
 

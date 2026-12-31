@@ -41,7 +41,7 @@ const formatTime = (iso: string | null) => {
                 <div class="mt-2 text-2xl font-semibold tabular-nums" :class="alert.firing ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'">{{ alert.value ?? '—' }}</div>
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ alert.rule }}</p>
                 <p v-if="alert.firing && alert.since" class="mt-1 text-xs text-red-600 dark:text-red-400">Since {{ formatTime(alert.since) }}</p>
-                <p v-else-if="alert.value === null" class="mt-1 text-xs text-gray-400 dark:text-gray-500">Not enough calls in the window to measure</p>
+                <p v-else-if="alert.value === null" class="mt-1 text-xs text-gray-400 dark:text-gray-500">Not enough {{ alert.metric === 'score' ? 'scores' : 'calls' }} in the window to measure</p>
             </li>
         </ul>
     </div>

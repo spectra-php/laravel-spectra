@@ -10,6 +10,7 @@ use Spectra\Enums\AnnotationStatus;
 use Spectra\Models\SpectraAnnotationItem;
 use Spectra\Support\Annotations\AnnotationQueue;
 use Spectra\Support\Annotations\AnnotationQueues;
+use Spectra\Support\Scoring\ScoreDefinition;
 use Spectra\Support\Value;
 use stdClass;
 
@@ -73,9 +74,9 @@ class GetAnnotationQueues
         return new AnnotationQueueSummary(
             name: $queue->name,
             description: $queue->description,
-            scores: $queue->scores,
-            sample: $queue->sample,
-            filter: $queue->filter,
+            scores: array_map(fn (ScoreDefinition $score): array => $score->toArray(), $queue->scores),
+            sample: $queue->calls->sample,
+            filter: $queue->calls->criteria,
             pending_count: $counts[$queue->name.'|'.AnnotationStatus::Pending->value] ?? 0,
             completed_count: $counts[$queue->name.'|'.AnnotationStatus::Completed->value] ?? 0,
             skipped_count: $counts[$queue->name.'|'.AnnotationStatus::Skipped->value] ?? 0,

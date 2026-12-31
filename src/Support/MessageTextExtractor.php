@@ -64,6 +64,38 @@ class MessageTextExtractor
     }
 
     /**
+     * Get the text of the last message in which the user wrote something, for a
+     * judge to compare the reply with. An agent's last call ends with its tools'
+     * results, which some providers send as the user's message, with no text.
+     *
+     * @param  mixed  $request  the decoded `request` column
+     */
+    public function question(mixed $request): ?string
+    {
+        $prompt = $this->prompt($request);
+
+        if ($prompt !== null || ! is_array($request)) {
+            return $prompt;
+        }
+
+        foreach (['messages', 'input', 'contents'] as $key) {
+            $messages = is_array($request[$key] ?? null) ? $request[$key] : [];
+
+            while ($messages !== []) {
+                $text = $this->prompt([$key => $messages]);
+
+                if ($text !== null) {
+                    return $text;
+                }
+
+                array_pop($messages);
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Get the model's reply text of a stored call.
      */
     public function reply(SpectraRequest $call): ?string

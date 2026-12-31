@@ -18,6 +18,7 @@ use Spectra\Events\RequestTracked;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Annotations\AnnotationQueues;
 use Spectra\Support\Budget\BudgetEnforcer;
+use Spectra\Support\Judges\Judges;
 use Spectra\Support\RequestTransformer;
 use Spectra\Support\StatsAggregator;
 use Spectra\Support\Value;
@@ -86,7 +87,7 @@ class RequestWriter
 
     /**
      * Save a tracked request and its daily stats, then update its tags, review
-     * queues, budgets and integrations.
+     * queues, budgets and integrations, and send it to its judges.
      *
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
@@ -95,18 +96,19 @@ class RequestWriter
      * @param  list<string>  $reviewQueues  Review queues to put the call's trace in
      * @param  bool  $mayExist  Whether an earlier write may have saved this row (a
      *                          polled job, a retried queued job); false saves a lookup.
+     * @param  list<string>  $judges  Judges that grade the call
      */
-    public function write(array $attributes, array $tags = [], bool $export = true, array $reviewQueues = [], bool $mayExist = true): SpectraRequest
+    public function write(array $attributes, array $tags = [], bool $export = true, array $reviewQueues = [], bool $mayExist = true, array $judges = []): SpectraRequest
     {
         $connection = (new SpectraRequest)->getConnection();
 
         if ($connection->transactionLevel() > 0) {
-            return $this->writeInsideHostTransaction($connection, $attributes, $tags, $export, $reviewQueues, $mayExist);
+            return $this->writeInsideHostTransaction($connection, $attributes, $tags, $export, $reviewQueues, $mayExist, $judges);
         }
 
         [$request, $previous] = $this->saveWithStats($connection, $attributes, $mayExist);
 
-        $this->finish($request, $previous, $tags, $export, $reviewQueues);
+        $this->finish($request, $previous, $tags, $export, $reviewQueues, $judges);
 
         return $request;
     }
@@ -125,8 +127,9 @@ class RequestWriter
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues
+     * @param  list<string>  $judges
      */
-    protected function writeInsideHostTransaction(Connection $connection, array $attributes, array $tags, bool $export, array $reviewQueues, bool $mayExist): SpectraRequest
+    protected function writeInsideHostTransaction(Connection $connection, array $attributes, array $tags, bool $export, array $reviewQueues, bool $mayExist, array $judges): SpectraRequest
     {
         $save = fn (bool $conflicted): array => $this->save($attributes, $mayExist, $conflicted);
 
@@ -142,10 +145,10 @@ class RequestWriter
             [$request, $previous] = $this->transact($connection, $save);
         }
 
-        $connection->afterCommit(function () use ($request, $previous, $tags, $export, $reviewQueues): void {
+        $connection->afterCommit(function () use ($request, $previous, $tags, $export, $reviewQueues, $judges): void {
             rescue(fn () => $this->recordStats($request, $previous));
 
-            $this->finish($request, $previous, $tags, $export, $reviewQueues);
+            $this->finish($request, $previous, $tags, $export, $reviewQueues, $judges);
         });
 
         return $request;
@@ -220,13 +223,14 @@ class RequestWriter
     }
 
     /**
-     * Run what follows a saved call: its tags, review queues, budget alerts and
-     * exports, each reporting its own failure.
+     * Run what follows a saved call: its tags, review queues, budget alerts,
+     * exports and judges, each reporting its own failure.
      *
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues
+     * @param  list<string>  $judges
      */
-    protected function finish(SpectraRequest $request, ?SpectraRequest $previous, array $tags, bool $export, array $reviewQueues): void
+    protected function finish(SpectraRequest $request, ?SpectraRequest $previous, array $tags, bool $export, array $reviewQueues, array $judges): void
     {
         // A tag that can't be saved must not keep the call out of the budgets.
         if (filled($tags)) {
@@ -249,6 +253,10 @@ class RequestWriter
 
         if ($changed && $export) {
             rescue(fn () => $this->export($request));
+        }
+
+        foreach ($judges as $judge) {
+            rescue(fn () => resolve(Judges::class)->dispatch($judge, Value::string($request->getKey())));
         }
     }
 

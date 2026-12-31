@@ -3,22 +3,34 @@ import { ref, onMounted } from 'vue';
 import { useHelpers } from '@/composables/useHelpers';
 import { useLoading } from '@/composables/useLoading';
 import { useEvalFormat } from '@/composables/useEvalFormat';
-import type { Evaluation, EvalsResponse } from '@/types/api';
+import type { Evaluation, EvalsResponse, JudgesResponse } from '@/types/api';
 import Skeleton from '@/components/Skeleton.vue';
 import DocsLink from '@/components/DocsLink.vue';
+import JudgesCard from '@/components/JudgesCard.vue';
 
-// Evaluations and their runs.
+// The judges that grade live answers, then the evaluations and their runs.
 const { formatNumber, formatDuration, apiRequest } = useHelpers();
 const { summaryText } = useEvalFormat();
 const loading = useLoading();
 
 loading.value = true;
 const data = ref<EvalsResponse>({ evaluations: [], migrated: true });
+const judges = ref<JudgesResponse>({ judges: [], error: null });
 
 const scoreNames = (evaluation: Evaluation) => [...new Set(evaluation.runs.flatMap((run) => Object.keys(run.summary || {})))];
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
+const loadJudges = async () => {
+    try {
+        judges.value = await apiRequest<JudgesResponse>('get', '/judges');
+    } catch (error) {
+        console.error('Failed to load judges:', error);
+    }
+};
+
 onMounted(async () => {
+    loadJudges();
+
     try {
         data.value = await apiRequest<EvalsResponse>('get', '/evals');
     } catch (error) {
@@ -36,12 +48,14 @@ onMounted(async () => {
                 <h1 class="text-xl font-semibold text-gray-900 dark:text-white">Evals</h1>
                 <DocsLink page="evaluations" />
             </div>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Run your AI code over a dataset and compare the runs</p>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Grade your live answers with judges, and compare runs of your AI code over a dataset</p>
         </div>
 
         <div v-if="!loading && !data.migrated" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
             Run <code class="font-mono">php artisan spectra:install</code> to create the dataset and evaluation tables.
         </div>
+
+        <JudgesCard v-if="judges.judges.length || judges.error" class="mb-4" :judges="judges.judges" :error="judges.error" />
 
         <div v-if="loading" class="card"><Skeleton variant="table-row" :lines="6" /></div>
 

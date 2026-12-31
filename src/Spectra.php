@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
 use InvalidArgumentException;
@@ -676,6 +677,37 @@ class Spectra
         $this->globalMetadata = [];
 
         return $this;
+    }
+
+    /**
+     * Run the callback with none of the globals, inherited tags or open trace
+     * applied, then put them back. For the calls Spectra makes itself, which
+     * must not count as the app's.
+     *
+     * @internal
+     *
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    public function withoutGlobals(callable $callback): mixed
+    {
+        $outer = clone $this;
+
+        try {
+            return Context::scope(function () use ($callback): mixed {
+                $this->clearGlobals()->newTrace();
+                $this->scopedTags = [];
+                $this->scopedPrompt = null;
+
+                return $callback();
+            });
+        } finally {
+            foreach (get_object_vars($outer) as $property => $value) {
+                $this->{$property} = $value;
+            }
+        }
     }
 
     /**

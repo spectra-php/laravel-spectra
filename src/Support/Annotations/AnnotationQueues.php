@@ -15,6 +15,7 @@ use Spectra\Enums\AnnotationStatus;
 use Spectra\Enums\ScoreSource;
 use Spectra\Models\SpectraAnnotationItem;
 use Spectra\Support\Concerns\DetectsMissingTable;
+use Spectra\Support\Judges\Judge;
 use Spectra\Support\Scoring\ScoreRecorder;
 use Spectra\Support\Tracking\RecordingSwitch;
 use Spectra\Support\Tracking\RequestContext;
@@ -94,7 +95,8 @@ class AnnotationQueues
      */
     public function sampling(RequestContext $context, bool $failed): array
     {
-        if (blank($context->traceId) || config('spectra.annotations.queues', []) === []) {
+        // People review the app's answers, not what a judge said about them.
+        if (blank($context->traceId) || config('spectra.annotations.queues', []) === [] || Judge::isJudgeCall($context)) {
             return [];
         }
 
@@ -103,7 +105,7 @@ class AnnotationQueues
         foreach ($this->all() as $queue) {
             $key = "{$queue->name}|{$context->traceId}";
 
-            if (! isset($this->sampled[$key]) && $queue->samples($context, $failed)) {
+            if (! isset($this->sampled[$key]) && $queue->calls->samples($context, $failed)) {
                 $this->sampled[$key] = true;
                 $names[] = $queue->name;
             }

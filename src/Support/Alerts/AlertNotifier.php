@@ -48,6 +48,7 @@ class AlertNotifier
                 'window_minutes' => $rule->windowMinutes,
                 'provider' => $rule->provider,
                 'model' => $rule->model,
+                'score' => $rule->score,
                 'dashboard_url' => $dashboardUrl,
             ])->throw());
         }
@@ -58,7 +59,7 @@ class AlertNotifier
      */
     protected function text(AlertRule $rule, ?float $value, bool $resolved, string $dashboardUrl): string
     {
-        $currentValue = $value !== null ? $rule->metric->format($value) : 'not enough calls to measure';
+        $currentValue = $value !== null ? $rule->metric->format($value) : 'too few to measure';
         $prefix = $resolved ? '✅ Resolved: ' : '🔴 ';
 
         return "{$prefix}{$rule->name}: {$currentValue} ({$rule->describe()}) <{$dashboardUrl}|Open Spectra>";

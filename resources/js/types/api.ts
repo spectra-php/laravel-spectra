@@ -713,6 +713,26 @@ export interface DatasetListItem {
     updated_at: string | null;
 }
 
+export interface JudgeSummary {
+    name: string;
+    provider: string;
+    model: string;
+    question: string;
+    score: string;
+    sample: number;
+    filter: JsonObject;
+    calls_today: number;
+    spent_today_in_cents: number;
+    daily_limit_in_cents: number;
+    has_reached_limit: boolean;
+    unavailable_reason: string | null;
+}
+
+export interface JudgesResponse {
+    judges: JudgeSummary[];
+    error: string | null;
+}
+
 export interface EvalsResponse {
     evaluations: Evaluation[];
     migrated: boolean;

@@ -37,7 +37,7 @@ class AlertMail extends Mailable
      */
     public function content(): Content
     {
-        $value = $this->value !== null ? e($this->rule->metric->format($this->value)) : 'not enough calls to measure';
+        $value = $this->value !== null ? e($this->rule->metric->format($this->value)) : 'too few to measure';
         $state = $this->resolved ? 'is back to normal' : 'is firing';
 
         return new Content(htmlString: '<p><strong>'.e($this->rule->name)."</strong> {$state}.</p>"

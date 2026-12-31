@@ -391,7 +391,7 @@ Rules `spectra:check-alerts` checks, and where it sends notifications. See [Aler
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `rules` | `array` | `[]` | The alert rules: `name`, `metric`, `above` or `below`, and optionally `window`, `min_requests`, `provider` and `model`. |
+| `rules` | `array` | `[]` | The alert rules: `name`, `metric`, `above` or `below`, and optionally `window`, `min_requests`, `provider` and `model`, or `score` for the score metric. |
 | `cooldown` | `int` | `60` | Minutes before a rule that keeps firing notifies again. |
 | `notify.mail` | `string` | `null` | Comma-separated email addresses. |
 | `notify.slack_webhook_url` | `string` | `null` | A Slack incoming webhook. |
@@ -421,6 +421,29 @@ Queues of traces for people to review on the dashboard. See [Annotations](/annot
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `queues` | `array` | `[]` | The review queues, by name. Each has the `scores` a reviewer gives and optionally a `description`, a `sample` (the share of matching traces added as they are recorded) and a `filter`. |
+
+<a name="judges"></a>
+## Judges
+
+Models that grade the answers your app gives. See [Judges](/judges).
+
+```php
+'judges' => [
+    'support-quality' => [
+        'provider' => 'openai',
+        'model' => 'gpt-5.4-mini',
+        'question' => 'Does the reply answer the question politely?',
+        'score' => ['name' => 'helpful', 'type' => 'boolean'],
+        'sample' => 0.05,
+        'filter' => ['prompt_name' => 'support-answer'],
+        'daily_limit' => 100,
+    ],
+],
+```
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `judges` | `array` | `[]` | The judges, by name. Each has a `provider`, a `model`, a `question` and the `score` it gives, and optionally a `sample` (the share of matching traces it grades as they are recorded), a `filter` and a `daily_limit` in cents. Each grade is a paid call that sends the message and reply to the provider. |
 
 <a name="watcher"></a>
 ## Watcher

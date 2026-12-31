@@ -1,6 +1,6 @@
 # Artisan Commands
 
-Spectra provides Artisan commands for installation, data retention, statistics maintenance, pricing updates, pausing recording, alerts, error grouping and evaluations. The dashboard's [Maintenance screen](/dashboard#maintenance) runs the same prune and rebuild.
+Spectra provides Artisan commands for installation, data retention, statistics maintenance, pricing updates, pausing recording, alerts, error grouping, evaluations and judges. The dashboard's [Maintenance screen](/dashboard#maintenance) runs the same prune and rebuild.
 
 <a name="spectra-install"></a>
 ## `spectra:install`
@@ -193,6 +193,17 @@ php artisan spectra:eval SupportAnswerEval [--limit=10]
 
 The run, with every example's output and scores, shows on the dashboard's Evals screen.
 
+<a name="spectra-judge"></a>
+## `spectra:judge`
+
+Has a [judge](/judges) from `spectra.judges` grade the newest answers it hasn't graded yet, and prints each grade with its reason and cost:
+
+```shell
+php artisan spectra:judge support-quality [--limit=10] [--preview]
+```
+
+`--preview` shows the grades without saving them. The calls are real either way: you pay for them, and they count towards the judge's daily limit.
+
 <a name="command-summary"></a>
 ## Command Summary
 
@@ -205,4 +216,5 @@ The run, with every example's output and scores, shows on the dashboard's Evals 
 | `spectra:pause` / `spectra:resume` | Stop and restart storing requests | During load tests or incidents |
 | `spectra:check-alerts` | Check the alert rules and notify | Scheduled every few minutes |
 | `spectra:eval SupportAnswerEval` | Run an evaluation over its dataset | After changing a prompt or model, or in CI |
+| `spectra:judge support-quality` | Have a judge grade recent answers | To try a judge's question, or to grade older answers |
 | `spectra:group-errors` | Group failed calls saved before the error fingerprint migration | Once after upgrading |

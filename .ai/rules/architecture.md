@@ -19,6 +19,8 @@ One root namespace, `Spectra\` → `src/`. Put new code next to its kind, never 
 | `Pricing/` + `Support/Pricing/` | `ProviderPricing`, one provider's prices as read from the catalog file, and the catalog, lookup and cost calculation. `.ai/rules/pricing.md`. |
 | `Support/Budget/`, `Http/Middleware/` | Budget building, enforcement and the `spectra.budget` middleware. |
 | `Support/Query/` | `CostQueryBuilder` / `UsageQueryBuilder` (public API) and `RequestAggregateQuery` (internal, dashboard). |
+| `Support/Judges/` | The models that grade live answers (`spectra.judges`): which calls they take, what they may spend, and `JudgeRunner`, the one place that asks them. |
+| `Support/Chat/` | `ProviderChatClient`, which sends the chat calls Spectra makes itself (the Playground's and the judges'). |
 | `Support/Relations/` | The relations the model traits in `Concerns/` return (`StringKeyedMorphMany`, `StringKeyedMorphOne`): the parent's key compared as a string with Spectra's string morph id columns, on every driver. |
 | `Actions/{Area}/`, `Http/Controllers/` | The dashboard's read side. `.ai/rules/actions.md`, `.ai/rules/controllers.md`. |
 | `Integrations/` | Outside systems Spectra exports to (OpenTelemetry). |

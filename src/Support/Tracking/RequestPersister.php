@@ -15,6 +15,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Support\Annotations\AnnotationQueues;
 use Spectra\Support\Concerns\DispatchesOnSpectraQueue;
 use Spectra\Support\Errors\ErrorFingerprint;
+use Spectra\Support\Judges\Judges;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Pricing\RequestCostCalculator;
 use Spectra\Support\Redaction\Redactor;
@@ -85,22 +86,24 @@ class RequestPersister
         // config and written with the row, so the queue setting keeps that
         // write off the request too.
         $reviewQueues = rescue(fn () => resolve(AnnotationQueues::class)->sampling($context, $this->isFailed($context)), []);
+        // The judges that grade this call, picked the same way.
+        $judges = rescue(fn () => resolve(Judges::class)->sampling($context, $this->isFailed($context)), []);
 
         if (config('spectra.queue.enabled')) {
             // A retried job must update the row an earlier attempt saved,
             // not insert a second one and count the spend twice.
             $attributes['id'] ??= (new SpectraRequest)->newUniqueId();
 
-            return $this->persistViaQueue($attributes, $tags, $reviewQueues);
+            return $this->persistViaQueue($attributes, $tags, $reviewQueues, $judges);
         }
 
         if (config('spectra.queue.after_response') && ! app()->runningInConsole()) {
             $attributes['id'] ??= (new SpectraRequest)->newUniqueId();
 
-            return $this->persistAfterResponse($attributes, $tags, $reviewQueues);
+            return $this->persistAfterResponse($attributes, $tags, $reviewQueues, $judges);
         }
 
-        return $this->persistSync($attributes, $tags, $reviewQueues);
+        return $this->persistSync($attributes, $tags, $reviewQueues, $judges);
     }
 
     /**
@@ -238,12 +241,13 @@ class RequestPersister
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues  Review queues to put the call's trace in
+     * @param  list<string>  $judges  Judges that grade the call
      */
-    protected function persistSync(array $attributes, array $tags, array $reviewQueues = []): SpectraRequest
+    protected function persistSync(array $attributes, array $tags, array $reviewQueues = [], array $judges = []): SpectraRequest
     {
         // A synchronous write is never retried, so only a polled job (named by
         // its response id) can already have a row.
-        return $this->writer->write($attributes, $tags, reviewQueues: $reviewQueues, mayExist: filled($attributes['response_id'] ?? null));
+        return $this->writer->write($attributes, $tags, reviewQueues: $reviewQueues, mayExist: filled($attributes['response_id'] ?? null), judges: $judges);
     }
 
     /**
@@ -252,10 +256,11 @@ class RequestPersister
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues  Review queues to put the call's trace in
+     * @param  list<string>  $judges  Judges that grade the call
      */
-    protected function persistViaQueue(array $attributes, array $tags, array $reviewQueues = []): SpectraRequest
+    protected function persistViaQueue(array $attributes, array $tags, array $reviewQueues = [], array $judges = []): SpectraRequest
     {
-        $job = new PersistSpectraRequestJob($attributes, $tags, $reviewQueues);
+        $job = new PersistSpectraRequestJob($attributes, $tags, $reviewQueues, $judges);
 
         $this->dispatchOnSpectraQueue($job);
 
@@ -268,10 +273,11 @@ class RequestPersister
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues  Review queues to put the call's trace in
+     * @param  list<string>  $judges  Judges that grade the call
      */
-    protected function persistAfterResponse(array $attributes, array $tags, array $reviewQueues = []): SpectraRequest
+    protected function persistAfterResponse(array $attributes, array $tags, array $reviewQueues = [], array $judges = []): SpectraRequest
     {
-        $this->afterResponse(new PersistSpectraRequestJob($attributes, $tags, $reviewQueues));
+        $this->afterResponse(new PersistSpectraRequestJob($attributes, $tags, $reviewQueues, $judges));
 
         return (new SpectraRequest)->forceFill($attributes);
     }

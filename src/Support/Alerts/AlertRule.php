@@ -11,7 +11,7 @@ use Spectra\Support\Value;
 /**
  * One rule from `spectra.alerts.rules`: a metric, a threshold it must stay
  * above or below, the window it is measured over, and optionally the provider
- * and model it watches.
+ * and model it watches. A `score` rule names the score it averages instead.
  */
 readonly class AlertRule
 {
@@ -27,6 +27,7 @@ readonly class AlertRule
         public int $minRequests = 10,
         public ?string $provider = null,
         public ?string $model = null,
+        public ?string $score = null,
     ) {}
 
     /**
@@ -47,6 +48,13 @@ readonly class AlertRule
         $threshold = $config['above'] ?? $config['below'];
         throw_unless(is_numeric($threshold), InvalidArgumentException::class, "The Spectra alert [{$name}] needs a numeric threshold.");
 
+        $score = Value::stringOrNull($config['score'] ?? null);
+
+        throw_if($metric === AlertMetric::Score && blank($score), InvalidArgumentException::class, "The Spectra alert [{$name}] needs a `score`: the name of the score to watch.");
+        throw_if($metric !== AlertMetric::Score && $score !== null, InvalidArgumentException::class, "The Spectra alert [{$name}] names a `score`, which only the score metric reads.");
+        // A score can belong to a whole trace, or a conversation, which has no one provider or model.
+        throw_if($metric === AlertMetric::Score && (isset($config['provider']) || isset($config['model'])), InvalidArgumentException::class, "The Spectra alert [{$name}] watches a score, which can't be narrowed to a provider or model.");
+
         return new self(
             name: $name,
             metric: $metric,
@@ -56,6 +64,7 @@ readonly class AlertRule
             minRequests: max(1, Value::int($config['min_requests'] ?? 10)),
             provider: isset($config['provider']) ? Value::string($config['provider']) : null,
             model: isset($config['model']) ? Value::string($config['model']) : null,
+            score: $score,
         );
     }
 
@@ -68,13 +77,21 @@ readonly class AlertRule
     }
 
     /**
+     * Get what the rule watches: the metric, and the name of its score.
+     */
+    public function label(): string
+    {
+        return $this->score === null ? $this->metric->label() : "{$this->metric->label()} [{$this->score}]";
+    }
+
+    /**
      * Get the rule as a sentence: "Error rate above 10% over 15 minutes (openai)".
      */
     public function describe(): string
     {
         $scope = collect([$this->provider, $this->model])->filter()->implode(' / ');
         $direction = $this->above ? 'above' : 'below';
-        $sentence = "{$this->metric->label()} {$direction} {$this->metric->format($this->threshold)} over {$this->window()}";
+        $sentence = "{$this->label()} {$direction} {$this->metric->format($this->threshold)} over {$this->window()}";
 
         return filled($scope) ? "{$sentence} ({$scope})" : $sentence;
     }

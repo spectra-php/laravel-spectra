@@ -24,18 +24,28 @@ class PersistSpectraRequestJob implements ShouldQueue
     public array $reviewQueues = [];
 
     /**
+     * Judges that grade the call. Not promoted, for the same reason.
+     *
+     * @var list<string>
+     */
+    public array $judges = [];
+
+    /**
      * Create a new persist request job instance.
      *
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues
+     * @param  list<string>  $judges
      */
     public function __construct(
         public readonly array $attributes,
         public readonly array $tags,
         array $reviewQueues = [],
+        array $judges = [],
     ) {
         $this->reviewQueues = [...$reviewQueues];
+        $this->judges = [...$judges];
     }
 
     /**
@@ -43,6 +53,6 @@ class PersistSpectraRequestJob implements ShouldQueue
      */
     public function handle(RequestWriter $writer): void
     {
-        $writer->write($this->attributes, $this->tags, reviewQueues: $this->reviewQueues);
+        $writer->write($this->attributes, $this->tags, reviewQueues: $this->reviewQueues, judges: $this->judges);
     }
 }

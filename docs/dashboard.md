@@ -162,6 +162,8 @@ The Evals screen lists each [evaluation](/evaluations) with its latest runs and 
 
 <img class="screenshot" src="/images/dashboard/eval-run.png" alt="An evaluation run, example by example" />
 
+When the app has [judges](/judges), a card above the evaluations lists them, with what each spent today and why it isn't grading, if it isn't.
+
 Pick an earlier run in **Compare with** to see how each score moved, with the earlier run's output and scores under each example. **Changed only** hides the examples whose output and scores stayed the same:
 
 <img class="screenshot" src="/images/dashboard/eval-compare.png" alt="A run compared with an earlier one" />

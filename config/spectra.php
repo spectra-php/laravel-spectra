@@ -459,6 +459,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Judges
+    |--------------------------------------------------------------------------
+    |
+    | Models that grade the answers your app gives, and save each grade as a
+    | score. A judge sends the user's message and the reply to its provider,
+    | and you pay for it. `sample` is the share of traces it grades, 0 for
+    | only `php artisan spectra:judge`; `daily_limit` is in cents.
+    |
+    | Docs: https://spectraphp.com/judges
+    |
+    */
+
+    'judges' => [
+        // 'support-quality' => [
+        //     'provider' => 'openai',
+        //     'model' => 'gpt-5.4-mini',
+        //     'question' => 'Does the reply answer the question politely?',
+        //     'score' => ['name' => 'helpful', 'type' => 'boolean'],
+        //     'sample' => 0.05,
+        //     'filter' => ['prompt_name' => 'support-answer'],
+        //     'daily_limit' => 100,
+        // ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Watchers
     |--------------------------------------------------------------------------
     |

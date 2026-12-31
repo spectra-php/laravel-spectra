@@ -4,10 +4,14 @@ All notable changes to `laravel-spectra` will be documented in this file.
 
 ## v5.0.0 - Unreleased
 
-Spectra 5.0 reads its prices from GitHub once a day, so you bill with a new price without updating the package. It needs Laravel 13.5 and PHP 8.3, and its config file is a third of the length it was. See the [upgrade guide](https://spectraphp.com/upgrade#from-4x-to-5).
+Spectra 5.0 reads its prices from GitHub once a day, so you bill with a new price without updating the package, and can have a model grade your live answers. It needs Laravel 13.5 and PHP 8.3, and its config file is a third of the length it was. See the [upgrade guide](https://spectraphp.com/upgrade#from-4x-to-5).
 
 #### Added
 
+- Judges: a model can grade a share of your live answers. Add one under `judges` in `config/spectra.php` with a question, a score, a filter and a daily limit in cents, and each grade is saved as a score on the call with the model's reason. It runs on your queue, and its calls have a trace of their own and count towards no one's budget. No judge is on until you add one. See [Judges](https://spectraphp.com/judges)
+- `spectra:judge` has a judge grade recent answers, to try its question first (`--preview`) or to grade answers from before you added it
+- Dashboard: the Evals screen lists your judges with what each spent today, and why one isn't grading
+- Alerts: the `score` metric watches the average of a score, so you hear when answers get worse. The webhook has a `score` field with its name
 - Pricing: the latest reviewed catalog is read from `costs.catalog.url` (`SPECTRA_PRICING_URL`), by default the one in Spectra's repository, and kept in your cache for 24 hours (in a store that outlives a request: nothing is downloaded with the `array` or `null` store). It is downloaded after a response is sent, so no web request waits for it. Set `SPECTRA_PRICING_URL_TTL=0` to ask the URL each time the prices are loaded, or `SPECTRA_PRICING_URL=` to turn the download off. When GitHub is down, Spectra bills with the last copy, or with the catalog bundled with the package
 - Testing: every Spectra model has a factory, such as `SpectraScore::factory()` and `SpectraBudget::factory()`. Only `SpectraRequest` had one
 - `spectra:pricing-fetch` downloads the latest prices now

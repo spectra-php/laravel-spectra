@@ -37,6 +37,7 @@ The rest of these docs use a handful of words from AI observability. Each has it
 | **Budget** | A spending or usage limit for one user, team or any other model, checked before a call runs. See [Budgets](/budgets). |
 | **Alert** | A rule over your whole traffic, such as "more than 10% of calls failed in the last 15 minutes", that notifies you when it is broken. See [Alerts](/alerts). |
 | **Score** | A grade on an answer: a user's thumbs up, a model's rating, a reviewer's label. Cost says what you paid; a score says whether it was worth it. See [Scores](/scores). |
+| **Judge** | A second model that reads a share of your live answers and grades each one with a question you write. See [Judges](/judges). |
 | **Prompt version** | The name and version of the prompt template a call used, so the dashboard can compare versions. See [Prompts](/prompts). |
 | **Tool** | A function the model asked your code to run, such as looking up an order, drawn as a step in the trace. See [Tools](/tools). |
 | **Annotation queue** | A review queue: traces waiting for a person on your team to read and grade. See [Annotation Queues](/annotations). |
@@ -60,8 +61,8 @@ You can add more providers by creating a custom provider class. See [Custom Prov
 - **Every kind of model.** Text, embeddings, image generation, video generation, text-to-speech and speech-to-text, across all major providers.
 - **Cost calculation.** A built-in price list that knows how each model bills: per token (with separate prices for cached prompts, reasoning, audio and images), per image, per megapixel, per video, per minute, per second, per character, per page or per request. Models can have several pricing tiers (standard, batch, flex, priority, fast, ultrafast), long-context prices and dated prices. Catalogs can also use other currencies.
 - **Budgets.** Set cost, token and request-count limits per user, team or any Eloquent model. Enforce them with middleware that blocks requests (hard limit) or only fires warning events (soft limit).
-- **Alerts.** Rules over error rate, latency, spend and volume, checked on a schedule and sent by email, Slack or webhook.
-- **Quality, not only cost.** Scores from users, models and reviewers, prompt versions compared side by side, review queues for your team, and evaluations that grade your AI code over a dataset.
+- **Alerts.** Rules over error rate, latency, spend, volume and scores, checked on a schedule and sent by email, Slack or webhook.
+- **Quality, not only cost.** Scores from users, models and reviewers, judges that grade a share of your live answers, prompt versions compared side by side, review queues for your team, and evaluations that grade your AI code over a dataset.
 - **Real-time dashboard.** A built-in [dashboard](/dashboard) for exploring requests, traces and conversations, analyzing costs, and viewing per-user analytics.
 - **Streaming support.** Streamed responses are tracked as your code reads them, with the time to the first token and full token counts. This includes streamed image generation through OpenAI's Responses API.
 - **Media persistence.** Download generated images and videos to any Laravel filesystem disk before the provider URLs expire.

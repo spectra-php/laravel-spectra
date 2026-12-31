@@ -10,6 +10,7 @@ use Spectra\Data\PlaygroundCall;
 use Spectra\Data\Responses\PlaygroundCallResponse;
 use Spectra\Data\Responses\PlaygroundRunResponse;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Chat\ProviderChatClient;
 use Spectra\Support\MessageTextExtractor;
 use Spectra\Support\Playground\PlaygroundClient;
 use Spectra\Support\Pricing\PricingLookup;
@@ -28,6 +29,7 @@ class GetPlaygroundCall
      */
     public function __construct(
         private readonly PlaygroundClient $client,
+        private readonly ProviderChatClient $chat,
         private readonly MessageTextExtractor $textExtractor,
         private readonly PricingLookup $pricingLookup,
         private readonly GetPlaygroundRuns $getPlaygroundRuns,
@@ -38,7 +40,7 @@ class GetPlaygroundCall
      */
     public function __invoke(SpectraRequest $call): PlaygroundCallResponse
     {
-        $body = is_array($call->request) ? $this->client->prepareBody($call->provider, $call->request) : null;
+        $body = is_array($call->request) ? $this->chat->prepareBody($call->provider, $call->request) : null;
         $saved = ($this->getPlaygroundRuns)($this->client->sourceOf($call) ?? $call->id, $this->client->sessionOf($call));
 
         return new PlaygroundCallResponse(
@@ -48,7 +50,7 @@ class GetPlaygroundCall
             body: $body,
             model: $this->client->modelOf($call),
             models: $this->pricingLookup->textModels($call->provider),
-            base_url: $this->client->baseUrl($call->provider),
+            base_url: $this->chat->baseUrl($call->provider),
             notices: $this->notices($call),
             unavailable_reason: $this->client->unavailableReason($call),
             runs: array_values(array_filter($saved['runs'], fn (PlaygroundRunResponse $run): bool => $run->request_id !== $call->id)),
