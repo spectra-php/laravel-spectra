@@ -7,6 +7,7 @@ namespace Spectra\Providers\Google\Streaming;
 use Spectra\Providers\Google\GeminiUsage;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Reads a streamed Gemini response: `:streamGenerateContent?alt=sse` events
@@ -28,7 +29,7 @@ class GenerateContentStreaming extends StreamHandler
      */
     public function text(array $data): ?string
     {
-        $parts = $data['candidates'][0]['content']['parts'] ?? null;
+        $parts = Value::get($data, 'candidates', 0, 'content', 'parts');
 
         if (! is_array($parts)) {
             return null;
@@ -75,7 +76,7 @@ class GenerateContentStreaming extends StreamHandler
             return $currentUsage;
         }
 
-        $usage = array_replace($currentUsage, GeminiUsage::tokens($data['usageMetadata'])->toUsageArray());
+        $usage = array_replace($currentUsage, GeminiUsage::tokens(Value::map($data['usageMetadata']))->toUsageArray());
         $tier = GeminiUsage::pricingTier($data['usageMetadata']['serviceTier'] ?? $data['serviceTier'] ?? null);
 
         if ($tier !== null) {
@@ -94,7 +95,7 @@ class GenerateContentStreaming extends StreamHandler
      */
     public function finishReason(array $data): ?string
     {
-        return $data['candidates'][0]['finishReason'] ?? null;
+        return Value::stringOrNull(Value::get($data, 'candidates', 0, 'finishReason'));
     }
 
     /**
@@ -109,8 +110,8 @@ class GenerateContentStreaming extends StreamHandler
     {
         if (isset($data['modelVersion']) || isset($data['responseId'])) {
             return [
-                'model' => $data['modelVersion'] ?? null,
-                'id' => $data['responseId'] ?? null,
+                'model' => Value::stringOrNull($data['modelVersion'] ?? null),
+                'id' => Value::stringOrNull($data['responseId'] ?? null),
             ];
         }
 

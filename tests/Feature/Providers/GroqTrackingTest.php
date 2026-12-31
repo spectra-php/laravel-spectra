@@ -9,7 +9,7 @@ use Spectra\Models\SpectraRequest;
  * A Groq chat response recorded through Spectra::track(), where the handler
  * is picked by the response shape, with its model, tokens and cost.
  */
-it('records a tracked groq chat response with its model, tokens and cost', function () {
+it('records a tracked groq chat response with its model, tokens and cost', function (): void {
     $response = $this->loadMockResponse('groq/chat.json');
 
     Spectra::track('groq', 'llama-3.3-70b-versatile', fn () => $response);

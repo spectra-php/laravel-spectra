@@ -6,6 +6,7 @@ namespace Spectra\Data;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * One provider's usage for a trackable: requests, tokens, media and audio
@@ -35,15 +36,15 @@ readonly class UsageByProvider extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): UsageByProvider => new self(
             provider: $item->provider,
-            requests: $item->requests,
-            tokens: $item->tokens_sum,
-            images: $item->images_sum,
-            videos: $item->videos_sum,
-            tts_characters: $item->tts_characters_sum,
-            audio_duration: $item->audio_duration_sum,
-            cost: $item->cost,
+            requests: Value::int($item->requests),
+            tokens: Value::int($item->tokens_sum),
+            images: Value::int($item->images_sum),
+            videos: Value::int($item->videos_sum),
+            tts_characters: Value::int($item->tts_characters_sum),
+            audio_duration: Value::float($item->audio_duration_sum),
+            cost: Value::float($item->cost),
         ));
     }
 }

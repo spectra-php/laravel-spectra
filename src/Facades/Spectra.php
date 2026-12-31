@@ -97,12 +97,10 @@ class Spectra extends Facade
 
     /**
      * Swap Spectra for a fake that records tracked calls instead of storing them.
-     *
-     * @param  array<string, mixed>  $responses
      */
-    public static function fake(array $responses = []): SpectraFake
+    public static function fake(): SpectraFake
     {
-        static::swap($fake = new SpectraFake($responses));
+        static::swap($fake = new SpectraFake);
 
         return $fake;
     }

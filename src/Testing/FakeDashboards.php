@@ -44,7 +44,7 @@ class FakeDashboards extends Dashboards
     ): SpectraDashboard {
         $attributes = $this->attributes($name, $trackable, $trackableId, $widgets, $period, $active, $sections, $showMessages);
 
-        $existing = collect($this->dashboards)->first(fn (SpectraDashboard $dashboard) => $dashboard->name === $attributes['name']
+        $existing = collect($this->dashboards)->first(fn (SpectraDashboard $dashboard): bool => $dashboard->name === $attributes['name']
             && $dashboard->trackable_type === $attributes['trackable_type']
             && $dashboard->trackable_id === $attributes['trackable_id']);
 
@@ -86,7 +86,7 @@ class FakeDashboards extends Dashboards
         [$type, $id] = $this->target($trackable, $trackableId);
 
         return $dashboards
-            ->filter(fn (SpectraDashboard $dashboard) => $dashboard->trackable_type === $type
+            ->filter(fn (SpectraDashboard $dashboard): bool => $dashboard->trackable_type === $type
                 && ($id === null || $dashboard->trackable_id === $id))
             ->values();
     }

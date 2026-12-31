@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 use Spectra\Actions\Maintenance\GroupErrors;
@@ -16,12 +18,10 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * failures are grouped as they are saved.
  */
 #[AsCommand(name: 'spectra:group-errors')]
+#[Description(description: 'Group failed calls saved before the error fingerprint migration')]
+#[Signature(signature: 'spectra:group-errors')]
 class GroupErrorsCommand extends Command
 {
-    protected $signature = 'spectra:group-errors';
-
-    protected $description = 'Group failed calls saved before the error fingerprint migration';
-
     /**
      * Fingerprint the failed calls that have none yet.
      */

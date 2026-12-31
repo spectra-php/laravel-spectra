@@ -22,12 +22,12 @@ class DeleteTrackableBudgetController extends BaseApiController
     {
         abort_unless(BudgetAccess::allowed(), 403);
 
-        $type = $request->input('type');
+        $request->validate(['type' => ['required', 'string', 'max:255']]);
 
-        abort_unless(is_string($type) && filled($type), 400, 'Missing type parameter.');
+        $type = $request->string('type')->toString();
 
         $budgets->remove($type, $id);
 
-        return new JsonResponse(['deleted' => true]);
+        return response()->json(['deleted' => true]);
     }
 }

@@ -21,7 +21,7 @@ return new class extends Migration
             return;
         }
 
-        $schema->table('spectra_requests', function (Blueprint $table) {
+        $schema->table('spectra_requests', function (Blueprint $table): void {
             $table->dateTime('started_at', 3)->nullable()->after('created_at');
             $table->string('origin')->nullable()->after('request_source');
 
@@ -31,7 +31,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::connection($this->getConnection())->table('spectra_requests', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->table('spectra_requests', function (Blueprint $table): void {
             $table->dropIndex(['trace_id', 'started_at']);
             $table->dropColumn(['started_at', 'origin']);
         });

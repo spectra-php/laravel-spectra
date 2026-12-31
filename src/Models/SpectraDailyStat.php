@@ -5,16 +5,25 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\HasBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
 use RuntimeException;
+use Spectra\Database\Factories\SpectraDailyStatFactory;
 use Spectra\Support\Query\DailyStatUpsert;
+use Spectra\Support\Query\ProviderModelBuilder;
 use Spectra\Support\Query\RollupSchema;
+use Spectra\Support\Value;
 
 /**
  * One day's pre-aggregated usage for a provider, model and model type,
@@ -68,11 +77,20 @@ use Spectra\Support\Query\RollupSchema;
  * @property-read mixed $total_prompt_tokens
  * @property-read mixed $total_completion_tokens
  */
+#[Guarded(['id'])]
+#[UseFactory(factoryClass: SpectraDailyStatFactory::class)]
 class SpectraDailyStat extends Model
 {
+    /** @use HasBuilder<ProviderModelBuilder<static>> */
+    use HasBuilder;
+
+    /** @use HasFactory<SpectraDailyStatFactory> */
+    use HasFactory;
+
     use HasUuids;
 
-    protected $guarded = [];
+    /** The query builder with the provider() and model() filters; a property, because a subclass doesn't inherit #[UseEloquentBuilder] on Laravel 13.5. */
+    protected static string $builder = ProviderModelBuilder::class;
 
     /**
      * Get the attributes that should be cast.
@@ -108,7 +126,7 @@ class SpectraDailyStat extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 
     /**
@@ -123,34 +141,36 @@ class SpectraDailyStat extends Model
 
     /**
      * Get the day's average latency per successful request, or null when none succeeded.
+     *
+     * @return Attribute<float|null, never>
      */
-    public function getAvgLatencyMsAttribute(): ?float
+    protected function avgLatencyMs(): Attribute
     {
-        if ($this->successful_count === 0) {
-            return null;
-        }
-
-        return round($this->total_latency_ms / $this->successful_count, 2);
+        return Attribute::get(fn (): ?float => $this->successful_count === 0
+            ? null
+            : round($this->total_latency_ms / $this->successful_count, 2));
     }
 
     /**
      * Get the percentage of the day's requests that succeeded.
+     *
+     * @return Attribute<float, never>
      */
-    public function getSuccessRateAttribute(): float
+    protected function successRate(): Attribute
     {
-        if ($this->request_count === 0) {
-            return 0.0;
-        }
-
-        return round(($this->successful_count / $this->request_count) * 100, 2);
+        return Attribute::get(fn (): float => $this->request_count === 0
+            ? 0.0
+            : round(($this->successful_count / $this->request_count) * 100, 2));
     }
 
     /**
      * Get the day's total cost in dollars, from the stored cents.
+     *
+     * @return Attribute<float, never>
      */
-    public function getTotalCostInDollarsAttribute(): float
+    protected function totalCostInDollars(): Attribute
     {
-        return $this->total_cost_in_cents / 100;
+        return Attribute::get(fn (): float => $this->total_cost_in_cents / 100);
     }
 
     /**
@@ -159,7 +179,8 @@ class SpectraDailyStat extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeDateRange(Builder $query, CarbonInterface|string $start, CarbonInterface|string $end): Builder
+    #[Scope]
+    protected function dateRange(Builder $query, CarbonInterface|string $start, CarbonInterface|string $end): Builder
     {
         // Compare calendar dates: SQLite stores the date cast as
         // "Y-m-d 00:00:00", so a "Y-m-d" end bound would drop the end day.
@@ -169,38 +190,17 @@ class SpectraDailyStat extends Model
     }
 
     /**
-     * Scope the query to one provider's stats.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeProvider(Builder $query, string $provider): Builder
-    {
-        return $query->where('provider', $provider);
-    }
-
-    /**
-     * Scope the query to one model's stats.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeModel(Builder $query, string $model): Builder
-    {
-        return $query->where('model', $model);
-    }
-
-    /**
      * Scope the query to the stats of one trackable model.
      *
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeForTrackable(Builder $query, Model $trackable): Builder
+    #[Scope]
+    protected function forTrackable(Builder $query, Model $trackable): Builder
     {
         // Bound as a string, so MySQL can use the index on the string column.
         return $query->where('trackable_type', $trackable->getMorphClass())
-            ->where('trackable_id', (string) $trackable->getKey());
+            ->where('trackable_id', Value::string($trackable->getKey()));
     }
 
     /**
@@ -209,7 +209,8 @@ class SpectraDailyStat extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeGlobal(Builder $query): Builder
+    #[Scope]
+    protected function global(Builder $query): Builder
     {
         return $query->whereNull('trackable_type');
     }
@@ -220,7 +221,8 @@ class SpectraDailyStat extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeModelType(Builder $query, string $modelType): Builder
+    #[Scope]
+    protected function modelType(Builder $query, string $modelType): Builder
     {
         return $query->where('model_type', $modelType);
     }
@@ -304,8 +306,8 @@ class SpectraDailyStat extends Model
         // Rounded to the column's precision first: a retried or repeated write
         // has nothing to add, and float noise must not lock the row for that.
         $increments = Arr::where(
-            Arr::map($increments, fn (int|float $value) => is_float($value) ? round($value, 6) : $value),
-            fn (int|float $value) => $value != 0,
+            Arr::map($increments, fn (int|float $value): float|int => is_float($value) ? round($value, 6) : $value),
+            fn (int|float $value): bool => $value != 0,
         );
 
         if ($increments === [] && $latencyMs === null) {
@@ -315,8 +317,8 @@ class SpectraDailyStat extends Model
         $trackableIdString = $trackableId !== null ? (string) $trackableId : null;
         $latencyMs = $latencyMs !== null ? max(0, $latencyMs) : null;
 
-        $hasKey = app(RollupSchema::class)->hasStatKey();
-        $upsert = app(DailyStatUpsert::class);
+        $hasKey = resolve(RollupSchema::class)->hasStatKey();
+        $upsert = resolve(DailyStatUpsert::class);
 
         if (! $hasKey) {
             unset($increments['latency_samples']);
@@ -350,7 +352,7 @@ class SpectraDailyStat extends Model
 
         if ($stat === null) {
             try {
-                $stat = static::query()->create([
+                $stat = static::query()->forceCreate([
                     'date' => $date,
                     'provider' => $provider,
                     'model' => $model,
@@ -408,7 +410,7 @@ class SpectraDailyStat extends Model
         }
 
         // A tracked call has a row of its own and is in the global row: read one or the other.
-        $trackable ? $query->forTrackable($trackable) : $query->global();
+        $trackable instanceof Model ? $query->forTrackable($trackable) : $query->global();
 
         if ($modelType !== null) {
             $query->modelType($modelType);
@@ -436,19 +438,19 @@ class SpectraDailyStat extends Model
             MAX(max_latency_ms) as max_latency_ms
         ')->first();
 
-        $totalRequests = (int) ($stats->total_requests ?? 0);
-        $successfulRequests = (int) ($stats->successful_requests ?? 0);
+        $totalRequests = Value::int($stats->total_requests ?? 0);
+        $successfulRequests = Value::int($stats->successful_requests ?? 0);
         $totalLatencyMs = $stats->total_latency_ms ?? 0;
 
         return [
             'total_requests' => $totalRequests,
             'successful_requests' => $successfulRequests,
-            'failed_requests' => (int) ($stats->failed_requests ?? 0),
+            'failed_requests' => Value::int($stats->failed_requests ?? 0),
             'success_rate' => $totalRequests > 0
                 ? round(($successfulRequests / $totalRequests) * 100, 2)
                 : 0,
-            'total_prompt_tokens' => (int) ($stats->total_prompt_tokens ?? 0),
-            'total_completion_tokens' => (int) ($stats->total_completion_tokens ?? 0),
+            'total_prompt_tokens' => Value::int($stats->total_prompt_tokens ?? 0),
+            'total_completion_tokens' => Value::int($stats->total_completion_tokens ?? 0),
             'total_tokens' => $stats->total_tokens ?? 0,
             'total_images' => $stats->total_images ?? 0,
             'total_videos' => $stats->total_videos ?? 0,
@@ -481,7 +483,7 @@ class SpectraDailyStat extends Model
     ): array {
         $query = static::query()
             ->dateRange($start, $end)
-            ->selectRaw('date')
+            ->select('date')
             ->selectRaw('SUM(request_count) as requests')
             ->selectRaw('SUM(successful_count) as successful')
             ->selectRaw('SUM(failed_count) as failed')
@@ -495,17 +497,17 @@ class SpectraDailyStat extends Model
         }
 
         // A tracked call has a row of its own and is in the global row: read one or the other.
-        $trackable ? $query->forTrackable($trackable) : $query->global();
+        $trackable instanceof Model ? $query->forTrackable($trackable) : $query->global();
 
-        return $query->get()->map(fn (self $row) => [
+        return $query->get()->map(fn (self $row): array => [
             'date' => $row->date->format('Y-m-d'),
-            'requests' => (int) $row->requests,
-            'successful' => (int) $row->successful,
-            'failed' => (int) $row->failed,
-            'tokens' => (int) $row->tokens,
-            'cost_cents' => (float) $row->cost,
-            'cost' => (float) $row->cost / 100,
-        ])->toArray();
+            'requests' => Value::int($row->requests),
+            'successful' => Value::int($row->successful),
+            'failed' => Value::int($row->failed),
+            'tokens' => Value::int($row->tokens),
+            'cost_cents' => Value::float($row->cost),
+            'cost' => Value::float($row->cost) / 100,
+        ])->all();
     }
 
     /**
@@ -520,7 +522,7 @@ class SpectraDailyStat extends Model
     ): array {
         $query = static::query()
             ->dateRange($start, $end)
-            ->selectRaw('provider')
+            ->select('provider')
             ->selectRaw('SUM(request_count) as requests')
             ->selectRaw('SUM(total_tokens) as tokens')
             ->selectRaw('SUM(total_cost_in_cents) as cost')
@@ -528,15 +530,15 @@ class SpectraDailyStat extends Model
             ->orderByDesc('requests');
 
         // A tracked call has a row of its own and is in the global row: read one or the other.
-        $trackable ? $query->forTrackable($trackable) : $query->global();
+        $trackable instanceof Model ? $query->forTrackable($trackable) : $query->global();
 
-        return $query->get()->map(fn (self $row) => [
+        return $query->get()->map(fn (self $row): array => [
             'provider' => $row->provider,
-            'requests' => (int) $row->requests,
-            'tokens' => (int) $row->tokens,
-            'cost_cents' => (float) $row->cost,
-            'cost' => (float) $row->cost / 100,
-        ])->toArray();
+            'requests' => Value::int($row->requests),
+            'tokens' => Value::int($row->tokens),
+            'cost_cents' => Value::float($row->cost),
+            'cost' => Value::float($row->cost) / 100,
+        ])->all();
     }
 
     /**
@@ -552,7 +554,7 @@ class SpectraDailyStat extends Model
     ): array {
         $query = static::query()
             ->dateRange($start, $end)
-            ->selectRaw('provider, model')
+            ->select('provider', 'model')
             ->selectRaw('SUM(request_count) as requests')
             ->selectRaw('SUM(total_tokens) as tokens')
             ->selectRaw('SUM(total_cost_in_cents) as cost')
@@ -564,15 +566,15 @@ class SpectraDailyStat extends Model
         }
 
         // A tracked call has a row of its own and is in the global row: read one or the other.
-        $trackable ? $query->forTrackable($trackable) : $query->global();
+        $trackable instanceof Model ? $query->forTrackable($trackable) : $query->global();
 
-        return $query->get()->map(fn (self $row) => [
+        return $query->get()->map(fn (self $row): array => [
             'provider' => $row->provider,
             'model' => $row->model,
-            'requests' => (int) $row->requests,
-            'tokens' => (int) $row->tokens,
-            'cost_cents' => (float) $row->cost,
-            'cost' => (float) $row->cost / 100,
-        ])->toArray();
+            'requests' => Value::int($row->requests),
+            'tokens' => Value::int($row->tokens),
+            'cost_cents' => Value::float($row->cost),
+            'cost' => Value::float($row->cost) / 100,
+        ])->all();
     }
 }

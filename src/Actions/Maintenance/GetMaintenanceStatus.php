@@ -13,6 +13,7 @@ use Spectra\Support\Maintenance\MaintenanceAccess;
 use Spectra\Support\Maintenance\MaintenanceHistory;
 use Spectra\Support\Maintenance\TableSize;
 use Spectra\Support\Tracking\RecordingSwitch;
+use Spectra\Support\Value;
 
 /**
  * Everything the maintenance screen shows: access, recording state, stored
@@ -44,7 +45,7 @@ class GetMaintenanceStatus
                 'requests' => $this->tableSize->rows(new SpectraRequest),
                 'spans' => PruneEntries::spansTableExists() ? $this->tableSize->rows(new SpectraSpan) : 0,
                 'daily_stats' => $this->tableSize->rows(new SpectraDailyStat),
-                'oldest_request_at' => $oldest === null ? null : Date::parse($oldest)->toIso8601String(),
+                'oldest_request_at' => $oldest === null ? null : Date::parse(Value::string($oldest))->toIso8601String(),
             ],
             preview: ($this->previewPrune)($hours, $statsDays),
             last_prune: MaintenanceHistory::last(MaintenanceHistory::PRUNE),

@@ -29,7 +29,7 @@ class CapitalsEval extends Evaluation
     {
         $answer = self::ANSWERS[$input['country']] ?? throw new RuntimeException("No capital for {$input['country']}");
 
-        return Spectra::track('openai', 'gpt-4o', fn () => [
+        return Spectra::track('openai', 'gpt-4o', fn (): array => [
             'choices' => [['message' => ['content' => $answer]]],
             'usage' => ['prompt_tokens' => 20, 'completion_tokens' => 2],
         ]) ? $answer : null;
@@ -41,7 +41,7 @@ class CapitalsEval extends Evaluation
             'correct' => new ExactMatch,
             'mentions_expected' => new Contains,
             'length' => strlen(...),
-            'broken' => fn () => throw new RuntimeException('Scorer bug'),
+            'broken' => fn (): never => throw new RuntimeException('Scorer bug'),
         ];
     }
 }

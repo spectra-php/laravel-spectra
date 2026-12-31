@@ -9,7 +9,7 @@ use Spectra\Support\Tracking\RequestDataFilter;
  * system prompt and tool definitions from the stored request body, and
  * inline files are always replaced by a placeholder.
  */
-it('removes the system prompt wherever the provider puts it', function (array $body, array $expected) {
+it('removes the system prompt wherever the provider puts it', function (array $body, array $expected): void {
     expect((new RequestDataFilter)->withoutSystemPrompts($body))->toBe($expected);
 })->with([
     'anthropic system key' => [
@@ -34,13 +34,13 @@ it('removes the system prompt wherever the provider puts it', function (array $b
     ],
 ]);
 
-it('removes tool and legacy function definitions', function () {
+it('removes tool and legacy function definitions', function (): void {
     $body = ['model' => 'gpt-4o', 'tools' => [['type' => 'function']], 'functions' => [['name' => 'f']], 'tool_choice' => 'auto'];
 
     expect((new RequestDataFilter)->withoutTools($body))->toBe(['model' => 'gpt-4o', 'tool_choice' => 'auto']);
 });
 
-it('replaces inline files anywhere in the body and leaves other strings alone', function () {
+it('replaces inline files anywhere in the body and leaves other strings alone', function (): void {
     $body = [
         'model' => 'gpt-4.1',
         'messages' => [['role' => 'user', 'content' => [

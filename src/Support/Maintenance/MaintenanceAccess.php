@@ -19,7 +19,7 @@ class MaintenanceAccess
      */
     public static function enabled(): bool
     {
-        return (bool) config('spectra.dashboard.maintenance', true);
+        return (bool) config('spectra.dashboard.maintenance', default: true);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Bus\PendingDispatch;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Log;
@@ -33,56 +34,56 @@ function runningInConsole(bool $console): void
     $property->setValue(app(), $console);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('queue.default', 'sync');
     RecordsOriginJob::$origins = [];
 });
 
-afterEach(function () {
-    runningInConsole(true);
+afterEach(function (): void {
+    runningInConsole(console: true);
 });
 
-it('names a call by the route pattern of the HTTP request', function () {
-    runningInConsole(false);
+it('names a call by the route pattern of the HTTP request', function (): void {
+    runningInConsole(console: false);
 
-    Route::post('/chats/{chat}', fn () => ['origin' => (new RequestContext)->origin]);
+    Route::post('/chats/{chat}', fn (): array => ['origin' => (new RequestContext)->origin]);
 
     $this->postJson('/chats/42?token=secret')
         ->assertOk()
         ->assertJson(['origin' => 'POST /chats/{chat}']);
 });
 
-it('names nothing for an HTTP request without a matched route', function () {
-    runningInConsole(false);
+it('names nothing for an HTTP request without a matched route', function (): void {
+    runningInConsole(console: false);
 
-    expect(app(TraceOrigin::class)->current())->toBeNull();
+    expect(resolve(TraceOrigin::class)->current())->toBeNull();
 });
 
-it('names a call by the queued job running it', function () {
+it('names a call by the queued job running it', function (): void {
     dispatch(new RecordsOriginJob);
 
     expect(RecordsOriginJob::$origins)->toBe([RecordsOriginJob::class])
-        ->and(app(TraceOrigin::class)->current())->toBeNull();
+        ->and(resolve(TraceOrigin::class)->current())->toBeNull();
 });
 
-it('names a call by the innermost job and returns to the outer one after it', function () {
+it('names a call by the innermost job and returns to the outer one after it', function (): void {
     dispatch(new RecordsOriginJob(OriginJobMode::Nested));
 
     expect(RecordsOriginJob::$origins)->toBe([RecordsOriginJob::class, RecordsOriginJob::class, RecordsOriginJob::class])
-        ->and(app(TraceOrigin::class)->current())->toBeNull();
+        ->and(resolve(TraceOrigin::class)->current())->toBeNull();
 });
 
-it('forgets a job that threw', function () {
-    expect(fn () => dispatch(new RecordsOriginJob(OriginJobMode::Fail)))->toThrow(RuntimeException::class)
+it('forgets a job that threw', function (): void {
+    expect(fn (): PendingDispatch => dispatch(new RecordsOriginJob(OriginJobMode::Fail)))->toThrow(RuntimeException::class)
 
         ->and(RecordsOriginJob::$origins)->toBe([RecordsOriginJob::class])
-        ->and(app(TraceOrigin::class)->current())->toBeNull();
+        ->and(resolve(TraceOrigin::class)->current())->toBeNull();
 });
 
-it('prefers the job over the HTTP request that runs it synchronously', function () {
-    runningInConsole(false);
+it('prefers the job over the HTTP request that runs it synchronously', function (): void {
+    runningInConsole(console: false);
 
-    Route::post('/summaries', function () {
+    Route::post('/summaries', function (): array {
         dispatch(new RecordsOriginJob);
 
         return ['origin' => (new RequestContext)->origin];
@@ -93,17 +94,17 @@ it('prefers the job over the HTTP request that runs it synchronously', function 
     expect(RecordsOriginJob::$origins)->toBe([RecordsOriginJob::class]);
 });
 
-it('names a call by the Artisan command the user ran', function () {
+it('names a call by the Artisan command the user ran', function (): void {
     // Laravel only reports command events outside unit tests (see WithConsoleEvents).
-    app(ConsoleKernel::class)->rerouteSymfonyCommandEvents();
+    resolve(ConsoleKernel::class)->rerouteSymfonyCommandEvents();
 
     $origins = [];
 
-    Artisan::command('spectra:inner-origin', function () use (&$origins) {
+    Artisan::command('spectra:inner-origin', function () use (&$origins): void {
         $origins[] = (new RequestContext)->origin;
     });
 
-    Artisan::command('spectra:outer-origin', function () use (&$origins) {
+    Artisan::command('spectra:outer-origin', function () use (&$origins): void {
         $origins[] = (new RequestContext)->origin;
         $this->call('spectra:inner-origin');
         $origins[] = (new RequestContext)->origin;
@@ -112,33 +113,33 @@ it('names a call by the Artisan command the user ran', function () {
     Artisan::call('spectra:outer-origin');
 
     expect($origins)->toBe(['artisan spectra:outer-origin', 'artisan spectra:outer-origin', 'artisan spectra:outer-origin'])
-        ->and(app(TraceOrigin::class)->current())->toBeNull();
+        ->and(resolve(TraceOrigin::class)->current())->toBeNull();
 });
 
-it('keeps an origin given to the context', function () {
-    app(TraceOrigin::class)->startCommand('reports:send');
+it('keeps an origin given to the context', function (): void {
+    resolve(TraceOrigin::class)->startCommand('reports:send');
 
     expect((new RequestContext(['origin' => 'nightly-digest']))->origin)->toBe('nightly-digest');
 });
 
-it('captures no origin when capture_origin is off', function () {
-    config()->set('spectra.tracking.capture_origin', false);
-    app(TraceOrigin::class)->startCommand('reports:send');
+it('captures no origin when capture_origin is off', function (): void {
+    config()->set('spectra.tracking.capture_origin', value: false);
+    resolve(TraceOrigin::class)->startCommand('reports:send');
 
     expect((new RequestContext)->origin)->toBeNull();
 });
 
-it('caps the origin at the column length', function () {
-    app(TraceOrigin::class)->startCommand(Str::repeat('a', 400));
+it('caps the origin at the column length', function (): void {
+    resolve(TraceOrigin::class)->startCommand(Str::repeat('a', 400));
 
-    expect(Str::length((string) app(TraceOrigin::class)->current()))->toBe(255);
+    expect(Str::length((string) resolve(TraceOrigin::class)->current()))->toBe(255);
 });
 
-it('stores the start time to the millisecond and the origin', function () {
+it('stores the start time to the millisecond and the origin', function (): void {
     // The call finishes a second after it starts: a latency of weeks would
     // overflow the latency_ms column on PostgreSQL and the row would not be saved.
     $this->travelTo(Date::parse('2026-11-03 10:15:31.400'));
-    app(TraceOrigin::class)->startCommand('reports:send');
+    resolve(TraceOrigin::class)->startCommand('reports:send');
 
     $context = new RequestContext([
         'provider' => 'openai',
@@ -147,7 +148,7 @@ it('stores the start time to the millisecond and the origin', function () {
     ]);
     $context->complete(['id' => 'resp-origin'], ['prompt_tokens' => 10, 'completion_tokens' => 5]);
 
-    app(RequestPersister::class)->persist($context);
+    resolve(RequestPersister::class)->persist($context);
 
     $row = SpectraRequest::query()->sole();
 
@@ -156,8 +157,8 @@ it('stores the start time to the millisecond and the origin', function () {
         ->and($row->origin)->toBe('artisan reports:send');
 });
 
-it('keeps the start time and origin of the call that started an async job', function () {
-    $writer = app(RequestWriter::class);
+it('keeps the start time and origin of the call that started an async job', function (): void {
+    $writer = resolve(RequestWriter::class);
 
     $writer->write([
         'provider' => 'openai',
@@ -185,19 +186,19 @@ it('keeps the start time and origin of the call that started an async job', func
         ->and($row->started_at?->format('H:i:s.v'))->toBe('10:00:00.250');
 });
 
-it('keeps recording calls before the app runs the trace columns migration', function () {
+it('keeps recording calls before the app runs the trace columns migration', function (): void {
     Log::spy();
 
     $migration = include __DIR__.'/../../../database/migrations/2026_11_03_000001_add_trace_timing_columns_to_spectra_tables.php';
     $migration->down();
 
-    app(TraceOrigin::class)->startCommand('reports:send');
+    resolve(TraceOrigin::class)->startCommand('reports:send');
 
     foreach (['resp-a', 'resp-b'] as $responseId) {
         $context = new RequestContext(['provider' => 'openai', 'model' => 'gpt-4o']);
         $context->complete(['id' => $responseId], ['prompt_tokens' => 10, 'completion_tokens' => 5]);
 
-        app(RequestPersister::class)->persist($context);
+        resolve(RequestPersister::class)->persist($context);
     }
 
     expect(SpectraRequest::query()->count())->toBe(2);
@@ -210,7 +211,7 @@ it('keeps recording calls before the app runs the trace columns migration', func
     expect(Schema::hasColumns('spectra_requests', ['started_at', 'origin']))->toBeTrue();
 });
 
-it('still reports insert errors that are not a missing trace column', function () {
-    expect(fn () => app(RequestWriter::class)->write(['provider' => 'openai']))
+it('still reports insert errors that are not a missing trace column', function (): void {
+    expect(fn () => resolve(RequestWriter::class)->write(['provider' => 'openai']))
         ->toThrow(QueryException::class);
 });

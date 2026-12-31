@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spectra\Database\Factories\SpectraSpanFactory;
 use Spectra\Enums\SpanKind;
 use Spectra\Enums\SpanStatus;
 use Spectra\Support\Casts\PreciseDateTime;
+use Spectra\Support\Value;
 
 /**
  * One step of a trace that is not an AI call: a block of code the app wraps
@@ -33,13 +39,15 @@ use Spectra\Support\Casts\PreciseDateTime;
  * @property string|null $error_message
  * @property array<string, mixed>|null $attributes
  */
+#[Guarded(['id'])]
+#[WithoutTimestamps]
+#[UseFactory(factoryClass: SpectraSpanFactory::class)]
 class SpectraSpan extends Model
 {
+    /** @use HasFactory<SpectraSpanFactory> */
+    use HasFactory;
+
     use HasUuids;
-
-    public $timestamps = false;
-
-    protected $guarded = [];
 
     /**
      * Get the attributes that should be cast.
@@ -50,7 +58,7 @@ class SpectraSpan extends Model
             'started_at' => PreciseDateTime::class,
             'ended_at' => PreciseDateTime::class,
             'duration_ms' => 'integer',
-            'attributes' => 'json',
+            'attributes' => 'array',
             'kind' => SpanKind::class,
             'status' => SpanStatus::class,
         ];
@@ -61,7 +69,7 @@ class SpectraSpan extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 
     /**

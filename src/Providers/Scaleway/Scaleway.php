@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\Scaleway;
 
+use Spectra\Contracts\Handler;
 use Spectra\Providers\Provider;
 use Spectra\Providers\Scaleway\Handlers\ChatHandler;
 use Spectra\Providers\Scaleway\Handlers\EmbeddingHandler;
@@ -36,14 +37,16 @@ class Scaleway extends Provider
 
     /**
      * Get the handlers for Scaleway embeddings, transcription, rerank and chat.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(EmbeddingHandler::class),
-            app(TranscriptionHandler::class),
-            app(RerankHandler::class),
-            app(ChatHandler::class),
+            resolve(EmbeddingHandler::class),
+            resolve(TranscriptionHandler::class),
+            resolve(RerankHandler::class),
+            resolve(ChatHandler::class),
         ];
     }
 }

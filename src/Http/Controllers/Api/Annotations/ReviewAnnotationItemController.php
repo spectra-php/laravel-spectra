@@ -6,19 +6,21 @@ namespace Spectra\Http\Controllers\Api\Annotations;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Spectra\Enums\AnnotationStatus;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Models\SpectraAnnotationItem;
 use Spectra\Support\Annotations\AnnotationQueues;
+use Spectra\Support\Value;
 
 /**
  * POST /api/annotations/items/{id}: save a review of a trace (`action:
  * review` with `scores` by name and an optional `comment`), or skip it
  * (`action: skip`). Needs the annotateSpectra gate.
  */
+#[Authorize(ability: 'annotateSpectra')]
 class ReviewAnnotationItemController extends BaseApiController
 {
     /**
@@ -26,8 +28,6 @@ class ReviewAnnotationItemController extends BaseApiController
      */
     public function __invoke(Request $request, string $id, AnnotationQueues $queues): JsonResponse
     {
-        abort_unless(Gate::allows('annotateSpectra'), 403);
-
         $input = $request->validate([
             'action' => ['required', 'in:review,skip'],
             'scores' => ['array'],
@@ -43,14 +43,14 @@ class ReviewAnnotationItemController extends BaseApiController
         try {
             $finished = $input['action'] === 'skip'
                 ? $queues->skip($item, $reviewer)
-                : $queues->review($item, (array) ($input['scores'] ?? []), $input['comment'] ?? null, $reviewer);
-        } catch (InvalidArgumentException $e) {
-            throw ValidationException::withMessages(['scores' => $e->getMessage()]);
+                : $queues->review($item, Value::map($input['scores'] ?? []), Value::stringOrNull($input['comment'] ?? null), $reviewer);
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            throw ValidationException::withMessages(['scores' => $invalidArgumentException->getMessage()]);
         }
 
         // Another reviewer finished it between the check above and now.
         throw_unless($finished, ValidationException::withMessages(['action' => 'This trace was already reviewed.']));
 
-        return new JsonResponse(['status' => $item->status->value]);
+        return response()->json(['status' => $item->status->value]);
     }
 }

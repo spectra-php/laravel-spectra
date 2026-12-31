@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Database\Factories;
 
+use Illuminate\Database\Eloquent\Factories\Attributes\UseModel;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Spectra\Models\SpectraRequest;
@@ -15,10 +16,9 @@ use Spectra\Models\SpectraRequest;
  *
  * @extends Factory<SpectraRequest>
  */
+#[UseModel(class: SpectraRequest::class)]
 class SpectraRequestFactory extends Factory
 {
-    protected $model = SpectraRequest::class;
-
     /**
      * @return array<string, mixed>
      */

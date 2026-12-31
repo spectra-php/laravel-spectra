@@ -16,6 +16,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Base handler for providers that expose an OpenAI-compatible
@@ -103,9 +104,9 @@ abstract class OpenAiCompatibleChatHandler implements ExtractsModelFromResponse,
      */
     public function usageFrom(array $data): ?array
     {
-        $usage = $data['usage'] ?? $data['x_groq']['usage'] ?? null;
+        $usage = $data['usage'] ?? Value::get($data, 'x_groq', 'usage');
 
-        return is_array($usage) ? $usage : null;
+        return is_array($usage) ? Value::map($usage) : null;
     }
 
     /**
@@ -138,7 +139,8 @@ abstract class OpenAiCompatibleChatHandler implements ExtractsModelFromResponse,
      */
     public function extractResponse(array $response): ?string
     {
-        $content = data_get($response, 'choices.0.message.content') ?? data_get($response, 'choices.0.text');
+        $content = data_get($response, 'choices.0.message.content');
+        $content ??= data_get($response, 'choices.0.text');
 
         if (is_string($content)) {
             return $content;
@@ -149,8 +151,8 @@ abstract class OpenAiCompatibleChatHandler implements ExtractsModelFromResponse,
         }
 
         $texts = collect($content)
-            ->map(fn (mixed $part) => is_array($part) ? ($part['text'] ?? null) : $part)
-            ->filter(fn (mixed $text) => filled($text));
+            ->map(fn (mixed $part): mixed => is_array($part) ? ($part['text'] ?? null) : $part)
+            ->filter(fn (mixed $text): bool => filled($text));
 
         return $texts->isNotEmpty() ? $texts->implode("\n") : null;
     }
@@ -162,7 +164,7 @@ abstract class OpenAiCompatibleChatHandler implements ExtractsModelFromResponse,
      */
     public function extractFinishReason(array $response): ?string
     {
-        return data_get($response, 'choices.0.finish_reason');
+        return Value::stringOrNull(data_get($response, 'choices.0.finish_reason'));
     }
 
     /**

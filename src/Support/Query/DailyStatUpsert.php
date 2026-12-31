@@ -67,7 +67,7 @@ class DailyStatUpsert
      */
     public function supports(array $increments): bool
     {
-        return in_array((new SpectraDailyStat)->getConnection()->getDriverName(), ['mysql', 'mariadb', 'pgsql', 'sqlite'], true)
+        return in_array((new SpectraDailyStat)->getConnection()->getDriverName(), ['mysql', 'mariadb', 'pgsql', 'sqlite'], strict: true)
             && array_diff(array_keys($increments), self::COLUMNS) === [];
     }
 
@@ -82,7 +82,7 @@ class DailyStatUpsert
         $connection = $stat->getConnection();
         $now = $stat->fromDateTime(Date::now());
 
-        $isMySql = in_array($connection->getDriverName(), ['mysql', 'mariadb'], true);
+        $isMySql = in_array($connection->getDriverName(), ['mysql', 'mariadb'], strict: true);
         $conflict = $isMySql ? ' on duplicate key update ' : ' on conflict (stat_key) do update set ';
         $table = $connection->getTablePrefix().$stat->getTable();
 

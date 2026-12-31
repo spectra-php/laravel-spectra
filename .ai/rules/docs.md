@@ -20,4 +20,4 @@ Say what the feature does and how to use it, with a short PHP example when the f
 A new feature or model is a minor release; a fix or price correction is a patch. Anything that breaks a published config, a public method, an event, a table or a column waits for a major release and gets a section in `docs/upgrade.md`.
 
 ## Keep the pricing review date true
-`docs/pricing.md` lists every provider's pricing page and the "Prices last reviewed" date. Change the date only after checking every provider's page.
+Each provider's section in `resources/pricing/NOTES.md` says when its prices were last checked by hand. Change a date only after checking that provider's pricing page.

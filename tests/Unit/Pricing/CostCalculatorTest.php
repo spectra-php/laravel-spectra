@@ -10,7 +10,7 @@ use Spectra\Support\Pricing\CostCalculator;
  * a PricingTier enum picks its tier, and per-minute and per-character units
  * scale the quantity before pricing it.
  */
-it('returns zero cost for unknown models', function () {
+it('returns zero cost for unknown models', function (): void {
     $costs = (new CostCalculator)->calculate('unknown', 'unknown-model', 1000, 500);
 
     expect($costs['prompt_cost'])->toEqualWithDelta(0.0, 1e-9)
@@ -18,7 +18,7 @@ it('returns zero cost for unknown models', function () {
         ->and($costs['total_cost_in_cents'])->toEqualWithDelta(0.0, 1e-9);
 });
 
-it('charges less on the openai batch tier than on standard', function () {
+it('charges less on the openai batch tier than on standard', function (): void {
     $calculator = new CostCalculator;
 
     $standardCosts = $calculator->calculate('openai', 'gpt-4o', 1_000_000, 1_000_000, 0, PricingTier::Standard);
@@ -32,21 +32,21 @@ it('charges less on the openai batch tier than on standard', function () {
         ->and($batchCosts['total_cost_in_cents'])->toBeLessThan($standardCosts['total_cost_in_cents']);
 });
 
-it('bills minute-priced audio by the duration in minutes', function () {
+it('bills minute-priced audio by the duration in minutes', function (): void {
     $cost = (new CostCalculator)->calculateByDuration('openai', 'whisper-1', 120.0);
 
     // 0.6 cents/minute × (120s / 60)
     expect($cost['total_cost_in_cents'])->toEqualWithDelta(1.2, 1e-9);
 });
 
-it('bills character-priced tts per million characters', function () {
-    $cost = app(CostCalculator::class)->calculateByCharacters('openai', 'tts-1', 1_000);
+it('bills character-priced tts per million characters', function (): void {
+    $cost = resolve(CostCalculator::class)->calculateByCharacters('openai', 'tts-1', 1_000);
 
     // 1500 cents per 1M characters × (1,000 / 1M)
     expect($cost['total_cost_in_cents'])->toEqualWithDelta(1.5, 1e-9);
 });
 
-it('returns zero per-unit cost for unknown models', function () {
+it('returns zero per-unit cost for unknown models', function (): void {
     $calculator = new CostCalculator;
 
     expect($calculator->calculateBySearches('unknown', 'nope')['total_cost_in_cents'])->toEqualWithDelta(0.0, 1e-9)

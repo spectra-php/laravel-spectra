@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\SerializesModels;
 use Spectra\Models\SpectraScore;
 
 /**
@@ -14,6 +15,7 @@ use Spectra\Models\SpectraScore;
 class ScoreRecorded
 {
     use Dispatchable;
+    use SerializesModels;
 
     /**
      * Create a new score recorded event instance.

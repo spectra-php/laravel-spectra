@@ -9,10 +9,12 @@ use Illuminate\Support\Str;
 use OpenAI\Responses\StreamResponse;
 use Spectra\Contracts\StreamsResponse;
 use Spectra\Data\TokenMetrics;
+use Spectra\Enums\PricingTier;
 use Spectra\Models\SpectraRequest;
 use Spectra\Spectra as SpectraManager;
 use Spectra\Support\Payload;
 use Spectra\Support\ProviderRegistry;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -124,6 +126,7 @@ class StreamingTracker
         $tracker->context = $context;
         $tracker->startTime = (float) $context->getStartedAt()->format('U.u');
         $tracker->contextInitialized = true;
+
         $context->isStreaming = true;
         $tracker->resolveStreamHandler();
 
@@ -141,7 +144,7 @@ class StreamingTracker
 
         // Reuse the context the middleware started (endpoint, request data,
         // pricing tier, ...) and take over recording it.
-        $pending = app(SpectraManager::class)->consumePendingStreamContext();
+        $pending = resolve(SpectraManager::class)->consumePendingStreamContext();
 
         if ($pending !== null) {
             $pending->streamClaimed = true;
@@ -151,12 +154,12 @@ class StreamingTracker
             $this->requestedModel ??= $pending->model;
             $this->applyOptions($pending);
         } else {
-            $context = app(SpectraManager::class)->startRequest(
+            $context = resolve(SpectraManager::class)->startRequest(
                 $this->provider ?? 'unknown',
                 $this->requestedModel ?? 'unknown',
                 array_merge(
                     $this->options,
-                    ['metadata' => array_merge($this->options['metadata'] ?? [], ['streaming' => true])]
+                    ['metadata' => array_merge(Value::array($this->options['metadata'] ?? []), ['streaming' => true])]
                 )
             );
         }
@@ -180,7 +183,7 @@ class StreamingTracker
             return;
         }
 
-        $provider = app(ProviderRegistry::class)->provider($this->provider);
+        $provider = resolve(ProviderRegistry::class)->provider($this->provider);
 
         if ($provider === null) {
             return;
@@ -237,14 +240,14 @@ class StreamingTracker
                     yield $text;
                 }
             }
-        } catch (Throwable $e) {
-            $this->error = $e;
+        } catch (Throwable $throwable) {
+            $this->error = $throwable;
 
             // If the stream died before its context was claimed, take the
             // pending middleware context with us — otherwise the next stream
             // in this process would silently inherit it.
             if (! $this->contextInitialized) {
-                $pending = app(SpectraManager::class)->consumePendingStreamContext();
+                $pending = resolve(SpectraManager::class)->consumePendingStreamContext();
 
                 if ($pending !== null) {
                     $pending->streamClaimed = true;
@@ -253,7 +256,7 @@ class StreamingTracker
                 }
             }
 
-            throw $e;
+            throw $throwable;
         }
     }
 
@@ -271,7 +274,7 @@ class StreamingTracker
 
         $this->sawStreamData = true;
 
-        return rescue(fn () => $this->processChunk($chunk));
+        return rescue(fn (): ?string => $this->processChunk($chunk));
     }
 
     /**
@@ -286,7 +289,7 @@ class StreamingTracker
             $this->initializeContext();
 
             return true;
-        }, false);
+        }, rescue: false);
 
         if ($this->contextFailed) {
             rescue(fn () => $this->resolveStreamHandler());
@@ -349,7 +352,7 @@ class StreamingTracker
         $data = $this->normalizeChunk($chunk);
 
         // Generic detection — covers OpenAI (model), Anthropic (message.model), Google (modelVersion)
-        $model = $data['model'] ?? $data['message']['model'] ?? $data['response']['model'] ?? $data['modelVersion'] ?? null;
+        $model = $data['model'] ?? Value::get($data, 'message', 'model') ?? Value::get($data, 'response', 'model') ?? $data['modelVersion'] ?? null;
 
         if (is_string($model)) {
             $this->requestedModel = $model;
@@ -367,7 +370,7 @@ class StreamingTracker
         // Each field is read on its own, so a malformed one only loses itself.
         rescue(fn () => $this->captureStreamError($data));
 
-        $text = rescue(fn () => $this->extractText($data));
+        $text = rescue(fn (): ?string => $this->extractText($data));
 
         // A whitespace-only delta is the first token too.
         if ($text !== null && $text !== '' && $this->firstTokenTime === null) {
@@ -403,12 +406,12 @@ class StreamingTracker
             $type = $data['event'];
 
             // Terminal events nest the full response under 'response' in raw SSE
-            if (in_array($type, self::TERMINAL_RESPONSE_EVENTS, true)) {
+            if (in_array($type, self::TERMINAL_RESPONSE_EVENTS, strict: true)) {
                 return ['type' => $type, 'response' => $data['data']];
             }
 
             // All other events flatten data fields alongside 'type'
-            return array_merge($data['data'], ['type' => $type]);
+            return array_merge(Value::map($data['data']), ['type' => $type]);
         }
 
         return $data;
@@ -426,8 +429,8 @@ class StreamingTracker
         // Responses API: the final event of a failed response; its usage still
         // counts. Perplexity puts the error beside the response, not inside it.
         if ($type === 'response.failed') {
-            $message = $data['response']['error']['message'] ?? $data['error']['message'] ?? null;
-            $this->streamError = filled($message) ? $message : 'Response failed';
+            $message = Value::get($data, 'response', 'error', 'message') ?? Value::get($data, 'error', 'message');
+            $this->streamError = filled($message) ? Value::string($message, 'Response failed') : 'Response failed';
 
             return;
         }
@@ -442,8 +445,8 @@ class StreamingTracker
 
         $this->streamError = is_array($error)
             // Never throws: without a message the failed stream would count as a success.
-            ? (string) ($error['message'] ?? $error['code'] ?? $error['type'] ?? json_encode($error, JSON_PARTIAL_OUTPUT_ON_ERROR))
-            : (string) $error;
+            ? Value::string($error['message'] ?? $error['code'] ?? $error['type'] ?? null, (string) json_encode($error, JSON_PARTIAL_OUTPUT_ON_ERROR))
+            : Value::string($error);
     }
 
     /**
@@ -453,14 +456,17 @@ class StreamingTracker
      */
     protected function captureCompletedResponse(array $data): void
     {
-        if (! in_array($data['type'] ?? null, self::TERMINAL_RESPONSE_EVENTS, true)
-            || ! is_array($data['response']['output'] ?? null)) {
+        $response = $data['response'] ?? null;
+
+        if (! in_array($data['type'] ?? null, self::TERMINAL_RESPONSE_EVENTS, strict: true)
+            || ! is_array($response)
+            || ! is_array($response['output'] ?? null)) {
             return;
         }
 
-        foreach ($data['response']['output'] as $item) {
-            if (in_array($item['type'] ?? null, self::CAPTURE_OUTPUT_TYPES, true)) {
-                $this->completedResponse = $data['response'];
+        foreach ($response['output'] as $item) {
+            if (in_array(Value::get($item, 'type'), self::CAPTURE_OUTPUT_TYPES, strict: true)) {
+                $this->completedResponse = Value::map($response);
 
                 return;
             }
@@ -474,7 +480,7 @@ class StreamingTracker
      */
     protected function extractText(array $data): ?string
     {
-        if ($this->streamHandler !== null) {
+        if ($this->streamHandler instanceof StreamHandler) {
             return $this->streamHandler->text($data);
         }
 
@@ -488,8 +494,8 @@ class StreamingTracker
      */
     protected function extractGenericText(array $data): ?string
     {
-        $text = $data['choices'][0]['delta']['content']
-            ?? $data['delta']['text']
+        $text = Value::get($data, 'choices', 0, 'delta', 'content')
+            ?? Value::get($data, 'delta', 'text')
             ?? $data['text']
             ?? $data['content']
             ?? null;
@@ -508,14 +514,14 @@ class StreamingTracker
             $this->usage = (new TokenMetrics)->toUsageArray();
         }
 
-        if ($this->streamHandler !== null) {
+        if ($this->streamHandler instanceof StreamHandler) {
             $this->usage = $this->streamHandler->usage($data, $this->usage);
 
             return;
         }
 
         // Generic fallback: standard usage object (also Groq's x_groq.usage)
-        $usage = $data['usage'] ?? $data['x_groq']['usage'] ?? null;
+        $usage = $data['usage'] ?? Value::get($data, 'x_groq', 'usage');
 
         if (is_array($usage)) {
             $this->usage = array_merge($this->usage, Payload::usage($usage));
@@ -529,7 +535,7 @@ class StreamingTracker
      */
     protected function extractFinishReason(array $data): void
     {
-        if ($this->streamHandler !== null) {
+        if ($this->streamHandler instanceof StreamHandler) {
             $reason = $this->streamHandler->finishReason($data);
 
             if ($reason !== null) {
@@ -539,8 +545,10 @@ class StreamingTracker
             return;
         }
 
-        if (isset($data['choices'][0]['finish_reason'])) {
-            $this->finishReason = $data['choices'][0]['finish_reason'];
+        $reason = Value::get($data, 'choices', 0, 'finish_reason');
+
+        if (is_string($reason)) {
+            $this->finishReason = $reason;
         }
     }
 
@@ -551,7 +559,7 @@ class StreamingTracker
      */
     protected function extractModel(array $data): void
     {
-        if ($this->streamHandler !== null) {
+        if ($this->streamHandler instanceof StreamHandler) {
             $result = $this->streamHandler->model($data);
 
             if ($result !== null) {
@@ -562,7 +570,7 @@ class StreamingTracker
             return;
         }
 
-        if (filled($data['model'] ?? null) && $this->model === null) {
+        if (filled($data['model'] ?? null) && is_string($data['model']) && $this->model === null) {
             $this->model = $data['model'];
         }
 
@@ -579,11 +587,11 @@ class StreamingTracker
      */
     public function finish(): SpectraRequest
     {
-        if ($this->result !== null) {
+        if ($this->result instanceof SpectraRequest) {
             return $this->result;
         }
 
-        return $this->result = rescue(fn () => $this->record(), fn () => new SpectraRequest);
+        return $this->result = rescue(fn (): SpectraRequest => $this->record(), fn (): SpectraRequest => new SpectraRequest);
     }
 
     /**
@@ -602,7 +610,7 @@ class StreamingTracker
      */
     public function isFinished(): bool
     {
-        return $this->result !== null;
+        return $this->result instanceof SpectraRequest;
     }
 
     /**
@@ -612,11 +620,11 @@ class StreamingTracker
      */
     public function __destruct()
     {
-        if ($this->result !== null || ! $this->contextInitialized || $this->context === null) {
+        if ($this->result instanceof SpectraRequest || ! $this->contextInitialized || ! $this->context instanceof RequestContext) {
             return;
         }
 
-        if ($this->error === null && ! $this->context->streamClaimed) {
+        if (! $this->error instanceof Throwable && ! $this->context->streamClaimed) {
             return;
         }
 
@@ -632,7 +640,7 @@ class StreamingTracker
      */
     protected function record(): SpectraRequest
     {
-        $manager = app(SpectraManager::class);
+        $manager = resolve(SpectraManager::class);
 
         if ($this->hasNothingToRecord()) {
             $manager->consumePendingStreamContext();
@@ -644,7 +652,7 @@ class StreamingTracker
             $this->initializeContext();
         }
 
-        assert($this->context !== null);
+        assert($this->context instanceof RequestContext);
         $context = $this->context;
 
         $manager->clearPendingStreamContext($context);
@@ -652,7 +660,7 @@ class StreamingTracker
 
         $failure = $this->error ?? ($this->streamError !== null ? new StreamErrorException($this->streamError) : null);
 
-        if ($failure !== null) {
+        if ($failure instanceof Throwable) {
             $context->setUsage($this->usage);
 
             return $manager->recordFailure($context, $failure);
@@ -669,7 +677,7 @@ class StreamingTracker
     protected function hasNothingToRecord(): bool
     {
         return ! $this->contextInitialized
-            && $this->error === null
+            && ! $this->error instanceof Throwable
             && ! $this->sawStreamData
             && $this->content === ''
             && blank($this->usage)
@@ -712,7 +720,7 @@ class StreamingTracker
             return null;
         }
 
-        $result = app(ResponseProcessor::class)->process($context, $this->completedResponse);
+        $result = resolve(ResponseProcessor::class)->process($context, $this->completedResponse);
 
         if ($result === null) {
             return null;
@@ -720,7 +728,7 @@ class StreamingTracker
 
         [$response, $usage] = $result;
 
-        return app(SpectraManager::class)->recordSuccess($context, [...$response, 'streaming' => true], $usage ?? []);
+        return resolve(SpectraManager::class)->recordSuccess($context, [...$response, 'streaming' => true], $usage ?? []);
     }
 
     /**
@@ -731,7 +739,7 @@ class StreamingTracker
         $context->finishReason = $this->finishReason;
         $context->reasoningTokens = Payload::int($this->usage['reasoning_tokens'] ?? null);
 
-        if (in_array($this->finishReason, ResponseProcessor::TOOL_CALL_FINISH_REASONS, true)) {
+        if (in_array($this->finishReason, ResponseProcessor::TOOL_CALL_FINISH_REASONS, strict: true)) {
             $context->hasToolCalls = true;
         }
 
@@ -740,7 +748,7 @@ class StreamingTracker
             rescue(fn () => $this->resolveModelType($context));
         }
 
-        return app(SpectraManager::class)->recordSuccess($context, [
+        return resolve(SpectraManager::class)->recordSuccess($context, [
             'id' => $this->responseId,
             'content' => $this->content,
             'finish_reason' => $this->finishReason,
@@ -755,7 +763,7 @@ class StreamingTracker
      */
     protected function resolveModelType(RequestContext $context): void
     {
-        $providerInstance = app(ProviderRegistry::class)->provider($this->provider ?? '');
+        $providerInstance = resolve(ProviderRegistry::class)->provider($this->provider ?? '');
         $endpoint = $context->endpoint ?? '';
 
         if ($providerInstance === null) {
@@ -780,15 +788,15 @@ class StreamingTracker
         $options = $this->options;
 
         if (filled($options['tags'] ?? null) && is_array($options['tags'])) {
-            $context->tags = collect([...$context->tags, ...$options['tags']])->uniqueStrict()->values()->all();
+            $context->tags = collect([...$context->tags, ...array_map(Value::string(...), $options['tags'])])->uniqueStrict()->values()->all();
         }
 
         if (filled($options['metadata'] ?? null) && is_array($options['metadata'])) {
-            $context->metadata = array_merge($context->metadata, $options['metadata']);
+            $context->metadata = array_merge($context->metadata, Value::map($options['metadata']));
         }
 
         if (isset($options['trackable_type'], $options['trackable_id'])) {
-            $context->trackableType = (string) $options['trackable_type'];
+            $context->trackableType = Value::string($options['trackable_type']);
             $context->trackableId = $options['trackable_id'];
         }
 
@@ -797,7 +805,7 @@ class StreamingTracker
         }
 
         if (isset($options['conversation_id']) && is_string($options['conversation_id'])) {
-            $context->inConversation($options['conversation_id'], isset($options['conversation_turn']) ? (int) $options['conversation_turn'] : null);
+            $context->inConversation($options['conversation_id'], isset($options['conversation_turn']) ? Value::int($options['conversation_turn']) : null);
         }
     }
 
@@ -807,7 +815,7 @@ class StreamingTracker
      */
     protected function applyStreamExtras(): void
     {
-        if ($this->context === null) {
+        if (! $this->context instanceof RequestContext) {
             return;
         }
 
@@ -821,8 +829,10 @@ class StreamingTracker
             $this->context->costMultiplier = Payload::float($usage['cost_multiplier']);
         }
 
-        if (filled($usage['pricing_tier'] ?? null) && $this->context->pricingTier === null) {
-            $this->context->withPricingTier($usage['pricing_tier']);
+        $tier = $usage['pricing_tier'] ?? null;
+
+        if (filled($tier) && (is_string($tier) || $tier instanceof PricingTier) && $this->context->pricingTier === null) {
+            $this->context->withPricingTier($tier);
         }
 
         if (is_array($usage['tool_calls'] ?? null)) {
@@ -868,7 +878,7 @@ class StreamingTracker
             $this->initializeContext();
         }
 
-        assert($this->context !== null);
+        assert($this->context instanceof RequestContext);
 
         return $this->context;
     }
@@ -921,7 +931,7 @@ class StreamingTracker
         if ($this->firstTokenTime === null && $text !== '') {
             $this->firstTokenTime = $this->now();
 
-            if ($this->contextInitialized && $this->context !== null) {
+            if ($this->contextInitialized && $this->context instanceof RequestContext) {
                 $ttft = (int) (($this->firstTokenTime - $this->startTime) * 1000);
                 $this->context->setTimeToFirstToken($ttft);
             }

@@ -17,6 +17,7 @@ use Spectra\Models\SpectraTag;
 use Spectra\Support\MessageTextExtractor;
 use Spectra\Support\Query\RequestAggregateQuery;
 use Spectra\Support\Tracking\PayloadStore;
+use Spectra\Support\Value;
 
 /**
  * A conversation as the transcript screen shows it: its calls grouped into
@@ -32,7 +33,7 @@ use Spectra\Support\Tracking\PayloadStore;
 class GetConversationDetails
 {
     /** ISO 8601 with milliseconds, as the screen reads it. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Create a new get conversation details action instance.
@@ -52,7 +53,7 @@ class GetConversationDetails
     {
         $totals = RequestAggregateQuery::make()->forConversation($conversationId)->conversationTotals()->first();
 
-        if ($totals === null || $totals->request_count === 0) {
+        if (! $totals instanceof SpectraRequest || $totals->request_count === 0) {
             return null;
         }
 
@@ -72,22 +73,24 @@ class GetConversationDetails
 
         return new ConversationDetailsResponse(
             conversation_id: $conversationId,
-            request_count: $totals->request_count,
-            turn_count: $totals->turn_count,
-            failed_count: $totals->failed_count,
-            total_cost_in_cents: $totals->cost,
-            total_tokens: $totals->tokens,
+            request_count: Value::int($totals->request_count),
+            turn_count: Value::int($totals->turn_count),
+            failed_count: Value::int($totals->failed_count),
+            total_cost_in_cents: Value::float($totals->cost),
+            total_tokens: Value::int($totals->tokens),
             started_at: $this->format($totals->first_started_at),
             last_activity_at: $this->format($totals->last_started_at),
             truncated: $totals->request_count > $calls->count(),
-            stores_prompts: (bool) config('spectra.storage.store_prompts', true),
-            stores_responses: (bool) config('spectra.storage.store_responses', true),
+            stores_prompts: (bool) config('spectra.storage.store_prompts', default: true),
+            stores_responses: (bool) config('spectra.storage.store_responses', default: true),
             turns: $this->buildTurns($calls),
             models: ($this->buildModelBreakdown)(RequestAggregateQuery::make()->forConversation($conversationId)),
             tags: SpectraTag::query()
-                ->whereHas('requests', fn ($requests) => $requests->where('conversation_id', $conversationId))
+                ->whereRelation('requests', 'conversation_id', $conversationId)
                 ->orderBy('name')
                 ->pluck('name')
+                ->map(fn ($name): string => Value::string($name))
+                ->values()
                 ->all(),
             trackable: ($this->resolveSoleTrackable)(RequestAggregateQuery::make()->forConversation($conversationId)),
             scores: ($this->getScores)(conversationId: $conversationId),
@@ -105,31 +108,31 @@ class GetConversationDetails
         $runningCost = 0.0;
 
         return $calls
-            ->groupBy(fn (SpectraRequest $call) => $call->conversation_turn === null ? "call:{$call->id}" : "turn:{$call->conversation_turn}")
-            ->map(function (Collection $turnCalls) use (&$runningCost) {
+            ->groupBy(fn (SpectraRequest $call): string => $call->conversation_turn === null ? "call:{$call->id}" : "turn:{$call->conversation_turn}")
+            ->map(function (Collection $turnCalls) use (&$runningCost): array {
                 /** @var Collection<int, SpectraRequest> $turnCalls */
-                $cost = (float) $turnCalls->filter(fn (SpectraRequest $call) => $call->isSuccessful())->sum('total_cost_in_cents');
+                $cost = Value::float($turnCalls->filter(fn (SpectraRequest $call): bool => $call->isSuccessful())->sum('total_cost_in_cents'));
                 $runningCost += $cost;
 
                 /** @var SpectraRequest $first */
                 $first = $turnCalls->first();
                 $transcriptCalls = $this->pickTranscriptCalls(
-                    $turnCalls->filter(fn (SpectraRequest $call) => in_array($call->model_type, [ModelType::Text->value, null], true)),
+                    $turnCalls->filter(fn (SpectraRequest $call): bool => in_array($call->model_type, [ModelType::Text->value, null], strict: true)),
                 );
 
                 return [
                     'turn' => $first->conversation_turn,
                     'started_at' => $this->resolveStartedAt($first)->format(self::ISO_MILLISECONDS),
-                    'prompt' => $this->findFirstFilled($transcriptCalls, fn (SpectraRequest $call) => $this->messageTextExtractor->prompt($call->request)),
-                    'reply' => $this->findFirstFilled($transcriptCalls->reverse(), fn (SpectraRequest $call) => $this->messageTextExtractor->reply($call)),
+                    'prompt' => $this->findFirstFilled($transcriptCalls, fn (SpectraRequest $call): ?string => $this->messageTextExtractor->prompt($call->request)),
+                    'reply' => $this->findFirstFilled($transcriptCalls->reverse(), fn (SpectraRequest $call): ?string => $this->messageTextExtractor->reply($call)),
                     'request_count' => $turnCalls->count(),
-                    'failed_count' => $turnCalls->filter(fn (SpectraRequest $call) => $call->isFailed())->count(),
+                    'failed_count' => $turnCalls->filter(fn (SpectraRequest $call): bool => $call->isFailed())->count(),
                     'total_cost_in_cents' => $cost,
                     'running_cost_in_cents' => $runningCost,
-                    'total_tokens' => $turnCalls->sum(fn (SpectraRequest $call) => $call->prompt_tokens + $call->completion_tokens),
+                    'total_tokens' => $turnCalls->sum(fn (SpectraRequest $call): int => $call->prompt_tokens + $call->completion_tokens),
                     'duration_ms' => $this->measureDurationMs($turnCalls),
                     'trace_id' => $first->trace_id,
-                    'calls' => $turnCalls->map(fn (SpectraRequest $call) => [
+                    'calls' => $turnCalls->map(fn (SpectraRequest $call): array => [
                         'id' => $call->id,
                         'provider' => $call->provider,
                         'provider_display_name' => $call->provider_display_name,
@@ -161,10 +164,10 @@ class GetConversationDetails
      */
     private function pickTranscriptCalls(Collection $calls): Collection
     {
-        $kinds = $calls->map(fn (SpectraRequest $call) => $this->rankTranscriptKind($call));
+        $kinds = $calls->map(fn (SpectraRequest $call): int => $this->rankTranscriptKind($call));
         $best = $kinds->max();
 
-        return $calls->filter(fn (SpectraRequest $call, int $key) => $kinds[$key] === $best);
+        return $calls->filter(fn (SpectraRequest $call, int $key): bool => $kinds[$key] === $best);
     }
 
     /**
@@ -197,16 +200,16 @@ class GetConversationDetails
     {
         $formats = [
             // OpenAI Chat Completions and the APIs that copy it (Mistral, Groq, xAI, OpenRouter, Cohere v2).
-            $request['response_format']['type'] ?? null,
+            Value::get($request, 'response_format', 'type'),
             // OpenAI Responses.
-            $request['text']['format']['type'] ?? null,
+            Value::get($request, 'text', 'format', 'type'),
             // Anthropic structured outputs, the beta and the current field.
-            $request['output_format']['type'] ?? null,
-            $request['output_config']['format']['type'] ?? null,
+            Value::get($request, 'output_format', 'type'),
+            Value::get($request, 'output_config', 'format', 'type'),
         ];
 
         foreach ($formats as $format) {
-            if (in_array($format, ['json_schema', 'json_object'], true)) {
+            if (in_array($format, ['json_schema', 'json_object'], strict: true)) {
                 return true;
             }
         }
@@ -257,7 +260,7 @@ class GetConversationDetails
         }
 
         $start = $this->resolveStartedAt($first);
-        $end = $calls->max(fn (SpectraRequest $call) => $this->resolveStartedAt($call)->getPreciseTimestamp(3) + ($call->latency_ms ?? 0));
+        $end = $calls->max(fn (SpectraRequest $call): float => $this->resolveStartedAt($call)->getPreciseTimestamp(3) + ($call->latency_ms ?? 0));
 
         return max(0, (int) round($end - $start->getPreciseTimestamp(3)));
     }
@@ -275,6 +278,6 @@ class GetConversationDetails
      */
     private function format(mixed $value): ?string
     {
-        return blank($value) ? null : Date::parse((string) $value)->format(self::ISO_MILLISECONDS);
+        return blank($value) ? null : Date::parse(Value::string($value))->format(self::ISO_MILLISECONDS);
     }
 }

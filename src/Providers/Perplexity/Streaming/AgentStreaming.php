@@ -7,6 +7,7 @@ namespace Spectra\Providers\Perplexity\Streaming;
 use Spectra\Data\TokenMetrics;
 use Spectra\Providers\Concerns\OpenAiCompatibleResponsesStreaming;
 use Spectra\Providers\Perplexity\Handlers\AgentHandler;
+use Spectra\Support\Value;
 
 /**
  * Perplexity Agent API stream (`response.*` server-sent events). The usage of
@@ -37,8 +38,8 @@ class AgentStreaming extends OpenAiCompatibleResponsesStreaming
         }
 
         $merged = parent::usage($data, $currentUsage);
-        $cost = $this->handler->costFromUsage($usage);
-        $toolCalls = $this->handler->toolCallsFromUsage($usage);
+        $cost = $this->handler->costFromUsage(Value::map($usage));
+        $toolCalls = $this->handler->toolCallsFromUsage(Value::map($usage));
 
         if ($cost !== null) {
             $merged['reported_cost_in_cents'] = $cost;

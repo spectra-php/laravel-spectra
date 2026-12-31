@@ -9,7 +9,7 @@ use Spectra\Models\SpectraRequest;
  * Cerebras: a chat completion sent to api.cerebras.ai is recorded under
  * `cerebras` with its tokens and a cost from the catalog.
  */
-it('records a cerebras chat completion with its tokens and cost', function () {
+it('records a cerebras chat completion with its tokens and cost', function (): void {
     Http::fake(['api.cerebras.ai/*' => Http::response($this->loadMockResponse('cerebras/chat.json'))]);
 
     Http::post('https://api.cerebras.ai/v1/chat/completions', ['model' => 'qwen-3.8-27b', 'messages' => [['role' => 'user', 'content' => 'Hello!']]]);

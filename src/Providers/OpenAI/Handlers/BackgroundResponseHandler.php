@@ -9,6 +9,7 @@ use Spectra\Contracts\HasProviderLatency;
 use Spectra\Contracts\ReportsJobFailure;
 use Spectra\Data\Metrics;
 use Spectra\Providers\OpenAI\MeasuresJobLatency;
+use Spectra\Support\Value;
 
 /**
  * Background responses: `GET /v1/responses/{id}` (polling, or resuming the
@@ -55,7 +56,7 @@ class BackgroundResponseHandler extends TextHandler implements HasProviderLatenc
             return false;
         }
 
-        return ! in_array(Str::match($pattern, $endpoint), self::RESERVED_PATHS, true);
+        return ! in_array(Str::match($pattern, $endpoint), self::RESERVED_PATHS, strict: true);
     }
 
     /**
@@ -70,7 +71,7 @@ class BackgroundResponseHandler extends TextHandler implements HasProviderLatenc
         }
 
         return ! is_string($responseData['status'] ?? null)
-            || in_array($responseData['status'], self::PENDING_STATUSES, true);
+            || in_array($responseData['status'], self::PENDING_STATUSES, strict: true);
     }
 
     /**
@@ -84,7 +85,7 @@ class BackgroundResponseHandler extends TextHandler implements HasProviderLatenc
             return null;
         }
 
-        $message = $responseData['error']['message'] ?? null;
+        $message = Value::stringOrNull(Value::get($responseData, 'error', 'message'));
 
         return filled($message) ? $message : 'Response failed';
     }
@@ -97,7 +98,7 @@ class BackgroundResponseHandler extends TextHandler implements HasProviderLatenc
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $imageHandler = app(ResponsesImageHandler::class);
+        $imageHandler = resolve(ResponsesImageHandler::class);
 
         if ($imageHandler->matchesResponse($responseData)) {
             return $imageHandler->extractMetrics($requestData, $responseData);

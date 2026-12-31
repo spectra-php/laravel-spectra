@@ -7,6 +7,7 @@ namespace Spectra\Providers\XAi;
 use Illuminate\Support\Str;
 use Spectra\Contracts\ExtractsPricingTierFromRequest;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Contracts\ReportsRequestCost;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\Provider;
@@ -14,6 +15,7 @@ use Spectra\Providers\XAi\Handlers\ChatHandler;
 use Spectra\Providers\XAi\Handlers\ImageHandler;
 use Spectra\Providers\XAi\Handlers\ResponsesHandler;
 use Spectra\Providers\XAi\Handlers\VideoHandler;
+use Spectra\Support\Value;
 
 /**
  * xAI (Grok) API: chat completions, the Responses API, and Grok Imagine
@@ -44,14 +46,16 @@ class XAi extends Provider implements ExtractsPricingTierFromRequest, ExtractsPr
      * Get the handlers for xAI image, video, chat and Responses requests.
      *
      * Each handler has distinct endpoints — no overlap.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ImageHandler::class),
-            app(VideoHandler::class),
-            app(ChatHandler::class),
-            app(ResponsesHandler::class),
+            resolve(ImageHandler::class),
+            resolve(VideoHandler::class),
+            resolve(ChatHandler::class),
+            resolve(ResponsesHandler::class),
         ];
     }
 
@@ -92,8 +96,10 @@ class XAi extends Provider implements ExtractsPricingTierFromRequest, ExtractsPr
         $responseData = $this->toArray($response);
 
         foreach (['id', 'request_id'] as $key) {
-            if (filled($responseData[$key] ?? null)) {
-                return $responseData[$key];
+            $id = Value::stringOrNull($responseData[$key] ?? null);
+
+            if (filled($id)) {
+                return $id;
             }
         }
 

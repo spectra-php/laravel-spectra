@@ -7,6 +7,7 @@ namespace Spectra\Providers\OpenAI;
 use Illuminate\Support\Str;
 use Spectra\Contracts\ExtractsPricingTierFromRequest;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\OpenAI\Handlers\BackgroundResponseHandler;
 use Spectra\Providers\OpenAI\Handlers\EmbeddingHandler;
@@ -15,7 +16,6 @@ use Spectra\Providers\OpenAI\Handlers\ResponsesImageHandler;
 use Spectra\Providers\OpenAI\Handlers\SpeechHandler;
 use Spectra\Providers\OpenAI\Handlers\TextHandler;
 use Spectra\Providers\OpenAI\Handlers\TranscriptionHandler;
-use Spectra\Providers\OpenAI\Handlers\VideoHandler;
 use Spectra\Providers\Provider;
 
 /**
@@ -104,18 +104,19 @@ class OpenAI extends Provider implements ExtractsPricingTierFromRequest, Extract
      * - When several handlers match the same endpoint, specialists
      *   (MatchesResponseShape) are checked in reverse order, so they come
      *   after the default handler they override.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(TextHandler::class),
-            app(ImageHandler::class),
-            app(VideoHandler::class),
-            app(EmbeddingHandler::class),
-            app(TranscriptionHandler::class),
-            app(SpeechHandler::class),
-            app(ResponsesImageHandler::class), // Specialist: overrides TextHandler for /v1/responses with image output
-            app(BackgroundResponseHandler::class),
+            resolve(TextHandler::class),
+            resolve(ImageHandler::class),
+            resolve(EmbeddingHandler::class),
+            resolve(TranscriptionHandler::class),
+            resolve(SpeechHandler::class),
+            resolve(ResponsesImageHandler::class), // Specialist: overrides TextHandler for /v1/responses with image output
+            resolve(BackgroundResponseHandler::class),
         ];
     }
 

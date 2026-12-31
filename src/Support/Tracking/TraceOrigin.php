@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Str;
@@ -22,6 +23,7 @@ use Throwable;
  * HTTP requests are named by their route pattern (`POST /chats/{chat}`),
  * never the URL itself, so ids and query strings are not stored.
  */
+#[Scoped]
 class TraceOrigin
 {
     /** Longest origin stored (the column is a string). */
@@ -99,7 +101,7 @@ class TraceOrigin
             }
 
             /** @var Request $request */
-            $request = app('request');
+            $request = resolve('request');
             $route = $request->route();
 
             // Before routing, or a 404: there is no pattern, and the raw path may hold ids.

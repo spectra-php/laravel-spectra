@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Spectra\Contracts\SpanBuilder;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Default OpenTelemetry span builder.
@@ -21,11 +22,11 @@ use Spectra\Support\Payload;
  */
 class DefaultSpanBuilder implements SpanBuilder
 {
-    private const SPAN_KIND_CLIENT = 3;
+    private const int SPAN_KIND_CLIENT = 3;
 
-    private const STATUS_CODE_OK = 1;
+    private const int STATUS_CODE_OK = 1;
 
-    private const STATUS_CODE_ERROR = 2;
+    private const int STATUS_CODE_ERROR = 2;
 
     /**
      * Build the OTLP client span for a tracked AI request.
@@ -35,11 +36,11 @@ class DefaultSpanBuilder implements SpanBuilder
     public function build(array $data): array
     {
         return [
-            'traceId' => $this->generateTraceId($data['trace_id'] ?? null),
+            'traceId' => $this->generateTraceId(Value::stringOrNull($data['trace_id'] ?? null)),
             // The call's stored span id, so its child spans point at it; rows saved before it existed get a new one.
-            'spanId' => filled($data['span_id'] ?? null) ? (string) $data['span_id'] : $this->generateSpanId(),
+            'spanId' => filled($data['span_id'] ?? null) ? Value::string($data['span_id']) : $this->generateSpanId(),
             // Set when the incoming request's `traceparent` started this trace.
-            'parentSpanId' => (string) ($data['parent_span_id'] ?? ''),
+            'parentSpanId' => Value::string($data['parent_span_id'] ?? ''),
             'name' => $this->spanName($data),
             'kind' => self::SPAN_KIND_CLIENT,
             'startTimeUnixNano' => $this->toNano($data['started_at']),
@@ -86,14 +87,14 @@ class DefaultSpanBuilder implements SpanBuilder
     {
         $attributes = [
             $this->string('gen_ai.operation.name', $this->operationName($data)),
-            $this->string('gen_ai.provider.name', self::PROVIDER_NAMES[$data['provider']] ?? (string) $data['provider']),
+            $this->string('gen_ai.provider.name', self::PROVIDER_NAMES[Value::string($data['provider'] ?? null)] ?? Value::string($data['provider'])),
             $this->string('gen_ai.request.model', $this->requestModel($data)),
             $this->int('gen_ai.usage.input_tokens', Payload::int($data['prompt_tokens'] ?? null)),
             $this->int('gen_ai.usage.output_tokens', Payload::int($data['completion_tokens'] ?? null)),
 
-            $this->string('spectra.trace_id', (string) ($data['trace_id'] ?? '')),
-            $this->string('spectra.request_id', (string) $data['id']),
-            $this->string('spectra.model', (string) $data['model']),
+            $this->string('spectra.trace_id', Value::string($data['trace_id'] ?? '')),
+            $this->string('spectra.request_id', Value::string($data['id'])),
+            $this->string('spectra.model', Value::string($data['model'])),
             $this->double('spectra.cost_cents', Payload::float($data['total_cost_in_cents'] ?? null)),
             $this->int('spectra.latency_ms', Payload::int($data['latency_ms'] ?? null)),
 
@@ -101,30 +102,30 @@ class DefaultSpanBuilder implements SpanBuilder
         ];
 
         if (filled($data['snapshot'] ?? null)) {
-            $attributes[] = $this->string('gen_ai.response.model', (string) $data['snapshot']);
+            $attributes[] = $this->string('gen_ai.response.model', Value::string($data['snapshot']));
         }
 
         if (filled($data['response_id'] ?? null)) {
-            $attributes[] = $this->string('gen_ai.response.id', (string) $data['response_id']);
+            $attributes[] = $this->string('gen_ai.response.id', Value::string($data['response_id']));
         }
 
         if (filled($data['finish_reason'] ?? null)) {
             $attributes[] = [
                 'key' => 'gen_ai.response.finish_reasons',
-                'value' => ['arrayValue' => ['values' => [['stringValue' => (string) $data['finish_reason']]]]],
+                'value' => ['arrayValue' => ['values' => [['stringValue' => Value::string($data['finish_reason'])]]]],
             ];
         }
 
         if (($data['cached_tokens'] ?? 0) > 0) {
-            $attributes[] = $this->int('gen_ai.usage.cache_read.input_tokens', (int) $data['cached_tokens']);
+            $attributes[] = $this->int('gen_ai.usage.cache_read.input_tokens', Value::int($data['cached_tokens']));
         }
 
         if (($data['cache_write_tokens'] ?? 0) > 0) {
-            $attributes[] = $this->int('gen_ai.usage.cache_write.input_tokens', (int) $data['cache_write_tokens']);
+            $attributes[] = $this->int('gen_ai.usage.cache_write.input_tokens', Value::int($data['cache_write_tokens']));
         }
 
         if (($data['reasoning_tokens'] ?? 0) > 0) {
-            $attributes[] = $this->int('gen_ai.usage.reasoning.output_tokens', (int) $data['reasoning_tokens']);
+            $attributes[] = $this->int('gen_ai.usage.reasoning.output_tokens', Value::int($data['reasoning_tokens']));
         }
 
         if ($data['is_streaming'] ?? false) {
@@ -132,36 +133,36 @@ class DefaultSpanBuilder implements SpanBuilder
         }
 
         if (filled($data['conversation_id'] ?? null)) {
-            $attributes[] = $this->string('gen_ai.conversation.id', (string) $data['conversation_id']);
+            $attributes[] = $this->string('gen_ai.conversation.id', Value::string($data['conversation_id']));
         }
 
         if ($data['is_failed'] ?? false) {
-            $attributes[] = $this->string('error.type', (string) ($data['error_type'] ?? ($data['status_code'] ?? '_OTHER')));
+            $attributes[] = $this->string('error.type', Value::string($data['error_type'] ?? ($data['status_code'] ?? '_OTHER')));
         }
 
         if (filled($data['model_type'] ?? null)) {
-            $attributes[] = $this->string('spectra.model_type', (string) $data['model_type']);
+            $attributes[] = $this->string('spectra.model_type', Value::string($data['model_type']));
         }
 
         if (filled($data['endpoint'] ?? null)) {
-            $attributes[] = $this->string('spectra.endpoint', (string) $data['endpoint']);
+            $attributes[] = $this->string('spectra.endpoint', Value::string($data['endpoint']));
         }
 
         if (filled($data['pricing_tier'] ?? null)) {
-            $attributes[] = $this->string('spectra.pricing_tier', (string) $data['pricing_tier']);
+            $attributes[] = $this->string('spectra.pricing_tier', Value::string($data['pricing_tier']));
         }
 
         if (filled($data['currency'] ?? null)) {
-            $attributes[] = $this->string('spectra.currency', (string) $data['currency']);
+            $attributes[] = $this->string('spectra.currency', Value::string($data['currency']));
         }
 
         if (filled($data['trackable_type'] ?? null) && filled($data['trackable_id'] ?? null)) {
-            $attributes[] = $this->string('spectra.trackable.type', (string) $data['trackable_type']);
-            $attributes[] = $this->string('spectra.trackable.id', (string) $data['trackable_id']);
+            $attributes[] = $this->string('spectra.trackable.type', Value::string($data['trackable_type']));
+            $attributes[] = $this->string('spectra.trackable.id', Value::string($data['trackable_id']));
         }
 
         if (($data['is_reasoning'] ?? false) && filled($data['reasoning_effort'] ?? null)) {
-            $attributes[] = $this->string('spectra.reasoning_effort', (string) $data['reasoning_effort']);
+            $attributes[] = $this->string('spectra.reasoning_effort', Value::string($data['reasoning_effort']));
         }
 
         if ($data['has_tool_calls'] ?? false) {
@@ -169,15 +170,15 @@ class DefaultSpanBuilder implements SpanBuilder
         }
 
         if ($data['time_to_first_token_ms'] ?? null) {
-            $attributes[] = $this->int('spectra.time_to_first_token_ms', (int) $data['time_to_first_token_ms']);
+            $attributes[] = $this->int('spectra.time_to_first_token_ms', Value::int($data['time_to_first_token_ms']));
         }
 
         if ($data['tokens_per_second'] ?? null) {
-            $attributes[] = $this->double('spectra.tokens_per_second', (float) $data['tokens_per_second']);
+            $attributes[] = $this->double('spectra.tokens_per_second', Value::float($data['tokens_per_second']));
         }
 
         if ($data['duration_seconds'] ?? null) {
-            $attributes[] = $this->double('spectra.duration_seconds', (float) $data['duration_seconds']);
+            $attributes[] = $this->double('spectra.duration_seconds', Value::float($data['duration_seconds']));
         }
 
         return $attributes;
@@ -190,14 +191,14 @@ class DefaultSpanBuilder implements SpanBuilder
      */
     protected function operationName(array $data): string
     {
-        $endpoint = (string) ($data['endpoint'] ?? '');
+        $endpoint = Value::string($data['endpoint'] ?? '');
 
         return match (true) {
             ($data['model_type'] ?? null) === ModelType::Embedding->value => 'embeddings',
             Str::contains($endpoint, 'rerank') => 'rerank',
             Str::contains($endpoint, ['generateContent', 'GenerateContent']) => 'generate_content',
             Str::isMatch('#/v1/completions$#', $endpoint) => 'text_completion',
-            in_array($data['model_type'] ?? null, [ModelType::Image->value, ModelType::Video->value, ModelType::Tts->value], true) => 'generate_content',
+            in_array($data['model_type'] ?? null, [ModelType::Image->value, ModelType::Video->value, ModelType::Tts->value], strict: true) => 'generate_content',
             ($data['model_type'] ?? null) === ModelType::Stt->value => 'transcription',
             default => 'chat',
         };
@@ -211,7 +212,7 @@ class DefaultSpanBuilder implements SpanBuilder
      */
     protected function requestModel(array $data): string
     {
-        return (string) ($data['snapshot'] ?? null ?: $data['model']);
+        return Value::string($data['snapshot'] ?? null ?: $data['model']);
     }
 
     /**
@@ -255,7 +256,7 @@ class DefaultSpanBuilder implements SpanBuilder
         if ($data['is_failed'] ?? false) {
             return [
                 'code' => self::STATUS_CODE_ERROR,
-                'message' => (string) ($data['error_message'] ?? null ?: 'Request failed'),
+                'message' => Value::string($data['error_message'] ?? null ?: 'Request failed'),
             ];
         }
 

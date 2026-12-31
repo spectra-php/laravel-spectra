@@ -23,7 +23,7 @@ return new class extends Migration
             return;
         }
 
-        $schema->table('spectra_budgets', function (Blueprint $table) {
+        $schema->table('spectra_budgets', function (Blueprint $table): void {
             $table->string('budgetable_id')->change();
         });
     }
@@ -41,7 +41,7 @@ return new class extends Migration
     {
         $schema = Schema::connection($this->getConnection());
 
-        $schema->table('spectra_budgets', function (Blueprint $table) {
+        $schema->table('spectra_budgets', function (Blueprint $table): void {
             $table->uuid('budgetable_id')->change();
         });
     }

@@ -6,12 +6,14 @@ namespace Spectra\Providers\Groq;
 
 use Spectra\Contracts\ExtractsPricingTierFromRequest;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\Groq\Handlers\ChatHandler;
 use Spectra\Providers\Groq\Handlers\ResponsesHandler;
 use Spectra\Providers\Groq\Handlers\SpeechHandler;
 use Spectra\Providers\Groq\Handlers\TranscriptionHandler;
 use Spectra\Providers\Provider;
+use Spectra\Support\Value;
 
 /**
  * Groq: OpenAI-compatible chat, Responses, Whisper and Orpheus speech, all
@@ -41,14 +43,16 @@ class Groq extends Provider implements ExtractsPricingTierFromRequest, ExtractsP
 
     /**
      * Get the handlers for Groq's endpoints.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ChatHandler::class),
-            app(TranscriptionHandler::class),
-            app(SpeechHandler::class),
-            app(ResponsesHandler::class),
+            resolve(ChatHandler::class),
+            resolve(TranscriptionHandler::class),
+            resolve(SpeechHandler::class),
+            resolve(ResponsesHandler::class),
         ];
     }
 
@@ -58,9 +62,9 @@ class Groq extends Provider implements ExtractsPricingTierFromRequest, ExtractsP
     public function extractResponseId(mixed $response, string $endpoint = ''): ?string
     {
         $responseData = $this->toArray($response);
-        $id = $responseData['id'] ?? $responseData['x_groq']['id'] ?? null;
+        $id = $responseData['id'] ?? Value::get($responseData, 'x_groq', 'id');
 
-        return filled($id) ? $id : null;
+        return filled($id) ? Value::stringOrNull($id) : null;
     }
 
     /**

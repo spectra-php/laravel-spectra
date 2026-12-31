@@ -19,7 +19,7 @@ class PlaygroundAccess
      */
     public static function enabled(): bool
     {
-        return (bool) config('spectra.dashboard.playground.enabled', false);
+        return (bool) config('spectra.dashboard.playground.enabled', default: false);
     }
 
     /**

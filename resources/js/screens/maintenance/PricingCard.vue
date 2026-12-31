@@ -13,6 +13,8 @@ const { loadProviders, providerDisplayName } = useProviders();
 const status = ref<PricingStatusResponse | null>(null);
 
 const bundled = computed(() => status.value?.bundled || null);
+const remote = computed(() => status.value?.remote || null);
+const catalogName = computed(() => (remote.value?.used ? 'Latest prices' : 'Bundled prices'));
 const file = computed(() => status.value?.file || null);
 const fileProviders = computed(() => Object.entries(file.value?.providers || {}));
 
@@ -109,7 +111,7 @@ onUnmounted(() => clearTimeout(pollTimer!));
             </h2>
             <span v-if="pending" class="badge badge-info"><span class="spinner h-2.5 w-2.5 border-[1.5px]" aria-hidden="true"></span> Queued</span>
             <span v-else-if="status" :class="file ? 'badge badge-info' : 'badge badge-secondary'">
-                {{ file ? 'Bundled + your prices' : 'Bundled prices' }}
+                {{ file ? `${catalogName} + yours` : catalogName }}
             </span>
         </div>
         <div class="card-body space-y-4">
@@ -117,13 +119,25 @@ onUnmounted(() => clearTimeout(pollTimer!));
                 The bundled catalog can't be read: {{ bundled.error }}
             </div>
 
+            <div v-if="remote && remote.error" class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                The latest prices couldn't be fetched: <span class="break-words">{{ remote.error }}</span>. Spectra bills with {{ remote.used ? 'the last copy' : 'the bundled prices' }} and tries again on its own.
+            </div>
+
+            <!-- Where the prices come from and how current they are. -->
+            <p v-if="remote && remote.used" class="text-xs text-gray-500 dark:text-gray-400">
+                Prices of {{ formatDateTime(remote.generated_at) }}, last checked {{ formatDateTime(remote.fetched_at) }}, from <span class="break-all font-mono">{{ remote.url }}</span>.
+            </p>
+            <p v-else-if="bundled && !bundled.error" class="text-xs text-gray-500 dark:text-gray-400">
+                Prices of {{ formatDateTime(bundled.generated_at) }}, from the installed version of Spectra.
+            </p>
+
             <template v-if="file">
                 <div v-if="file.error" class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
                     Your pricing file can't be read: {{ file.error }}
                 </div>
 
                 <div v-else-if="!file.exists" class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                    <code class="font-mono text-xs">SPECTRA_PRICING_PATH</code> points at <span class="font-mono">{{ file.path }}</span>, which doesn't exist, so every model uses its bundled price.
+                    <code class="font-mono text-xs">SPECTRA_PRICING_PATH</code> points at <span class="font-mono">{{ file.path }}</span>, which doesn't exist, so none of your own prices are used.
                 </div>
 
                 <!-- One line, no grid: what the deployed file holds. -->
@@ -169,7 +183,7 @@ onUnmounted(() => clearTimeout(pollTimer!));
             </div>
 
             <p v-if="status" class="text-xs text-gray-500 dark:text-gray-400">
-                Catalog cache: {{ status.cache.enabled ? `on (${status.cache.store || 'default'} store)` : 'off' }}. The index is rebuilt when a pricing file changes.
+                Catalog cache: {{ status.cache.enabled ? `on (${status.cache.store || 'default'} store)` : 'off' }}. The index is rebuilt when the prices change.
             </p>
         </div>
     </div>

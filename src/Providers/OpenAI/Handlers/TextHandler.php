@@ -19,6 +19,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Providers\OpenAI\Streaming\TextStreaming;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Text generation: Chat Completions, legacy Completions, the Responses API
@@ -71,6 +72,8 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
             return new Metrics(tokens: new TokenMetrics);
         }
 
+        $usage = Value::map($usage);
+
         return new Metrics(
             tokens: self::isResponsesApi($responseData) || self::isCompaction($responseData)
                 ? OpenAiUsage::fromResponses($usage)
@@ -86,7 +89,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
     public function shouldSkipResponse(array $responseData): bool
     {
         return self::isResponsesApi($responseData)
-            && in_array($responseData['status'] ?? null, self::PENDING_STATUSES, true);
+            && in_array($responseData['status'] ?? null, self::PENDING_STATUSES, strict: true);
     }
 
     /**
@@ -98,8 +101,12 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
     {
         // Chat completions: choices[*].message.content
         $contents = collect(is_array($response['choices'] ?? null) ? $response['choices'] : [])
-            ->map(fn (mixed $choice) => data_get($choice, 'message.content') ?? data_get($choice, 'text'))
-            ->filter(fn (mixed $content) => filled($content));
+            ->map(function (mixed $choice): mixed {
+                $content = data_get($choice, 'message.content');
+
+                return $content ?? data_get($choice, 'text');
+            })
+            ->filter(fn (mixed $content): bool => filled($content));
 
         if ($contents->isNotEmpty()) {
             return $contents->implode("\n");
@@ -108,8 +115,8 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
         // Responses API: output[*].content[*].text
         $texts = collect(is_array($response['output'] ?? null) ? $response['output'] : [])
             ->flatMap(fn (mixed $outputItem) => Arr::wrap(data_get($outputItem, 'content')))
-            ->map(fn (mixed $contentItem) => is_array($contentItem) ? $contentItem['text'] ?? null : null)
-            ->filter(fn (mixed $text) => filled($text));
+            ->map(fn (mixed $contentItem): mixed => is_array($contentItem) ? $contentItem['text'] ?? null : null)
+            ->filter(fn (mixed $text): bool => filled($text));
 
         return $texts->isNotEmpty() ? $texts->implode("\n") : null;
     }
@@ -125,7 +132,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public function extractFinishReason(array $response): ?string
     {
-        return data_get($response, 'choices.0.finish_reason') ?? self::responseFinishReason($response);
+        return Value::stringOrNull(data_get($response, 'choices.0.finish_reason')) ?? self::responseFinishReason($response);
     }
 
     /**
@@ -136,7 +143,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
     public static function responseFinishReason(array $response): ?string
     {
         $status = $response['status'] ?? null;
-        $reason = $response['incomplete_details']['reason'] ?? null;
+        $reason = Value::stringOrNull(Value::get($response, 'incomplete_details', 'reason'));
 
         if ($status === 'incomplete' && filled($reason)) {
             return $reason;
@@ -172,7 +179,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public static function isCompletionsApi(array $data): bool
     {
-        return in_array($data['object'] ?? null, ['chat.completion', 'text_completion'], true);
+        return in_array($data['object'] ?? null, ['chat.completion', 'text_completion'], strict: true);
     }
 
     /**
@@ -192,7 +199,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public static function isBatch(array $data): bool
     {
-        return isset($data['custom_id'], $data['response']['body']);
+        return isset($data['custom_id']) && Value::get($data, 'response', 'body') !== null;
     }
 
     /**
@@ -204,7 +211,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
     public static function unwrapBatch(array $data): array
     {
         if (self::isBatch($data)) {
-            return $data['response']['body'] ?? [];
+            return Value::map(Value::get($data, 'response', 'body'));
         }
 
         return $data;

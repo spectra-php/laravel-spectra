@@ -30,7 +30,7 @@ class GetDashboardRecentRequests
             ->latest('created_at')
             ->limit(10)
             ->get()
-            ->map(fn (SpectraRequest $request) => DashboardRequest::fromModel($request))
+            ->map(fn (SpectraRequest $request): DashboardRequest => DashboardRequest::fromModel($request))
             ->values();
     }
 }

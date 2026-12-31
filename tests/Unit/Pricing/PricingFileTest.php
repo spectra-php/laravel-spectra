@@ -13,17 +13,17 @@ use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Tests\Fixtures\FakeCatalogs;
 
 /**
- * Prices come from the bundled catalog. With spectra.costs.pricing_path
+ * Prices come from the bundled catalog. With spectra.costs.catalog.path
  * set, the models in that file replace bundled models with the same id;
  * everything else keeps its bundled price.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->bundled = FakeCatalogs::useBundled();
     $this->path = storage_path('framework/testing/pricing-'.uniqid().'.json');
 
     config([
-        'spectra.costs.pricing_path' => $this->path,
-        'spectra.costs.cache.enabled' => false,
+        'spectra.costs.catalog.path' => $this->path,
+        'spectra.costs.catalog.index_cache' => false,
     ]);
 
     $this->writePricingFile = function (array $providers, ?string $path = null): void {
@@ -52,25 +52,25 @@ beforeEach(function () {
     ];
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::delete([$this->path, $this->bundled]);
 });
 
-it('bills with the bundled catalog alone when no pricing path is set', function () {
-    config(['spectra.costs.pricing_path' => null]);
+it('bills with the bundled catalog alone when no pricing path is set', function (): void {
+    config(['spectra.costs.catalog.path' => null]);
     ($this->writePricingFile)($this->overrides);
 
-    $lookup = app(PricingLookup::class);
+    $lookup = resolve(PricingLookup::class);
 
     expect($lookup->get('openai', 'gpt-x')['input'])->toBe(100)
         ->and($lookup->get('anthropic', 'claude-x')['output'])->toBe(1500)
         ->and($lookup->knows('openai', 'gpt-new'))->toBeFalse();
 });
 
-it('replaces bundled models with the file and keeps the rest', function () {
+it('replaces bundled models with the file and keeps the rest', function (): void {
     ($this->writePricingFile)($this->overrides);
 
-    $lookup = app(PricingLookup::class);
+    $lookup = resolve(PricingLookup::class);
 
     expect($lookup->get('openai', 'gpt-x')['input'])->toBe(90)
         ->and($lookup->get('openai', 'gpt-x')['output'])->toBe(360)
@@ -84,64 +84,53 @@ it('replaces bundled models with the file and keeps the rest', function () {
         ->and($lookup->get('anthropic', 'claude-x')['input'])->toBe(300);
 });
 
-it('resolves a relative pricing path from the app root', function () {
+it('resolves a relative pricing path from the app root', function (): void {
     $relative = 'spectra-test/pricing-'.uniqid().'.json';
-    config(['spectra.costs.pricing_path' => $relative]);
+    config(['spectra.costs.catalog.path' => $relative]);
     ($this->writePricingFile)($this->overrides, base_path($relative));
 
     try {
-        expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(90);
+        expect(resolve(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(90);
     } finally {
         File::deleteDirectory(base_path('spectra-test'));
     }
 });
 
-it('reads the 3.x scraped prices keys of a published config when pricing_path is not set', function () {
-    config([
-        'spectra.costs.pricing_path' => null,
-        'spectra.costs.use_scraped_prices' => true,
-        'spectra.costs.scraped_prices_path' => $this->path,
-    ]);
-    ($this->writePricingFile)($this->overrides);
-
-    expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(90);
-});
-
-it('adds providers that have no bundled catalog', function () {
+it('adds providers that have no bundled catalog', function (): void {
     ($this->writePricingFile)(['acme' => ['models' => [
         'acme-1' => ['tiers' => [['tier' => 'standard', 'input_price' => 1, 'output_price' => 2]]],
     ]]]);
 
-    $lookup = app(PricingLookup::class);
+    $lookup = resolve(PricingLookup::class);
 
     expect($lookup->get('acme', 'acme-1')['output'])->toBe(2)
         ->and($lookup->currency('acme'))->toBe('USD');
 });
 
-it('keeps the bundled prices when the file is missing', function () {
+it('keeps the bundled prices when the file is missing', function (): void {
     Log::spy();
 
-    expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(100);
+    expect(resolve(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(100);
 
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => Str::contains($message, "doesn't exist"));
 });
 
-it('keeps the bundled prices when the file is not valid JSON', function () {
+it('keeps the bundled prices when the file is not valid JSON', function (): void {
     File::ensureDirectoryExists(dirname($this->path));
     File::put($this->path, '{"providers": ');
     Log::spy();
 
-    expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(100);
+    expect(resolve(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(100);
 
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => Str::contains($message, 'not valid JSON'));
 });
 
-it('skips a provider whose currency differs from the bundled catalog', function () {
+it('skips a provider whose currency differs from the bundled catalog', function (): void {
     $this->overrides['openai']['currency'] = 'EUR';
     ($this->writePricingFile)($this->overrides);
     Log::spy();
 
-    $lookup = app(PricingLookup::class);
+    $lookup = resolve(PricingLookup::class);
 
     expect($lookup->get('openai', 'gpt-x')['input'])->toBe(100)
         ->and($lookup->currency('openai'))->toBe('USD');
@@ -149,17 +138,17 @@ it('skips a provider whose currency differs from the bundled catalog', function 
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => Str::contains($message, 'in EUR'));
 });
 
-it('skips a broken model and loads the others', function (array $broken, string $reason) {
+it('skips a broken model and loads the others', function (array $broken, string $reason): void {
     $this->overrides['openai']['models']['gpt-y'] = $broken;
     ($this->writePricingFile)($this->overrides);
     Log::spy();
 
-    $lookup = app(PricingLookup::class);
+    $lookup = resolve(PricingLookup::class);
 
     expect($lookup->get('openai', 'gpt-x')['input'])->toBe(90)
         ->and($lookup->get('openai', 'gpt-y')['input'])->toBe(30);
 
-    Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => Str::contains($message, "'gpt-y'") && Str::contains($message, $reason));
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => Str::contains($message, "'gpt-y'") && Str::contains($message, $reason));
 })->with([
     'no tiers' => [['tiers' => []], 'no tiers'],
     'unknown tier' => [['tiers' => [['tier' => 'gold', 'input_price' => 1]]], "unknown tier 'gold'"],
@@ -171,31 +160,31 @@ it('skips a broken model and loads the others', function (array $broken, string 
     'variants that are not an object' => [['variants' => 'hd', 'tiers' => [['tier' => 'standard', 'input_price' => 1]]], 'variants must be an object'],
 ]);
 
-it('keeps the bundled unit and type of a hand-written entry that leaves them out', function () {
+it('keeps the bundled unit and type of a hand-written entry that leaves them out', function (): void {
     $this->overrides['openai']['models']['image-x'] = ['tiers' => [['tier' => 'standard', 'price_per_unit' => 6]]];
     ($this->writePricingFile)($this->overrides);
 
-    $lookup = app(PricingLookup::class);
+    $lookup = resolve(PricingLookup::class);
 
     expect($lookup->getUnit('openai', 'image-x'))->toBe('image')
         ->and($lookup->getModelType('openai', 'image-x'))->toBe('image')
         ->and($lookup->get('openai', 'image-x')['price_per_unit'])->toBe(6);
 });
 
-it('skips an entry whose pricing unit differs from the bundled model and keeps the bundled price', function () {
+it('skips an entry whose pricing unit differs from the bundled model and keeps the bundled price', function (): void {
     $this->overrides['openai']['models']['image-x'] = ['pricing_unit' => 'tokens', 'tiers' => [['tier' => 'standard', 'input_price' => 1, 'output_price' => 2]]];
     ($this->writePricingFile)($this->overrides);
     Log::spy();
 
-    $lookup = app(PricingLookup::class);
+    $lookup = resolve(PricingLookup::class);
 
     expect($lookup->getUnit('openai', 'image-x'))->toBe('image')
         ->and($lookup->get('openai', 'image-x')['price_per_unit'])->toBe(4);
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => Str::contains($message, ["'image-x'", "pricing_unit 'tokens'", "'image'"]));
 });
 
-it('round-trips every model of the bundled catalog through its JSON form', function () {
-    PricingCatalog::useBundledFile(null);
+it('round-trips every model of the bundled catalog through its JSON form', function (): void {
+    PricingCatalog::useBundledFile(path: null);
 
     $catalogs = PricingCatalog::bundled();
 
@@ -203,7 +192,7 @@ it('round-trips every model of the bundled catalog through its JSON form', funct
 
     foreach ($catalogs as $provider => $catalog) {
         foreach ($catalog->models() as $definition) {
-            $json = json_decode(json_encode(ProviderPricing::definitionToArray($definition), JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+            $json = json_decode(json_encode(ProviderPricing::definitionToArray($definition), JSON_THROW_ON_ERROR), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
             $copy = ProviderPricing::definitionFromArray($definition->getInternalName(), $json);
 
             expect($copy->toTiersArray())->toEqual($definition->toTiersArray(), "{$provider}: {$definition->getInternalName()}")
@@ -212,8 +201,8 @@ it('round-trips every model of the bundled catalog through its JSON form', funct
     }
 });
 
-it('writes compact entries without empty fields', function () {
-    $definition = collect(FakeCatalogs::openai()->models())->first(fn ($d) => $d->getInternalName() === 'gpt-y');
+it('writes compact entries without empty fields', function (): void {
+    $definition = collect(FakeCatalogs::openai()->models())->first(fn ($d): bool => $d->getInternalName() === 'gpt-y');
 
     expect(ProviderPricing::definitionToArray($definition))->toBe([
         'display_name' => 'GPT Y',
@@ -224,7 +213,7 @@ it('writes compact entries without empty fields', function () {
     ]);
 });
 
-it('fills the pricing keys into a config published before they existed', function () {
+it('fills the pricing keys into a config published before they existed', function (): void {
     config(['spectra.costs' => ['enabled' => true]]);
     putenv('SPECTRA_PRICING_PATH=prices/mine.json');
 
@@ -234,28 +223,45 @@ it('fills the pricing keys into a config published before they existed', functio
         putenv('SPECTRA_PRICING_PATH');
     }
 
-    expect(config('spectra.costs.pricing_path'))->toBe('prices/mine.json')
-        ->and(config('spectra.costs.cache'))->toBe(['enabled' => true, 'store' => null, 'ttl' => 86400])
-        ->and(config('spectra.costs.feeds.models_dev'))->toBe('https://models.dev/api.json');
+    expect(config('spectra.costs.catalog.path'))->toBe('prices/mine.json')
+        ->and(config('spectra.costs.catalog.index_cache'))->toBeTrue()
+        ->and(config('spectra.costs.catalog.ttl'))->toBe(86400);
 });
 
-it('keeps pricing keys the app config already has', function () {
-    config(['spectra.costs.cache' => ['enabled' => false], 'spectra.costs.feeds' => ['litellm' => 'https://mirror.test/prices.json']]);
+it('keeps pricing keys the app config already has', function (): void {
+    config(['spectra.costs.catalog' => ['index_cache' => false]]);
 
     (new SpectraServiceProvider($this->app))->register();
 
-    expect(config('spectra.costs.cache'))->toBe(['enabled' => false])
-        ->and(config('spectra.costs.feeds'))->toBe(['litellm' => 'https://mirror.test/prices.json']);
+    expect(config('spectra.costs.catalog'))->toBe(['index_cache' => false]);
 });
 
-it('warns once when a published config still maps pricing classes, and prices as usual', function () {
+it('warns once when a published config still sets a pricing key that moved, and prices with the catalog', function (array $config, string $key): void {
     PricingCatalog::resetWarnings();
-    config(['spectra.costs.pricing_path' => null, 'spectra.costs.pricing' => ['openai' => 'App\\Pricing\\MyOpenAIPricing']]);
+    config(['spectra.costs.catalog.path' => null, ...$config]);
     Log::spy();
 
-    expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(100);
+    expect(resolve(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(100);
     $this->app->forgetInstance(PricingLookup::class);
-    expect(app(PricingLookup::class)->get('openai', 'gpt-y')['input'])->toBe(30);
+    expect(resolve(PricingLookup::class)->get('openai', 'gpt-y')['input'])->toBe(30);
 
-    Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => Str::contains($message, 'costs.pricing'))->once();
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => Str::contains($message, "`{$key}`") && Str::contains($message, 'costs.catalog'))->once();
+})->with([
+    'its own pricing file' => [['spectra.costs.pricing_path' => 'prices/mine.json'], 'costs.pricing_path'],
+    'the cache store' => [['spectra.costs.cache.store' => 'redis'], 'costs.cache.store'],
+    'the cache turned off' => [['spectra.costs.cache.enabled' => false, 'spectra.costs.catalog.index_cache' => true], 'costs.cache.enabled'],
+]);
+
+it('says nothing about the old keys of a published config that set what the catalog keys set', function (): void {
+    PricingCatalog::resetWarnings();
+    config([
+        'spectra.costs.pricing_path' => $this->path,
+        'spectra.costs.cache' => ['enabled' => false, 'store' => 'array', 'ttl' => 86400],
+        'spectra.costs.catalog.store' => 'array',
+    ]);
+    ($this->writePricingFile)($this->overrides);
+    Log::spy();
+
+    expect(resolve(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(90);
+    Log::shouldNotHaveReceived('warning');
 });

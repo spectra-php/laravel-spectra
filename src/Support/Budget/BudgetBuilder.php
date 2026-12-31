@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Support\Budget;
 
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 use Spectra\Models\SpectraBudget;
 
 /**
@@ -213,7 +214,17 @@ class BudgetBuilder
      */
     public function save(): SpectraBudget
     {
-        return $this->budgetable->setAiBudget($this->attributes); // @phpstan-ignore method.notFound
+        if (! method_exists($this->budgetable, 'setAiBudget')) {
+            throw new LogicException($this->budgetable::class.' must use the HasAiBudget trait to have a budget.');
+        }
+
+        $budget = $this->budgetable->setAiBudget($this->attributes);
+
+        if (! $budget instanceof SpectraBudget) {
+            throw new LogicException($this->budgetable::class.'::setAiBudget() must return the saved budget.');
+        }
+
+        return $budget;
     }
 
     /**

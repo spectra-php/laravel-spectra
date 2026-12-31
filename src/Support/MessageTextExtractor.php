@@ -64,6 +64,38 @@ class MessageTextExtractor
     }
 
     /**
+     * Get the text of the last message in which the user wrote something, for a
+     * judge to compare the reply with. An agent's last call ends with its tools'
+     * results, which some providers send as the user's message, with no text.
+     *
+     * @param  mixed  $request  the decoded `request` column
+     */
+    public function question(mixed $request): ?string
+    {
+        $prompt = $this->prompt($request);
+
+        if ($prompt !== null || ! is_array($request)) {
+            return $prompt;
+        }
+
+        foreach (['messages', 'input', 'contents'] as $key) {
+            $messages = is_array($request[$key] ?? null) ? $request[$key] : [];
+
+            while ($messages !== []) {
+                $text = $this->prompt([$key => $messages]);
+
+                if ($text !== null) {
+                    return $text;
+                }
+
+                array_pop($messages);
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Get the model's reply text of a stored call.
      */
     public function reply(SpectraRequest $call): ?string
@@ -76,7 +108,7 @@ class MessageTextExtractor
 
         // A streamed call stores the text it accumulated, not the provider's chunks.
         if (($response['streaming'] ?? false) === true) {
-            return filled($response['content'] ?? null) ? (string) $response['content'] : null;
+            return filled($response['content'] ?? null) ? Value::stringOrNull($response['content']) : null;
         }
 
         $handler = $this->providers->provider($call->provider)?->resolveHandler((string) $call->endpoint, $response);
@@ -104,7 +136,7 @@ class MessageTextExtractor
             $role = $message['role'] ?? null;
 
             if ($role === 'user' || ($roleOptional && $role === null)) {
-                return $message;
+                return Value::map($message);
             }
         }
 
@@ -137,7 +169,7 @@ class MessageTextExtractor
             $type = is_array($part) ? ($part['type'] ?? null) : null;
             $text = is_array($part) ? ($part['text'] ?? null) : null;
 
-            if (($type === null || in_array($type, self::TEXT_PART_TYPES, true)) && is_string($text) && filled($text)) {
+            if (($type === null || in_array($type, self::TEXT_PART_TYPES, strict: true)) && is_string($text) && filled($text)) {
                 $texts[] = $text;
             }
         }

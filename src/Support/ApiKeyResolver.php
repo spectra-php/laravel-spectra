@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Spectra\Support;
 
+use Illuminate\Container\Attributes\Singleton;
+
 /**
  * Finds a provider's API key and base URL in the config keys apps already use
  * (Spectra's own, openai-php, `services.*`, Prism, laravel-ai), so Spectra
  * needs no extra configuration for calls it makes itself and recognises
  * custom hosts such as proxies or Azure OpenAI.
  */
+#[Singleton]
 class ApiKeyResolver
 {
     /** @var array<string, array<int, string>> */
@@ -58,7 +61,7 @@ class ApiKeyResolver
         $chain = $this->lookupChains[$provider] ?? ["spectra.api_keys.{$provider}", "ai.providers.{$provider}.key"];
 
         foreach ($chain as $configKey) {
-            $value = config($configKey);
+            $value = Value::stringOrNull(config($configKey));
             if (filled($value)) {
                 return $value;
             }
@@ -78,7 +81,7 @@ class ApiKeyResolver
         $chain = $this->urlLookupChains[$provider] ?? ["spectra.endpoint_urls.{$provider}", "ai.providers.{$provider}.url"];
 
         foreach ($chain as $configKey) {
-            $value = config($configKey);
+            $value = Value::stringOrNull(config($configKey));
             if (filled($value)) {
                 return $value;
             }
@@ -116,7 +119,7 @@ class ApiKeyResolver
         foreach ($urls as $url) {
             $host = $this->hostFromUrl($url);
 
-            if ($host !== null && ! in_array($host, $hosts, true)) {
+            if ($host !== null && ! in_array($host, $hosts, strict: true)) {
                 $hosts[] = $host;
             }
         }
@@ -129,7 +132,7 @@ class ApiKeyResolver
      */
     protected function hostFromUrl(mixed $url): ?string
     {
-        if (blank($url)) {
+        if (! is_string($url) || blank($url)) {
             return null;
         }
 

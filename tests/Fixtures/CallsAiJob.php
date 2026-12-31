@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Tests\Fixtures;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -15,8 +14,7 @@ use Illuminate\Support\Facades\Http;
  */
 class CallsAiJob implements ShouldQueue
 {
-    use Dispatchable;
-    use InteractsWithQueue;
+    use Queueable;
 
     public function __construct(public bool $callsAi = true) {}
 

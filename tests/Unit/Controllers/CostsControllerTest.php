@@ -15,7 +15,7 @@ use Workbench\App\Models\User;
  * The costs dashboard endpoint: overview totals, usage by model type, date
  * range filters and top spenders.
  */
-it('breaks costs down by model and by model type, leaving failed calls out of the cost', function () {
+it('breaks costs down by model and by model type, leaving failed calls out of the cost', function (): void {
     SpectraRequest::factory()
         ->count(6)
         ->state(new Sequence(
@@ -28,9 +28,9 @@ it('breaks costs down by model and by model type, leaving failed calls out of th
         ))
         ->create();
 
-    $json = app()->call([app(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
+    $json = app()->call([resolve(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
 
-    $rows = collect($json['costs_by_model'])->keyBy(fn (array $row) => $row['model'].'|'.$row['model_type']);
+    $rows = collect($json['costs_by_model'])->keyBy(fn (array $row): string => $row['model'].'|'.$row['model_type']);
     $typeRows = collect($json['costs_by_model_type'])->keyBy('model_type');
 
     expect($rows['gpt-4o|text']['tokens'])->toEqual(200)
@@ -54,7 +54,7 @@ it('breaks costs down by model and by model type, leaving failed calls out of th
         ->and((float) $typeRows['stt']['cost'])->toEqualWithDelta(5.0, 0.0001);
 });
 
-it('sums the cost overview cards over today, this and last week, this month and this year', function () {
+it('sums the cost overview cards over today, this and last week, this month and this year', function (): void {
     $this->travelTo('2026-02-12 12:00:00');
 
     SpectraRequest::factory()
@@ -68,7 +68,7 @@ it('sums the cost overview cards over today, this and last week, this month and 
         ))
         ->create();
 
-    $json = app()->call([app(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
+    $json = app()->call([resolve(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
 
     expect($json['cost_overview']['today'])->toEqualWithDelta(100, 0.0001)
         ->and($json['cost_overview']['this_week'])->toEqualWithDelta(300, 0.0001)
@@ -77,7 +77,7 @@ it('sums the cost overview cards over today, this and last week, this month and 
         ->and($json['cost_overview']['this_year'])->toEqualWithDelta(1000, 0.0001);
 });
 
-it('counts only the costs inside a custom date range', function () {
+it('counts only the costs inside a custom date range', function (): void {
     $this->travelTo('2026-02-12 12:00:00');
 
     SpectraRequest::factory()
@@ -88,7 +88,7 @@ it('counts only the costs inside a custom date range', function () {
         ))
         ->create();
 
-    $controller = app(CostsController::class);
+    $controller = resolve(CostsController::class);
     $response = app()->call($controller->__invoke(...), ['request' => new Request([
         'period' => 'custom',
         'start_date' => '2026-02-10',
@@ -101,7 +101,7 @@ it('counts only the costs inside a custom date range', function () {
         ->and($json['costs_by_date'][0]['date'])->toBe('2026-02-10');
 });
 
-it('counts costs of every date when the period is all', function () {
+it('counts costs of every date when the period is all', function (): void {
     $this->travelTo('2026-02-12 12:00:00');
 
     SpectraRequest::factory()
@@ -112,7 +112,7 @@ it('counts costs of every date when the period is all', function () {
         ))
         ->create();
 
-    $controller = app(CostsController::class);
+    $controller = resolve(CostsController::class);
     $response = app()->call($controller->__invoke(...), ['request' => new Request([
         'period' => 'all',
     ])]);
@@ -122,17 +122,17 @@ it('counts costs of every date when the period is all', function () {
         ->and($json['costs_by_date'])->toHaveCount(2);
 });
 
-it('keeps equal ids of different user models apart in the top users', function () {
+it('keeps equal ids of different user models apart in the top users', function (): void {
     SpectraRequest::factory()->create(['total_cost_in_cents' => 10, 'trackable_type' => User::class, 'trackable_id' => '1']);
     SpectraRequest::factory()->create(['total_cost_in_cents' => 20, 'trackable_type' => FoundationUser::class, 'trackable_id' => '1']);
 
-    $rows = collect(app()->call([app(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray()['costs_by_user']);
+    $rows = collect(app()->call([resolve(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray()['costs_by_user']);
 
-    expect($rows->map(fn ($row) => "{$row['trackable_type']}#{$row['user_id']}")->all())
+    expect($rows->map(fn ($row): string => "{$row['trackable_type']}#{$row['user_id']}")->all())
         ->toBe([FoundationUser::class.'#1', User::class.'#1']);
 });
 
-it('ranks only users in the top users, leaving other trackables out', function () {
+it('ranks only users in the top users, leaving other trackables out', function (): void {
     Relation::morphMap(['member' => User::class, 'conversation' => SpectraRequest::class]);
 
     SpectraRequest::factory()->create(['total_cost_in_cents' => 10, 'trackable_type' => User::class, 'trackable_id' => '1']);
@@ -141,23 +141,23 @@ it('ranks only users in the top users, leaving other trackables out', function (
     SpectraRequest::factory()->create(['total_cost_in_cents' => 30, 'trackable_type' => 'App\\Models\\Gone', 'trackable_id' => '3']);
     SpectraRequest::factory()->create(['total_cost_in_cents' => 40]);
 
-    $json = app()->call([app(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
+    $json = app()->call([resolve(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
 
-    expect(collect($json['costs_by_user'])->map(fn ($row) => "{$row['trackable_type']}#{$row['user_id']}")->all())
+    expect(collect($json['costs_by_user'])->map(fn ($row): string => "{$row['trackable_type']}#{$row['user_id']}")->all())
         ->toBe(['member#2', User::class.'#1'])
         // Only the top users are narrowed; the period's total covers every call.
         ->and((float) $json['total_cost_in_cents'])->toEqualWithDelta(115.0, 0.0001);
-})->after(fn () => Relation::morphMap([], false));
+})->after(fn () => Relation::morphMap([], merge: false));
 
-it('has no top users when no call was attributed to a user', function () {
+it('has no top users when no call was attributed to a user', function (): void {
     SpectraRequest::factory()->create(['total_cost_in_cents' => 20, 'trackable_type' => 'conversation', 'trackable_id' => '48']);
 
-    $json = app()->call([app(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
+    $json = app()->call([resolve(CostsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
 
     expect($json['costs_by_user'])->toHaveCount(0);
 });
 
-it('narrows every breakdown to one model, still offering every model in the period', function () {
+it('narrows every breakdown to one model, still offering every model in the period', function (): void {
     $this->travelTo('2026-02-12 12:00:00');
 
     SpectraRequest::factory()
@@ -173,7 +173,7 @@ it('narrows every breakdown to one model, still offering every model in the peri
         ))
         ->create();
 
-    $json = app()->call([app(CostsController::class), '__invoke'], ['request' => new Request([
+    $json = app()->call([resolve(CostsController::class), '__invoke'], ['request' => new Request([
         'period' => 'month',
         'model' => 'gpt-4o',
         'provider' => 'openai',
@@ -188,18 +188,18 @@ it('narrows every breakdown to one model, still offering every model in the peri
         ->and(collect($json['costs_by_date'])->pluck('date')->all())->toBe(['2026-02-10', '2026-02-11'])
         ->and(collect($json['costs_by_user'])->pluck('user_id')->all())->toBe(['1'])
         // The filter's own options cover every model, most expensive first.
-        ->and(collect($json['models'])->map(fn ($row) => "{$row['provider']}|{$row['model']}")->all())
+        ->and(collect($json['models'])->map(fn ($row): string => "{$row['provider']}|{$row['model']}")->all())
         ->toBe(['elevenlabs|eleven_v3', 'openai|gpt-4o', 'openrouter|gpt-4o'])
         // The summary cards keep their fixed periods over every model.
         ->and((float) $json['cost_overview']['this_month'])->toEqualWithDelta(520.0, 0.0001);
 });
 
-it('counts a model from every provider when no provider is given', function () {
+it('counts a model from every provider when no provider is given', function (): void {
     SpectraRequest::factory()->create(['provider' => 'openai', 'model' => 'gpt-4o', 'total_cost_in_cents' => 100]);
     SpectraRequest::factory()->create(['provider' => 'openrouter', 'model' => 'gpt-4o', 'total_cost_in_cents' => 70]);
     SpectraRequest::factory()->create(['provider' => 'openai', 'model' => 'gpt-4o-mini', 'total_cost_in_cents' => 5]);
 
-    $json = app()->call([app(CostsController::class), '__invoke'], ['request' => new Request([
+    $json = app()->call([resolve(CostsController::class), '__invoke'], ['request' => new Request([
         'period' => 'all',
         'model' => 'gpt-4o',
     ])])->toArray();

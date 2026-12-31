@@ -2,6 +2,76 @@
 
 All notable changes to `laravel-spectra` will be documented in this file.
 
+## v5.0.0 - Unreleased
+
+Spectra 5.0 reads its prices from GitHub once a day, so you bill with a new price without updating the package, and can have a model grade your live answers. It needs Laravel 13.5 and PHP 8.3, and its config file is a third of the length it was. See the [upgrade guide](https://spectraphp.com/upgrade#from-4x-to-5).
+
+#### Added
+
+- Judges: a model can grade a share of your live answers. Add one under `judges` in `config/spectra.php` with a question, a score, a filter and a daily limit in cents, and each grade is saved as a score on the call with the model's reason. It runs on your queue, and its calls have a trace of their own and count towards no one's budget. No judge is on until you add one. See [Judges](https://spectraphp.com/judges)
+- `spectra:judge` has a judge grade recent answers, to try its question first (`--preview`) or to grade answers from before you added it
+- Dashboard: the Evals screen lists your judges with what each spent today, and why one isn't grading
+- Alerts: the `score` metric watches the average of a score, so you hear when answers get worse. The webhook has a `score` field with its name
+- Pricing: the latest reviewed catalog is read from `costs.catalog.url` (`SPECTRA_PRICING_URL`), by default the one in Spectra's repository, and kept in your cache for 24 hours (in a store that outlives a request: nothing is downloaded with the `array` or `null` store). It is downloaded after a response is sent, so no web request waits for it. Set `SPECTRA_PRICING_URL_TTL=0` to ask the URL each time the prices are loaded, or `SPECTRA_PRICING_URL=` to turn the download off. When GitHub is down, Spectra bills with the last copy, or with the catalog bundled with the package
+- Testing: every Spectra model has a factory, such as `SpectraScore::factory()` and `SpectraBudget::factory()`. Only `SpectraRequest` had one
+- `spectra:pricing-fetch` downloads the latest prices now
+- Dashboard: the Prices card on the Maintenance screen shows how current the prices are, when they were last checked, and why the last download failed
+
+#### Changed
+
+- Requirements: PHP 8.3 or newer and Laravel 13.5 or newer. Laravel 12 and PHP 8.2 are no longer supported
+- Code: commands, models, jobs and controllers use Laravel 13's attributes (`#[Signature]`, `#[Guarded]`, `#[Hidden]`, `#[Scope]`, `#[UniqueFor]`, `#[Authorize]`) in place of the properties and methods they had. Nothing changes in how you call them: `SpectraRequest::query()->successful()` works as before. It matters only if you extend one of these classes
+- Code: controllers no longer extend `Illuminate\Routing\Controller`, as in a Laravel 13 app. `MediaUnavailableException` is an `HttpException`, so Laravel answers with its status and the media controllers catch nothing. `ScoreRecorded` uses `SerializesModels`, like the budget events: a queued listener gets the score loaded again from its id
+- Dashboard API: a trackable endpoint called without `type` answers 422 with a validation error. It answered 400
+- Models: the accessors of `SpectraTag`, `SpectraDailyStat` and `SpectraBudget` are `Attribute` methods (`slug()` in place of `getSlugAttribute()`), as `SpectraRequest`'s already were. Reading `$tag->slug` or setting `$budget->daily_limit` works as before
+- Models: the `id` of a Spectra model is guarded, so `SpectraRequest::create(['id' => ...])` no longer sets it. Every other column is mass-assignable as before. Use `forceFill()` to set an id yourself
+- Code: the package passes PHPStan at level 10, the strictest, with no ignored errors (it was level 8)
+- Code: every Rector rule set for a Laravel package is on, with no rule skipped. Closures declare their return types, and boolean and null arguments are passed by name
+- Models: `provider()` and `model()` on `SpectraRequest` and `SpectraDailyStat` are methods of their query builder (`ProviderModelBuilder`) in place of `scopeProvider()` and `scopeModel()`. Calling them works as before
+- Integrations: a `request_transformer` or `span_builder` class of the wrong type throws an `InvalidArgumentException` that names the setting. It was a `TypeError`
+- Tracking: a field of the wrong type in a provider's response (a list where text belongs) is read as missing. Before, it was reported to your exception handler as a `TypeError`. The request is recorded with its cost either way
+- Config: `config/spectra.php` went from about 1,400 lines to under 600. Every setting has a short comment, and the full explanation is in the [configuration reference](https://spectraphp.com/configuration). Only the pricing keys moved; every other key and every env variable is the same
+- Config: the pricing settings are one block, `costs.catalog`: `url`, `ttl`, `timeout`, `store`, `index_cache` and `path`. `costs.pricing_path` is `costs.catalog.path`, `costs.cache.store` is `costs.catalog.store`, and `costs.cache.enabled` is `costs.catalog.index_cache`. The env variables keep their names (`SPECTRA_PRICING_PATH`, `SPECTRA_PRICING_CACHE_STORE`, `SPECTRA_PRICING_CACHE`)
+- Pricing: a queue worker loads the prices again every hour, so it no longer keeps the ones it started with until a restart
+- Pricing: a model in the downloaded catalog that your version of Spectra can't read is billed at the price bundled with your version
+- Releases: a price change no longer gets a patch release of its own. Merging it publishes it, and the next release carries it as its bundled catalog
+
+#### Fixed
+
+- Pricing: the price index is reused from the cache in a new Laravel 13 app. Such an app's cache gives no objects back (`cache.serializable_classes` is `false`), and the index was kept as one, so it was built from the pricing files on every request. It is now kept as plain arrays
+- Tracking: when two workers save the same async job at once inside your own database transaction on PostgreSQL, the later one updates the row. Before, its update was lost and reported as "current transaction is aborted"
+- Tracking: a row that another worker just saved is read from the primary database, not from a read replica that may not have it yet
+- Tracking: a form-encoded request sent with Laravel's HTTP client (`Http::asForm()`) is read, so its model and options are stored. It was read as empty
+- Exports: the `SpectraRequest` you get back from tracking keeps `media_storage_path`, `batch_id`, `expires_at` and its display attributes in `toArray()` after the call is exported. The export used to hide them on that row
+- Media: when the media disk can't write a file, the failure is reported and the call is saved without a media path. Before, the call pointed at a file that wasn't there
+- Dashboard: a video saved on your media disk can be played and downloaded after its expiry date, which is about the provider's own copy. It answered 410. The player shows only when a copy was saved
+- Migrations: the first migration and the evaluation tables migration create each table that is missing. Before, they did nothing once their first table existed, so a run that failed halfway on MySQL left the other tables out for good
+- Pruning: with a published config that has no `storage.media.disk` key, media files are deleted from the `local` disk, where they were stored
+- Octane: the request transformer and the span builder you set in the config are built from the request's own app, not the one the worker booted with
+- Docs: with a separate Spectra database, run plain `php artisan migrate`. The docs said `php artisan migrate --database=spectra`, which runs your app's own migrations on the Spectra database as well
+- Docs: the tags example that wraps a job dispatch in `Spectra::withTags()` now tags the job, and the OpenTelemetry example that removes an attribute sends a valid list
+- Shared dashboards: with `SPECTRA_DOMAIN` set and no `SPECTRA_DASHBOARDS_DOMAIN`, a viewer's page opened on the dashboard's domain is shown. On Laravel 13, which tries a route with a domain first, Spectra's own dashboard answered instead and the viewer got a 403
+
+#### Removed
+
+- OpenAI: Sora tracking (`/v1/videos`) and the dashboard's download of a Sora video from OpenAI. OpenAI shut the Videos API down on 2026-09-24. Recorded requests keep their costs, the models keep their prices, and saved videos can still be downloaded
+- Testing: the `$responses` argument of `Spectra::fake()` and of `SpectraFake`'s constructor. It was never read
+- The views `spectra::ai.layout` and `spectra::ai.openai`, an unused test page that no route served
+- `spectra:pricing-sync` and its alias `spectra:pricing-scrape`. Reading the price feeds is now a maintainer script in Spectra's repository, run every 24 hours by a workflow that opens a pull request for review. Your app gets the reviewed prices from GitHub instead
+- Config: `costs.feeds` (`SPECTRA_PRICING_FEED_LITELLM`, `SPECTRA_PRICING_FEED_MODELS_DEV`) and `costs.cache.ttl` (`SPECTRA_PRICING_CACHE_TTL`). The pricing index is kept until the prices change
+- Config: the 3.x keys `costs.use_scraped_prices`, `costs.scraped_prices_path` and `costs.pricing` are no longer looked at
+
+#### Upgrading
+
+There is no migration. Follow the [upgrade guide](https://spectraphp.com/upgrade#from-4x-to-5); in short:
+
+- Your app has to be on Laravel 13.5 or newer and PHP 8.3 first
+- If you extend a Spectra model or command, see [Classes You Extend](https://spectraphp.com/upgrade#v5-attributes)
+- Pricing: the download is on after you update, also with an older published `config/spectra.php`. Your servers then call `raw.githubusercontent.com` once a day. If they can't or shouldn't, set `SPECTRA_PRICING_URL=` in your `.env` file, and keep updating the package to get new prices
+- Config: if your published `config/spectra.php` sets `costs.pricing_path`, `costs.cache.store` or `costs.cache.enabled` to something its env variable doesn't, move the value to `costs.catalog`. Spectra logs a warning once while an old key is still set. Settings made with the env variables need no change
+- Commands: remove `spectra:pricing-sync` and `spectra:pricing-scrape` from deploy scripts and the scheduler. In a pricing file the sync wrote, delete the models you didn't price yourself: a model in your file replaces the catalog's, so it would keep its old price
+- If your app caches its config, run `php artisan config:cache` again after updating, as a deploy normally does
+
 ## v4.5.1 - 2026-12-28
 
 Updates the bundled pricing catalog from the price feeds (#33).

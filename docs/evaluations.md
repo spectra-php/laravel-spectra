@@ -82,7 +82,7 @@ Two scorers ship with Spectra. Any other check is a closure, like `short` above.
 | `new ExactMatch` | Whether the output equals the expected output. Strings are compared trimmed and case-insensitively (`new ExactMatch(caseSensitive: true)` to keep case); anything else as JSON. No score without an expected output. |
 | `new Contains('refund')` | Whether the output contains every given string (`new Contains(['refund', '30 days'])`), or, with none given, the expected output. Case-insensitive unless `caseSensitive: true`. |
 
-**A model as the judge.** Some answers have no single right wording, so no string check can grade them. Have a model do it: write the scorer as a closure that sends the question, the expected answer and the output to a model and returns its rating. The judge's own calls are tracked in the example's trace too, so you can see what the judging costs.
+**A model as the judge.** (To grade live answers instead of examples, see [Judges](/judges).) Some answers have no single right wording, so no string check can grade them. Have a model do it: write the scorer as a closure that sends the question, the expected answer and the output to a model and returns its rating. The judge's own calls are tracked in the example's trace too, so you can see what the judging costs.
 
 <a name="running-an-evaluation"></a>
 ## Running an Evaluation

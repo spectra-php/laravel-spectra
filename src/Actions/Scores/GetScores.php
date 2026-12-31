@@ -18,7 +18,7 @@ use Spectra\Models\SpectraScore;
 class GetScores
 {
     /** Scores shown on one screen. */
-    private const LIMIT = 200;
+    private const int LIMIT = 200;
 
     /**
      * Get the scores of one call, trace or conversation.
@@ -50,7 +50,7 @@ class GetScores
                 ->latest()
                 ->limit(self::LIMIT)
                 ->get()
-                ->map(fn (SpectraScore $score) => ScoreEntry::fromModel($score))
+                ->map(fn (SpectraScore $score): ScoreEntry => ScoreEntry::fromModel($score))
                 ->all(),
             [],
             report: false,

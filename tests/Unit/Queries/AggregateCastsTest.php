@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 use Spectra\Support\Query\RequestAggregateQuery;
 
-it('casts the dashboard aggregate aliases from driver strings to numbers', function () {
+it('casts the dashboard aggregate aliases from driver strings to numbers', function (): void {
     $query = RequestAggregateQuery::make()
         ->countAs('requests')
         ->successfulCost()
@@ -51,7 +51,7 @@ it('casts the dashboard aggregate aliases from driver strings to numbers', funct
         ->and($row->audio_duration_sum)->toBe(12.5);
 });
 
-it('casts the trace and conversation totals from driver strings to numbers', function () {
+it('casts the trace and conversation totals from driver strings to numbers', function (): void {
     $query = RequestAggregateQuery::make()->conversationTotals()->toQuery();
 
     $row = $query->hydrate([[

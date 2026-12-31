@@ -13,6 +13,7 @@ use Spectra\Data\SearchMetrics;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Scaleway reranking (`/v1/rerank`, optionally under a project id). Scaleway
@@ -53,7 +54,7 @@ class RerankHandler implements ExtractsModelFromResponse, Handler
     {
         return new Metrics(
             tokens: new TokenMetrics(
-                promptTokens: Payload::int($responseData['usage']['prompt_tokens'] ?? $responseData['usage']['total_tokens'] ?? null),
+                promptTokens: Payload::int(Value::get($responseData, 'usage', 'prompt_tokens') ?? Value::get($responseData, 'usage', 'total_tokens')),
                 completionTokens: 0,
             ),
             search: new SearchMetrics(count: 1),

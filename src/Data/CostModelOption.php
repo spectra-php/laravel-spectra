@@ -6,6 +6,7 @@ namespace Spectra\Data;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * A model the costs screen can be narrowed to: one that was called in the
@@ -30,10 +31,10 @@ readonly class CostModelOption extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): CostModelOption => new self(
             model: $item->model,
             provider: $item->provider,
-            cost: $item->cost,
+            cost: Value::float($item->cost),
         ));
     }
 }

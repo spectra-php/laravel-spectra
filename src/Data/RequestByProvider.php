@@ -6,6 +6,7 @@ namespace Spectra\Data;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * One provider's request count on the overview's provider chart, failures
@@ -29,9 +30,9 @@ readonly class RequestByProvider extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): RequestByProvider => new self(
             provider: $item->provider,
-            count: $item->count,
+            count: Value::int($item->count),
         ));
     }
 }

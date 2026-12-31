@@ -16,12 +16,19 @@ class PersistSpectraRequestJob implements ShouldQueue
     use Queueable;
 
     /**
-     * Review queues to put the call's trace in. A plain property with a
-     * default, so a job queued by an older version still runs.
+     * Review queues to put the call's trace in. Not a promoted property: those
+     * have no default, and a job queued by an older version needs it to run.
      *
      * @var list<string>
      */
     public array $reviewQueues = [];
+
+    /**
+     * Judges that grade the call. Not promoted, for the same reason.
+     *
+     * @var list<string>
+     */
+    public array $judges = [];
 
     /**
      * Create a new persist request job instance.
@@ -29,13 +36,16 @@ class PersistSpectraRequestJob implements ShouldQueue
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues
+     * @param  list<string>  $judges
      */
     public function __construct(
         public readonly array $attributes,
         public readonly array $tags,
         array $reviewQueues = [],
+        array $judges = [],
     ) {
-        $this->reviewQueues = $reviewQueues;
+        $this->reviewQueues = [...$reviewQueues];
+        $this->judges = [...$judges];
     }
 
     /**
@@ -43,6 +53,6 @@ class PersistSpectraRequestJob implements ShouldQueue
      */
     public function handle(RequestWriter $writer): void
     {
-        $writer->write($this->attributes, $this->tags, reviewQueues: $this->reviewQueues);
+        $writer->write($this->attributes, $this->tags, reviewQueues: $this->reviewQueues, judges: $this->judges);
     }
 }

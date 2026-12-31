@@ -14,7 +14,7 @@ use Spectra\Support\Tracking\RequestWriter;
  * it was made in, and a JSON reply to a `stream: true` request is not treated
  * as a stream.
  */
-it('remembers the model of a queued fal job when the result URL drops its sub-path', function () {
+it('remembers the model of a queued fal job when the result URL drops its sub-path', function (): void {
     $id = '764cabcf-b745-4b3e-ae38-1200304cf45b';
 
     Http::fake([
@@ -33,7 +33,7 @@ it('remembers the model of a queued fal job when the result URL drops its sub-pa
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(7.5, 1e-9);
 });
 
-it('keeps the prompt of a running job unreadable in the cache', function () {
+it('keeps the prompt of a running job unreadable in the cache', function (): void {
     Http::fake(['queue.fal.run/*' => Http::response($this->loadMockResponse('falai/queue-submit.json'))]);
 
     Http::post('https://queue.fal.run/fal-ai/flux/dev', ['prompt' => 'a portrait of Dana Smith']);
@@ -44,7 +44,7 @@ it('keeps the prompt of a running job unreadable in the cache', function () {
         ->and(serialize($cached))->not->toContain('Dana Smith');
 });
 
-it('reads a job an earlier version cached unencrypted', function () {
+it('reads a job an earlier version cached unencrypted', function (): void {
     $id = '764cabcf-b745-4b3e-ae38-1200304cf45b';
     Cache::put('spectra:job-model:falai:'.sha1($id), ['model' => 'fal-ai/flux/dev', 'request' => ['prompt' => 'a sunset']]);
     Http::fake(['queue.fal.run/*' => Http::response($this->loadMockResponse('falai/queue-result-flux-dev.json'))]);
@@ -54,9 +54,9 @@ it('reads a job an earlier version cached unencrypted', function () {
     expect(SpectraRequest::query()->sole()->model)->toBe('FLUX.1 Dev');
 });
 
-it('bills a job to who started it, in the trace it was started in, when a poll without a trackable finishes it', function () {
+it('bills a job to who started it, in the trace it was started in, when a poll without a trackable finishes it', function (): void {
     $job = ['provider' => 'replicate', 'model' => 'black-forest-labs/flux-dev', 'model_type' => 'image', 'response_id' => 'job-1', 'status_code' => 200];
-    $writer = app(RequestWriter::class);
+    $writer = resolve(RequestWriter::class);
 
     $writer->write([...$job, 'trackable_type' => 'App\\Models\\User', 'trackable_id' => '1', 'trace_id' => 'trace-of-the-submit', 'total_cost_in_cents' => 0]);
     $writer->write([...$job, 'trackable_type' => null, 'trackable_id' => null, 'trace_id' => 'trace-of-the-poll', 'total_cost_in_cents' => 80]);
@@ -68,7 +68,7 @@ it('bills a job to who started it, in the trace it was started in, when a poll w
         ->and(SpectraDailyStat::query()->where('trackable_id', '1')->sole()->total_cost_in_cents)->toEqualWithDelta(80.0, 1e-9);
 });
 
-it('does not treat a JSON reply to a stream request as a stream', function () {
+it('does not treat a JSON reply to a stream request as a stream', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
 
     Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4.1', 'stream' => true, 'messages' => []]);

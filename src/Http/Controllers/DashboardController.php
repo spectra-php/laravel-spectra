@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Http\Controllers;
 
-use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\View\View;
 
 /**
@@ -13,20 +12,9 @@ use Illuminate\View\View;
  * controller, so it checks the `viewSpectra` gate itself, the same way
  * BaseApiController does.
  */
-class DashboardController extends Controller
+#[Authorize(ability: 'viewSpectra')]
+class DashboardController
 {
-    /**
-     * Create a new controller instance that denies anyone the viewSpectra gate refuses.
-     */
-    public function __construct()
-    {
-        $this->middleware(function ($request, $next) {
-            abort_if(Gate::denies('viewSpectra'), 403);
-
-            return $next($request);
-        });
-    }
-
     /**
      * Render the dashboard SPA shell.
      */

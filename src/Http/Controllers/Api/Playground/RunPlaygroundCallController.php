@@ -11,6 +11,7 @@ use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Playground\PlaygroundAccess;
 use Spectra\Support\Playground\PlaygroundClient;
+use Spectra\Support\Value;
 
 /**
  * POST /api/playground/{id}/run: send the stored call to its provider again
@@ -34,7 +35,7 @@ class RunPlaygroundCallController extends BaseApiController
             'body' => ['required', 'json'],
         ]);
 
-        $body = json_decode($input['body'], true, 512, JSON_THROW_ON_ERROR);
+        $body = json_decode(Value::string($input['body']), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
 
         if (! is_array($body) || array_is_list($body)) {
             throw ValidationException::withMessages(['body' => 'The body must be a JSON object.']);
@@ -45,6 +46,6 @@ class RunPlaygroundCallController extends BaseApiController
 
         abort_if($reason !== null, 422, (string) $reason);
 
-        return $client->run($source->provider, (string) $source->endpoint, $input['model'], $body, $client->sourceOf($source) ?? $source->id, $client->sessionOf($source));
+        return $client->run($source->provider, (string) $source->endpoint, Value::string($input['model']), Value::map($body), $client->sourceOf($source) ?? $source->id, $client->sessionOf($source));
     }
 }

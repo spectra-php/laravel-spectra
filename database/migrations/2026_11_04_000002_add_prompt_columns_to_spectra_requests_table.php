@@ -27,7 +27,7 @@ return new class extends Migration
             return;
         }
 
-        $schema->table('spectra_requests', function (Blueprint $table) {
+        $schema->table('spectra_requests', function (Blueprint $table): void {
             $table->string('prompt_name', 100)->nullable();
             $table->string('prompt_version', 50)->nullable();
 
@@ -40,7 +40,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->getConnection())->table('spectra_requests', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->table('spectra_requests', function (Blueprint $table): void {
             $table->dropIndex('spectra_requests_prompt_index');
             $table->dropColumn(['prompt_name', 'prompt_version']);
         });

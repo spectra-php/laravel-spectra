@@ -9,7 +9,7 @@ use Spectra\Models\SpectraRequest;
  * A Cohere v1 chat response recorded through Spectra::track(), where the
  * handler is picked by the response shape, with its model, tokens and cost.
  */
-it('records a tracked cohere chat response with its model, tokens and cost', function () {
+it('records a tracked cohere chat response with its model, tokens and cost', function (): void {
     $response = $this->loadMockResponse('cohere/chat.json');
 
     Spectra::track('cohere', 'command-r-plus', fn () => $response);

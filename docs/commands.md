@@ -1,6 +1,6 @@
 # Artisan Commands
 
-Spectra provides Artisan commands for installation, data retention, statistics maintenance, pricing updates, pausing recording, alerts, error grouping and evaluations. The dashboard's [Maintenance screen](/dashboard#maintenance) runs the same prune and rebuild; prices are checked and written only with `spectra:pricing-sync`.
+Spectra provides Artisan commands for installation, data retention, statistics maintenance, pricing updates, pausing recording, alerts, error grouping, evaluations and judges. The dashboard's [Maintenance screen](/dashboard#maintenance) runs the same prune and rebuild.
 
 <a name="spectra-install"></a>
 ## `spectra:install`
@@ -49,7 +49,7 @@ php artisan migrate
 Deletes old request records, with their spans, scores, review queue items and media files, so storage doesn't keep growing. Pruning can't be undone. Make sure your retention period meets your audit and compliance requirements before you schedule this command.
 
 ```shell
-php artisan spectra:prune [--hours=24] [--stats-days=] [--chunk=1000]
+php artisan spectra:prune [--hours=24] [--stats-days=] [--payload-hours=] [--chunk=1000] [--pause=0]
 ```
 
 <a name="spectra-prune-options"></a>
@@ -141,43 +141,16 @@ To keep the stats fresh, schedule a nightly rebuild:
 Schedule::command('spectra:rebuild-stats --yesterday')->dailyAt('01:00');
 ```
 
-<a name="spectra-pricing-sync"></a>
-## `spectra:pricing-sync`
+<a name="spectra-pricing-fetch"></a>
+## `spectra:pricing-fetch`
 
-Reads LiteLLM's cost map, a public price feed, and saves the prices that differ from the bundled catalog, and the models it doesn't have, to [your pricing file](/pricing#your-own-prices). It needs no key. Set `SPECTRA_PRICING_PATH` to bill with the saved prices.
-
-```shell
-php artisan spectra:pricing-sync [provider*] [--path=] [--dry-run]
-```
-
-<a name="spectra-pricing-sync-options"></a>
-### Options {#spectra-pricing-sync-options}
-
-| Option | Description |
-| --- | --- |
-| `provider*` | The providers to sync. Default: every provider the feed covers, which is every provider in the catalog except Scaleway. |
-| `--path=` | Write this file instead of `spectra.costs.pricing_path` (default: `resources/spectra/pricing.json`). |
-| `--dry-run` | Print the changes without writing the file. |
-
-<a name="spectra-pricing-sync-examples"></a>
-### Examples {#spectra-pricing-sync-examples}
+Downloads the [latest prices](/pricing#latest-prices) now, instead of when the copy in your cache is a day old:
 
 ```shell
-# Sync every provider the feed covers and save the changes
-php artisan spectra:pricing-sync
-
-# Check OpenAI only, without writing anything
-php artisan spectra:pricing-sync openai --dry-run
+php artisan spectra:pricing-fetch
 ```
 
-See [Syncing Prices from Feeds](/pricing#syncing-prices) for where the prices come from and how they are checked.
-
-<a name="spectra-pricing-scrape"></a>
-<a name="spectra-pricing-scrape-options"></a>
-<a name="spectra-pricing-scrape-examples"></a>
-### `spectra:pricing-scrape` {#spectra-pricing-scrape}
-
-An alias of `spectra:pricing-sync`, so scripts that call it keep working. It takes the same arguments and options. `--all` and `--url` are accepted and do nothing.
+You don't need to schedule it: Spectra downloads them on its own once a day. Run it to use a price that was just published, or in a deploy script that clears the cache. It fails, and leaves the prices you bill with as they are, when the URL can't be reached or `SPECTRA_PRICING_URL` is empty.
 
 <a name="spectra-pause"></a>
 ## `spectra:pause` and `spectra:resume` {#spectra-pause}
@@ -220,6 +193,17 @@ php artisan spectra:eval SupportAnswerEval [--limit=10]
 
 The run, with every example's output and scores, shows on the dashboard's Evals screen.
 
+<a name="spectra-judge"></a>
+## `spectra:judge`
+
+Has a [judge](/judges) from `spectra.judges` grade the newest answers it hasn't graded yet, and prints each grade with its reason and cost:
+
+```shell
+php artisan spectra:judge support-quality [--limit=10] [--preview]
+```
+
+`--preview` shows the grades without saving them. The calls are real either way: you pay for them, and they count towards the judge's daily limit.
+
 <a name="command-summary"></a>
 ## Command Summary
 
@@ -228,8 +212,9 @@ The run, with every example's output and scores, shows on the dashboard's Evals 
 | `spectra:install` | Interactive setup; publishes missing migrations | After `composer require` and after upgrading |
 | `spectra:prune --hours=168` | Delete old request data, review queue items and media | Scheduled daily for retention management |
 | `spectra:rebuild-stats --yesterday` | Rebuild aggregated statistics | Scheduled daily, after data corrections, or once after upgrading |
-| `spectra:pricing-sync` | Save new provider prices to your pricing file, from a public price feed | Before a release picks them up; review and commit the file |
+| `spectra:pricing-fetch` | Download the latest reviewed prices now | After a deploy that clears the cache, or for a price that was just published |
 | `spectra:pause` / `spectra:resume` | Stop and restart storing requests | During load tests or incidents |
 | `spectra:check-alerts` | Check the alert rules and notify | Scheduled every few minutes |
 | `spectra:eval SupportAnswerEval` | Run an evaluation over its dataset | After changing a prompt or model, or in CI |
+| `spectra:judge support-quality` | Have a judge grade recent answers | To try a judge's question, or to grade older answers |
 | `spectra:group-errors` | Group failed calls saved before the error fingerprint migration | Once after upgrading |

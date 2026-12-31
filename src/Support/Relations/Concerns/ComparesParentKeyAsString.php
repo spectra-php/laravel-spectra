@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Spectra\Support\Relations\StringKeyComparison;
+use Spectra\Support\Value;
 
 /**
  * Compare the parent's key with a string morph id column as a string. Spectra
@@ -32,7 +33,7 @@ trait ComparesParentKeyAsString
     {
         $key = parent::getParentKey();
 
-        return $key === null ? null : (string) $key;
+        return $key === null ? null : Value::string($key);
     }
 
     /**

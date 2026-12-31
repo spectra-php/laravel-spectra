@@ -10,6 +10,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
 use Spectra\Support\Query\Percentiles;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 
 /**
  * The overview's Performance card: for the most used models, their error rate
@@ -20,7 +21,7 @@ use Spectra\Support\Query\RequestAggregateQuery;
 class GetModelPerformance
 {
     /** How many of a model's latest successful calls its percentiles read. */
-    private const SAMPLE = 2000;
+    private const int SAMPLE = 2000;
 
     /**
      * Create a new get model performance action instance.
@@ -59,18 +60,21 @@ class GetModelPerformance
                     ->limit(self::SAMPLE)
                     ->get(['latency_ms', 'time_to_first_token_ms', 'is_streaming']);
 
-                $latency = $this->percentiles->ofValues($calls->pluck('latency_ms')->filter(fn (mixed $value) => $value !== null)->values()->all());
+                $latency = $this->percentiles->ofValues($calls->pluck('latency_ms')->filter(fn (mixed $value): bool => $value !== null)->map(fn (mixed $value): float => Value::float($value))->values()->all());
                 $timeToFirstToken = $this->percentiles->ofValues(
-                    $calls->filter(fn (object $call) => (bool) $call->is_streaming && $call->time_to_first_token_ms !== null)->pluck('time_to_first_token_ms')->values()->all(),
+                    $calls->filter(fn (object $call): bool => (bool) $call->is_streaming && $call->time_to_first_token_ms !== null)->pluck('time_to_first_token_ms')->map(fn (mixed $value): float => Value::float($value))->values()->all(),
                     [50],
                 );
+
+                $requestCount = Value::int($row->request_count);
+                $failedCount = Value::int($row->failed_count);
 
                 return new ModelPerformance(
                     provider: $row->provider,
                     model: $row->model,
-                    request_count: $row->request_count,
-                    failed_count: $row->failed_count,
-                    error_rate: $row->request_count > 0 ? round($row->failed_count / $row->request_count, 4) : 0.0,
+                    request_count: $requestCount,
+                    failed_count: $failedCount,
+                    error_rate: $requestCount > 0 ? round($failedCount / $requestCount, 4) : 0.0,
                     latency_p50: $latency['p50'],
                     latency_p95: $latency['p95'],
                     latency_p99: $latency['p99'],

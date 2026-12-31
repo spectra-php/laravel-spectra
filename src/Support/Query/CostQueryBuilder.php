@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Spectra\Data\CostBreakdown;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 
 /**
  * The fluent cost query behind `Spectra::costs()`: filter by provider,
@@ -71,7 +72,7 @@ class CostQueryBuilder
     public function forTrackable(Model $trackable): self
     {
         $this->query->where('trackable_type', $trackable->getMorphClass())
-            ->where('trackable_id', (string) $trackable->getKey());
+            ->where('trackable_id', Value::string($trackable->getKey()));
 
         return $this;
     }
@@ -191,15 +192,15 @@ class CostQueryBuilder
 
         /** @var object{request_count: mixed, prompt_cost: mixed, completion_cost: mixed, total_cost: mixed, avg_cost: mixed} $result */
         return new CostBreakdown(
-            requestCount: (int) $result->request_count,
-            promptCostInCents: (float) $result->prompt_cost,
-            promptCost: (float) $result->prompt_cost / 100,
-            completionCostInCents: (float) $result->completion_cost,
-            completionCost: (float) $result->completion_cost / 100,
-            totalCostInCents: (float) $result->total_cost,
-            totalCost: (float) $result->total_cost / 100,
-            avgCostInCents: (float) $result->avg_cost,
-            avgCost: (float) $result->avg_cost / 100,
+            requestCount: Value::int($result->request_count),
+            promptCostInCents: Value::float($result->prompt_cost),
+            promptCost: Value::float($result->prompt_cost) / 100,
+            completionCostInCents: Value::float($result->completion_cost),
+            completionCost: Value::float($result->completion_cost) / 100,
+            totalCostInCents: Value::float($result->total_cost),
+            totalCost: Value::float($result->total_cost) / 100,
+            avgCostInCents: Value::float($result->avg_cost),
+            avgCost: Value::float($result->avg_cost) / 100,
         );
     }
 
@@ -219,11 +220,11 @@ class CostQueryBuilder
             ->groupBy('provider')
             ->orderByDesc('total_cost')
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'provider' => $item->provider,
-                'request_count' => (int) $item->request_count,
-                'total_cost_in_cents' => (float) $item->total_cost,
-                'total_cost' => (float) $item->total_cost / 100,
+                'request_count' => Value::int($item->request_count),
+                'total_cost_in_cents' => Value::float($item->total_cost),
+                'total_cost' => Value::float($item->total_cost) / 100,
             ]);
     }
 
@@ -244,12 +245,12 @@ class CostQueryBuilder
             ->groupBy('provider', 'model')
             ->orderByDesc('total_cost')
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'provider' => $item->provider,
                 'model' => $item->model,
-                'request_count' => (int) $item->request_count,
-                'total_cost_in_cents' => (float) $item->total_cost,
-                'total_cost' => (float) $item->total_cost / 100,
+                'request_count' => Value::int($item->request_count),
+                'total_cost_in_cents' => Value::float($item->total_cost),
+                'total_cost' => Value::float($item->total_cost) / 100,
             ]);
     }
 
@@ -270,11 +271,11 @@ class CostQueryBuilder
             ->groupBy('date')
             ->orderBy('date')
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'date' => $item->date,
-                'request_count' => (int) $item->request_count,
-                'total_cost_in_cents' => (float) $item->total_cost,
-                'total_cost' => (float) $item->total_cost / 100,
+                'request_count' => Value::int($item->request_count),
+                'total_cost_in_cents' => Value::float($item->total_cost),
+                'total_cost' => Value::float($item->total_cost) / 100,
             ]);
     }
 
@@ -297,16 +298,16 @@ class CostQueryBuilder
             ->groupBy('period')
             ->orderBy('period')
             ->get()
-            ->map(function (SpectraRequest $item) {
-                [$year, $month] = explode('-', (string) $item->period);
+            ->map(function (SpectraRequest $item): array {
+                [$year, $month] = explode('-', Value::string($item->period));
 
                 return [
                     'year' => (int) $year,
                     'month' => (int) $month,
-                    'period' => (string) $item->period,
-                    'request_count' => (int) $item->request_count,
-                    'total_cost_in_cents' => (float) $item->total_cost,
-                    'total_cost' => (float) $item->total_cost / 100,
+                    'period' => Value::string($item->period),
+                    'request_count' => Value::int($item->request_count),
+                    'total_cost_in_cents' => Value::float($item->total_cost),
+                    'total_cost' => Value::float($item->total_cost) / 100,
                 ];
             });
     }
@@ -318,7 +319,7 @@ class CostQueryBuilder
      */
     protected function monthlyPeriodExpression(): string
     {
-        $driver = DB::connection(config('spectra.storage.connection'))->getDriverName();
+        $driver = DB::connection(Value::stringOrNull(config('spectra.storage.connection')))->getDriverName();
 
         return match ($driver) {
             'sqlite' => "strftime('%Y-%m', created_at)",
@@ -346,12 +347,12 @@ class CostQueryBuilder
             ->orderByDesc('total_cost')
             ->limit($limit)
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'trackable_type' => $item->trackable_type,
                 'trackable_id' => $item->trackable_id,
-                'request_count' => (int) $item->request_count,
-                'total_cost_in_cents' => (float) $item->total_cost,
-                'total_cost' => (float) $item->total_cost / 100,
+                'request_count' => Value::int($item->request_count),
+                'total_cost_in_cents' => Value::float($item->total_cost),
+                'total_cost' => Value::float($item->total_cost) / 100,
             ]);
     }
 

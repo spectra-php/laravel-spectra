@@ -44,12 +44,12 @@ class AudioDurationExtractor
             }
 
             $getID3 = new $getId3Class;
-            /** @var array<string, mixed> $fileInfo */
-            $fileInfo = $getID3->analyze($tempFile); // @phpstan-ignore method.notFound
 
-            return isset($fileInfo['playtime_seconds'])
-                ? (float) $fileInfo['playtime_seconds']
-                : null;
+            if (! method_exists($getID3, 'analyze')) {
+                return null;
+            }
+
+            return Value::floatOrNull(Value::get($getID3->analyze($tempFile), 'playtime_seconds'));
         } catch (\Throwable) {
             return null;
         } finally {

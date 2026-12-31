@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\DeepInfra;
 
+use Spectra\Contracts\Handler;
 use Spectra\Contracts\ReportsRequestCost;
 use Spectra\Providers\DeepInfra\Handlers\ChatHandler;
 use Spectra\Providers\Provider;
@@ -36,11 +37,13 @@ class DeepInfra extends Provider implements ReportsRequestCost
 
     /**
      * Get the handler for chat completions.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ChatHandler::class),
+            resolve(ChatHandler::class),
         ];
     }
 }

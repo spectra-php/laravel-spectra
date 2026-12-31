@@ -62,11 +62,13 @@ All Spectra migrations use the `spectra.storage.connection` config value. To sto
 ],
 ```
 
-Then run migrations on that connection:
+Then run your migrations as usual. Spectra's migrations choose this connection themselves:
 
 ```shell
-php artisan migrate --database=spectra
+php artisan migrate
 ```
+
+Don't pass `--database=spectra`: that option moves the whole run, your app's own migrations included, to the Spectra database.
 
 `php artisan migrate:fresh` drops only the tables of your default connection, so the Spectra database keeps its tables while its migrations show as pending again. Spectra's migrations check for each table and column first and skip what is already there, so running them again is safe.
 

@@ -42,10 +42,12 @@ class GuzzleWatcher implements Watcher
      */
     public function register(): void
     {
-        $registry = app(ProviderRegistry::class);
+        $registry = resolve(ProviderRegistry::class);
 
         foreach ($registry->slugs() as $slug) {
-            app()->singleton("spectra.guzzle.handler.{$slug}", function () use ($slug) {
+            $name = "spectra.guzzle.handler.{$slug}";
+
+            app()->singleton($name, function () use ($slug): HandlerStack {
                 $stack = HandlerStack::create();
                 $stack->push(GuzzleMiddleware::create($slug), 'spectra');
 
@@ -53,7 +55,7 @@ class GuzzleWatcher implements Watcher
             });
         }
 
-        app()->singleton('spectra.guzzle.handler', function () {
+        app()->singleton('spectra.guzzle.handler', function (): HandlerStack {
             $stack = HandlerStack::create();
             $stack->push(GuzzleMiddleware::create('auto'), 'spectra');
 

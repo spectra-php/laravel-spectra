@@ -7,6 +7,7 @@ namespace Workbench\Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Spectra\Enums\ScoreSource;
@@ -100,7 +101,7 @@ class DatabaseSeeder extends Seeder
         $chats = [];
 
         // Each request freezes the clock at its own time, so remember the real time first.
-        $realNow = Carbon::now();
+        $realNow = Date::now();
         $today = $realNow->copy()->startOfDay();
         $this->promptCutover = $today->copy()->subDays(12);
 
@@ -138,8 +139,8 @@ class DatabaseSeeder extends Seeder
 
                 // The unit of work is the trace's root span, as a real request or job is.
                 $unitKey = 'demo:'.$i;
-                Carbon::setTestNow($at);
-                app(SpanStack::class)->startUnit($unitKey, $source === 'queue' ? SpanKind::Job : SpanKind::Request, $origin, $at->copy()->subMilliseconds(mt_rand(5, 60)));
+                Date::setTestNow($at);
+                resolve(SpanStack::class)->startUnit($unitKey, $source === 'queue' ? SpanKind::Job : SpanKind::Request, $origin, $at->copy()->subMilliseconds(mt_rand(5, 60)));
 
                 for ($step = 0; $step < $steps && $i < $count; $step++, $i++) {
                     if ($at->greaterThan($realNow)) {
@@ -154,9 +155,9 @@ class DatabaseSeeder extends Seeder
                         ? Spectra::span('retrieve-context', function () use ($spec, $at, $user, $source, $origin, $conversation) {
                             $end = $this->recordOne($spec, $at, $user, $source, $origin, $conversation);
                             // The vector search after the embedding.
-                            Carbon::setTestNow($end->copy()->addMilliseconds(mt_rand(20, 120)));
+                            Date::setTestNow($end->copy()->addMilliseconds(mt_rand(20, 120)));
 
-                            return Carbon::now();
+                            return Date::now();
                         }, ['top_k' => 5])->addMilliseconds(mt_rand(40, 900))
                         : $this->recordOne($spec, $at, $user, $source, $origin, $conversation)->addMilliseconds(mt_rand(40, 900));
 
@@ -166,9 +167,9 @@ class DatabaseSeeder extends Seeder
                     }
                 }
 
-                Carbon::setTestNow($at->copy()->addMilliseconds(mt_rand(10, 80)));
+                Date::setTestNow($at->copy()->addMilliseconds(mt_rand(10, 80)));
                 $traceId = Spectra::currentTraceId();
-                app(SpanStack::class)->finishUnit($unitKey);
+                resolve(SpanStack::class)->finishUnit($unitKey);
 
                 if ($conversation !== null && $traceId !== null) {
                     $this->scoreChatTurn($traceId, $conversation['id'], $user);
@@ -180,7 +181,7 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        Carbon::setTestNow();
+        Date::setTestNow();
 
         // The evaluation runs are sampled into the review queue too, so run them first.
         $this->runEvaluations();
@@ -214,9 +215,9 @@ class DatabaseSeeder extends Seeder
         }
 
         foreach (['v2' => 5, 'v3' => 1] as $version => $daysAgo) {
-            Carbon::setTestNow(Carbon::now()->subDays($daysAgo)->setTime(16, 20));
-            app(EvaluationRunner::class)->run(new SupportAnswerEval($version), metadata: ['prompt_version' => $version]);
-            Carbon::setTestNow();
+            Date::setTestNow(Date::now()->subDays($daysAgo)->setTime(16, 20));
+            resolve(EvaluationRunner::class)->run(new SupportAnswerEval($version), metadata: ['prompt_version' => $version]);
+            Date::setTestNow();
         }
     }
 
@@ -228,15 +229,15 @@ class DatabaseSeeder extends Seeder
      */
     protected function reviewQueuedTraces(array $reviewers): void
     {
-        $queues = app(AnnotationQueues::class);
+        $queues = resolve(AnnotationQueues::class);
 
         SpectraAnnotationItem::query()
             ->where('queue', 'support-review')
-            ->where('created_at', '<', Carbon::now()->subDays(3))
+            ->where('created_at', '<', Date::now()->subDays(3))
             ->oldest('created_at')
             ->get()
             ->each(function (SpectraAnnotationItem $item) use ($queues, $reviewers): void {
-                Carbon::setTestNow($item->created_at?->copy()->addHours(mt_rand(2, 30)));
+                Date::setTestNow($item->created_at?->copy()->addHours(mt_rand(2, 30)));
                 $reviewer = $reviewers[mt_rand(0, count($reviewers) - 1)];
 
                 if (mt_rand(1, 100) <= 8) {
@@ -253,7 +254,7 @@ class DatabaseSeeder extends Seeder
                 ], $helpful ? null : 'Missed what the customer asked.', $reviewer);
             });
 
-        Carbon::setTestNow();
+        Date::setTestNow();
     }
 
     /**
@@ -271,12 +272,12 @@ class DatabaseSeeder extends Seeder
 
         foreach (range(1, mt_rand(1, 2)) as $ignored) {
             [$name, $arguments, $result] = $tools[mt_rand(0, count($tools) - 1)];
-            Carbon::setTestNow($at);
+            Date::setTestNow($at);
             $fails = $name === 'get_order' && mt_rand(1, 100) <= 15;
 
             try {
-                Spectra::tool($name, function () use ($at, $fails, $result) {
-                    Carbon::setTestNow($at->copy()->addMilliseconds(mt_rand(30, 1_200)));
+                Spectra::tool($name, function () use ($at, $fails, $result): array {
+                    Date::setTestNow($at->copy()->addMilliseconds(mt_rand(30, 1_200)));
 
                     throw_if($fails, RuntimeException::class, 'Order service timed out after 1s');
 
@@ -286,7 +287,7 @@ class DatabaseSeeder extends Seeder
                 // The agent tells the model the tool failed and carries on.
             }
 
-            $at = Carbon::now()->addMilliseconds(mt_rand(5, 40));
+            $at = Date::now()->addMilliseconds(mt_rand(5, 40));
         }
 
         return $at;
@@ -298,13 +299,13 @@ class DatabaseSeeder extends Seeder
      */
     protected function seedRedactedCall(User $user): void
     {
-        config()->set('spectra.storage.redaction.enabled', true);
+        config()->set('spectra.storage.redaction.enabled', value: true);
         Spectra::newTrace();
         // An hour and a half ago, taking as long as a real call, so it doesn't top the lists as a 0ms call.
-        Carbon::setTestNow(Carbon::now()->subMinutes(95));
+        Date::setTestNow(Date::now()->subMinutes(95));
 
-        Spectra::track('openai', 'gpt-5.4-mini', function () {
-            Carbon::setTestNow(Carbon::now()->addMilliseconds(1_840));
+        Spectra::track('openai', 'gpt-5.4-mini', function (): array {
+            Date::setTestNow(Date::now()->addMilliseconds(1_840));
 
             return [
                 'id' => 'chatcmpl-redaction-demo',
@@ -325,8 +326,8 @@ class DatabaseSeeder extends Seeder
             ]],
         ]);
 
-        Carbon::setTestNow();
-        config()->set('spectra.storage.redaction.enabled', false);
+        Date::setTestNow();
+        config()->set('spectra.storage.redaction.enabled', value: false);
     }
 
     /** When support-answer v3 replaced v2. */
@@ -341,7 +342,7 @@ class DatabaseSeeder extends Seeder
     protected function promptFor(string $type, string $origin, ?array $conversation, ?Carbon $at = null): array
     {
         if ($conversation !== null && $type === 'text') {
-            return ['support-answer', $at !== null && $this->promptCutover !== null && $at->lessThan($this->promptCutover) ? 'v2' : 'v3'];
+            return ['support-answer', $at instanceof Carbon && $this->promptCutover instanceof Carbon && $at->lessThan($this->promptCutover) ? 'v2' : 'v3'];
         }
 
         if ($origin === 'App\\Jobs\\SummarizeDocument' && $type === 'text') {
@@ -387,7 +388,7 @@ class DatabaseSeeder extends Seeder
     {
         [$provider, $model, $type, $endpoint, , $promptRange, $completionRange] = $spec;
 
-        Carbon::setTestNow($at);
+        Date::setTestNow($at);
 
         $streaming = $type === 'text' && mt_rand(1, 100) <= 45;
         $context = Spectra::startRequest($provider, $model, [
@@ -421,7 +422,7 @@ class DatabaseSeeder extends Seeder
             $context->setTimeToFirstToken(mt_rand(180, 1_400));
         }
 
-        Carbon::setTestNow($at->copy()->addMilliseconds($latency));
+        Date::setTestNow($at->copy()->addMilliseconds($latency));
 
         if (mt_rand(1, 100) <= 3) {
             [$status, $message] = $this->failureFor($provider, $model);

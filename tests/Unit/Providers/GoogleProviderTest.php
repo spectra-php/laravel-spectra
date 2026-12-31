@@ -10,7 +10,7 @@ use Spectra\Providers\Google\Handlers\VideoHandler;
  * response is tracked without an endpoint (the feature tests cover the
  * shared generateContent endpoint).
  */
-it('resolves the image handler from the response shape when the endpoint is empty', function () {
+it('resolves the image handler from the response shape when the endpoint is empty', function (): void {
     $response = [
         'candidates' => [[
             'content' => ['parts' => [[
@@ -27,7 +27,7 @@ it('resolves the image handler from the response shape when the endpoint is empt
     expect($handler)->toBeInstanceOf(ImageHandler::class);
 });
 
-it('resolves video handler by response shape for veo response', function () {
+it('resolves video handler by response shape for veo response', function (): void {
     $response = [
         'response' => [
             'generateVideoResponse' => [

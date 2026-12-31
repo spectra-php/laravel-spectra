@@ -68,7 +68,7 @@ class RequestAggregateQuery
     {
         $instance = new self;
 
-        if ($dateRange !== null) {
+        if ($dateRange instanceof DateRange) {
             $dateRange->apply($instance->query);
         }
 
@@ -81,7 +81,7 @@ class RequestAggregateQuery
      */
     public static function fromRollups(?DateRange $dateRange = null): self
     {
-        if (! app(RollupSchema::class)->covers($dateRange)) {
+        if (! resolve(RollupSchema::class)->covers($dateRange)) {
             return self::make($dateRange);
         }
 
@@ -706,7 +706,7 @@ class RequestAggregateQuery
     {
         $connection = $this->query->getModel()->getConnection();
 
-        if ($this->onRollups && in_array($connection->getDriverName(), ['mysql', 'mariadb'], true) && $connection->getTablePrefix() === '') {
+        if ($this->onRollups && in_array($connection->getDriverName(), ['mysql', 'mariadb'], strict: true) && $connection->getTablePrefix() === '') {
             $this->query->from(new Expression('spectra_daily_stats IGNORE INDEX (spectra_daily_stats_trackable_date)'));
         }
     }

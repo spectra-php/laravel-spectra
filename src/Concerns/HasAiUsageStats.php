@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Spectra\Data\UsageStats;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 
 /**
  * Usage numbers for one trackable model (a user, a team): requests, tokens,
@@ -21,8 +22,6 @@ use Spectra\Support\DateRange;
  * like the dashboard. A date-only end ("2026-01-31") includes that whole day.
  *
  * @phpstan-require-extends Model
- *
- * @phpstan-ignore trait.unused
  */
 trait HasAiUsageStats
 {
@@ -73,30 +72,32 @@ trait HasAiUsageStats
             ")
             ->first();
 
-        $requestCount = (int) $stats->request_count;
-        $successfulCount = (int) $stats->successful_count;
-        $totalCostInCents = (float) $stats->total_cost_in_cents;
+        $requestCount = Value::int($stats?->request_count);
+        $successfulCount = Value::int($stats?->successful_count);
+        $totalCostInCents = (float) $stats?->total_cost_in_cents;
 
         return new UsageStats(
             requestCount: $requestCount,
             successfulCount: $successfulCount,
-            failedCount: (int) $stats->failed_count,
+            failedCount: Value::int($stats?->failed_count),
             successRate: $requestCount > 0
                 ? round(($successfulCount / $requestCount) * 100, 2)
                 : 0,
-            promptTokens: (int) $stats->prompt_sum,
-            completionTokens: (int) $stats->completion_sum,
-            totalTokens: (int) $stats->tokens_sum,
+            promptTokens: Value::int($stats?->prompt_sum),
+            completionTokens: Value::int($stats?->completion_sum),
+            totalTokens: Value::int($stats?->tokens_sum),
             totalCostInCents: $totalCostInCents,
             totalCost: round($totalCostInCents / 100, 4),
-            avgLatencyMs: round((float) $stats->avg_latency_ms, 2),
-            minLatencyMs: (int) $stats->min_latency_ms,
-            maxLatencyMs: (int) $stats->max_latency_ms,
+            avgLatencyMs: round(Value::float($stats?->avg_latency_ms), 2),
+            minLatencyMs: Value::int($stats?->min_latency_ms),
+            maxLatencyMs: Value::int($stats?->max_latency_ms),
         );
     }
 
     /**
      * Get this model's requests, tokens and cost per provider, this month by default.
+     *
+     * @return array<string, array{request_count: int, total_tokens: int, total_cost_in_cents: float, total_cost: float}>
      */
     public function getAiUsageByProvider(CarbonInterface|string|null $start = null, CarbonInterface|string|null $end = null): array
     {
@@ -115,19 +116,21 @@ trait HasAiUsageStats
             ")
             ->groupBy('provider')
             ->get()
-            ->mapWithKeys(fn ($item) => [
+            ->mapWithKeys(fn ($item): array => [
                 $item->provider => [
-                    'request_count' => (int) $item->request_count,
-                    'total_tokens' => (int) $item->tokens_sum,
-                    'total_cost_in_cents' => (float) $item->total_cost_in_cents,
-                    'total_cost' => round((float) $item->total_cost_in_cents / 100, 4),
+                    'request_count' => Value::int($item->request_count),
+                    'total_tokens' => Value::int($item->tokens_sum),
+                    'total_cost_in_cents' => $item->total_cost_in_cents,
+                    'total_cost' => round($item->total_cost_in_cents / 100, 4),
                 ],
             ])
-            ->toArray();
+            ->all();
     }
 
     /**
      * Get this model's requests, tokens and cost per provider and model, this month by default.
+     *
+     * @return array<int, array{provider: string, model: string, request_count: int, total_tokens: int, total_cost_in_cents: float, total_cost: float}>
      */
     public function getAiUsageByModel(CarbonInterface|string|null $start = null, CarbonInterface|string|null $end = null): array
     {
@@ -147,19 +150,21 @@ trait HasAiUsageStats
             ")
             ->groupBy('provider', 'model')
             ->get()
-            ->map(fn ($item) => [
+            ->map(fn ($item): array => [
                 'provider' => $item->provider,
                 'model' => $item->model,
-                'request_count' => (int) $item->request_count,
-                'total_tokens' => (int) $item->tokens_sum,
-                'total_cost_in_cents' => (float) $item->total_cost_in_cents,
-                'total_cost' => round((float) $item->total_cost_in_cents / 100, 4),
+                'request_count' => Value::int($item->request_count),
+                'total_tokens' => Value::int($item->tokens_sum),
+                'total_cost_in_cents' => $item->total_cost_in_cents,
+                'total_cost' => round($item->total_cost_in_cents / 100, 4),
             ])
-            ->toArray();
+            ->all();
     }
 
     /**
      * Get this model's most recent AI requests.
+     *
+     * @return Collection<int, SpectraRequest>
      */
     public function recentAiRequests(int $limit = 10): Collection
     {
@@ -171,6 +176,8 @@ trait HasAiUsageStats
 
     /**
      * Get this model's AI requests that cost the most.
+     *
+     * @return Collection<int, SpectraRequest>
      */
     public function expensiveAiRequests(int $limit = 10): Collection
     {

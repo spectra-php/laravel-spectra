@@ -41,9 +41,9 @@ readonly class TrackableBudgetResponse extends DataTransferObject
     public static function fromBudget(?SpectraBudget $budget, Collection $limits, bool $canManage): self
     {
         return new self(
-            exists: $budget !== null,
-            is_active: $budget !== null && $budget->is_active,
-            hard_limit: $budget === null || $budget->hard_limit,
+            exists: $budget instanceof SpectraBudget,
+            is_active: $budget instanceof SpectraBudget && $budget->is_active,
+            hard_limit: ! $budget instanceof SpectraBudget || $budget->hard_limit,
             limits: $limits,
             allowed_providers: $budget->allowed_providers ?? [],
             allowed_models: $budget->allowed_models ?? [],

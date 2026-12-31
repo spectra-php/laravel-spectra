@@ -19,6 +19,7 @@ use Spectra\Providers\Google\ExtractsModelFromGoogleEndpoint;
 use Spectra\Providers\Google\GeminiUsage;
 use Spectra\Providers\Google\ReadsGeminiParts;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Gemini image generation (inline image parts of `generateContent`) and
@@ -60,7 +61,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
         $imageCount = collect($this->firstCandidateParts($responseData))
-            ->filter(fn (array $part) => $this->isInlinePart($part, 'image/'))
+            ->filter(fn (array $part): bool => $this->isInlinePart($part, 'image/'))
             ->count() + count($this->generatedImages($responseData));
 
         $usage = GeminiUsage::metadata($responseData);
@@ -96,7 +97,9 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function extractModelFromResponse(array $response): ?string
     {
-        return filled($response['modelVersion'] ?? null) ? $response['modelVersion'] : null;
+        $model = Value::stringOrNull($response['modelVersion'] ?? null);
+
+        return filled($model) ? $model : null;
     }
 
     /**
@@ -109,10 +112,12 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
         $parts = [];
 
         foreach ($this->firstCandidateParts($response) as $part) {
+            $text = Value::stringOrNull($part['text'] ?? null);
+
             if ($this->isInlinePart($part, 'image/')) {
                 $parts[] = '[generated image]';
-            } elseif (filled($part['text'] ?? null)) {
-                $parts[] = $part['text'];
+            } elseif (filled($text)) {
+                $parts[] = $text;
             }
         }
 
@@ -147,7 +152,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
         $index = 0;
 
@@ -160,22 +165,30 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
 
             $extension = $this->imageExtension($this->inlineMimeType($part)) ?? 'png';
 
-            $stored[] = $persister->store($requestId, $index, $content, $extension);
+            $path = $persister->tryStore($requestId, $index, $content, $extension);
             $index++;
+
+            if ($path !== null) {
+                $stored[] = $path;
+            }
         }
 
         foreach ($this->generatedImages($responseData) as $image) {
             $imageBytes = data_get($image, 'image.imageBytes');
 
             if (is_string($imageBytes) && filled($imageBytes)) {
-                $content = base64_decode($imageBytes, true);
+                $content = base64_decode($imageBytes, strict: true);
 
                 if ($content === false) {
                     continue;
                 }
 
-                $stored[] = $persister->store($requestId, $index, $content, 'png');
+                $path = $persister->tryStore($requestId, $index, $content, 'png');
                 $index++;
+
+                if ($path !== null) {
+                    $stored[] = $path;
+                }
             }
         }
 
@@ -196,6 +209,6 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
             return [];
         }
 
-        return collect($images)->filter(fn (mixed $image) => is_array($image) && isset($image['image']))->values()->all();
+        return collect($images)->filter(fn (mixed $image): bool => is_array($image) && isset($image['image']))->values()->all();
     }
 }

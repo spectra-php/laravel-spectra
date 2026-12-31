@@ -6,7 +6,7 @@ namespace Spectra\Http\Controllers\Api\Evaluations;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Models\SpectraDataset;
 
@@ -15,6 +15,7 @@ use Spectra\Models\SpectraDataset;
  * `expected`, each any JSON value. Past runs keep the values they ran with.
  * Needs the annotateSpectra gate.
  */
+#[Authorize(ability: 'annotateSpectra')]
 class UpdateDatasetExampleController extends BaseApiController
 {
     /**
@@ -22,8 +23,6 @@ class UpdateDatasetExampleController extends BaseApiController
      */
     public function __invoke(Request $request, string $id, string $example): JsonResponse
     {
-        abort_unless(Gate::allows('annotateSpectra'), 403);
-
         $validated = $request->validate([
             'input' => ['required'],
             'expected' => ['nullable'],

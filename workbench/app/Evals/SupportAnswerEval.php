@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Workbench\App\Evals;
 
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Spectra\Evaluations\Evaluation;
 use Spectra\Evaluations\Scorers\Contains;
@@ -36,7 +37,7 @@ class SupportAnswerEval extends Evaluation
         $good = $this->promptVersion === 'v3' ? mt_rand(1, 100) <= 85 : mt_rand(1, 100) <= 60;
         $answer = $good ? (string) $example->expected : 'Please contact our support team about your order.';
 
-        return Spectra::withPrompt('support-answer', $this->promptVersion, fn () => Spectra::track('openai', 'gpt-5.4-mini', fn () => $this->answer($answer), [
+        return Spectra::withPrompt('support-answer', $this->promptVersion, fn () => Spectra::track('openai', 'gpt-5.4-mini', fn (): array => $this->answer($answer), [
             'endpoint' => '/v1/chat/completions',
             'request_data' => ['model' => 'gpt-5.4-mini', 'messages' => [['role' => 'user', 'content' => $input['question']]]],
         ]))
@@ -54,10 +55,10 @@ class SupportAnswerEval extends Evaluation
     protected function answer(string $answer): array
     {
         $latency = mt_rand(250, 700);
-        usleep($latency * 1_000);
+        Sleep::usleep($latency * 1_000);
 
-        if (Carbon::hasTestNow()) {
-            Carbon::setTestNow(Carbon::now()->addMilliseconds($latency));
+        if (Date::hasTestNow()) {
+            Date::setTestNow(Date::now()->addMilliseconds($latency));
         }
 
         return [
@@ -72,7 +73,7 @@ class SupportAnswerEval extends Evaluation
     {
         return [
             'mentions_refund' => new Contains('refund'),
-            'answers_question' => fn (string $output, string $expected) => Str::lower($output) === Str::lower($expected),
+            'answers_question' => fn (string $output, string $expected): bool => Str::lower($output) === Str::lower($expected),
             'words' => fn (string $output) => Str::wordCount($output),
         ];
     }

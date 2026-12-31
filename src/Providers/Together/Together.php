@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\Together;
 
+use Spectra\Contracts\Handler;
 use Spectra\Providers\Provider;
 use Spectra\Providers\Together\Handlers\ChatHandler;
 
@@ -34,11 +35,13 @@ class Together extends Provider
 
     /**
      * Get the handler for chat completions.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ChatHandler::class),
+            resolve(ChatHandler::class),
         ];
     }
 }

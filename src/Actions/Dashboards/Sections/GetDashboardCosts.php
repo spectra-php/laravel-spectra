@@ -10,6 +10,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\DateRange;
 use Spectra\Support\ProviderRegistry;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -19,7 +20,7 @@ use stdClass;
 class GetDashboardCosts
 {
     /** Models listed. */
-    private const MODELS = 10;
+    private const int MODELS = 10;
 
     /**
      * Create a new get dashboard costs action instance.
@@ -40,15 +41,15 @@ class GetDashboardCosts
             ->first();
 
         return new DashboardCostsResponse(
-            total_cost: (float) $totals->cost,
-            total_requests: (int) $totals->requests,
+            total_cost: Value::float($totals->cost),
+            total_requests: Value::int($totals->requests),
             by_date: $scope->calls($dateRange)->successful()->toBase()
                 ->selectRaw('DATE(created_at) as day')
                 ->selectRaw(DashboardScope::COST_SQL.' as cost')
                 ->groupBy('day')
                 ->orderBy('day')
                 ->get()
-                ->map(fn (stdClass $row) => ['date' => Date::parse((string) $row->day)->toDateString(), 'cost' => (float) $row->cost])
+                ->map(fn (stdClass $row): array => ['date' => Date::parse(Value::string($row->day))->toDateString(), 'cost' => Value::float($row->cost)])
                 ->all(),
             by_provider: $scope->calls($dateRange)->toBase()
                 ->select('provider')
@@ -57,11 +58,11 @@ class GetDashboardCosts
                 ->groupBy('provider')
                 ->orderByDesc('cost')
                 ->get()
-                ->map(fn (stdClass $row) => [
+                ->map(fn (stdClass $row): array => [
                     'provider' => $row->provider,
-                    'provider_name' => $row->provider === null ? null : $this->providers->displayName($row->provider),
-                    'requests' => (int) $row->requests,
-                    'cost' => (float) $row->cost,
+                    'provider_name' => $row->provider === null ? null : $this->providers->displayName(Value::string($row->provider)),
+                    'requests' => Value::int($row->requests),
+                    'cost' => Value::float($row->cost),
                 ])
                 ->all(),
             by_model: $scope->calls($dateRange)->toBase()
@@ -72,12 +73,12 @@ class GetDashboardCosts
                 ->orderByDesc('cost')
                 ->limit(self::MODELS)
                 ->get()
-                ->map(fn (stdClass $row) => [
+                ->map(fn (stdClass $row): array => [
                     'provider' => $row->provider,
-                    'provider_name' => $row->provider === null ? null : $this->providers->displayName($row->provider),
-                    'model' => (string) $row->model,
-                    'requests' => (int) $row->requests,
-                    'cost' => (float) $row->cost,
+                    'provider_name' => $row->provider === null ? null : $this->providers->displayName(Value::string($row->provider)),
+                    'model' => Value::string($row->model),
+                    'requests' => Value::int($row->requests),
+                    'cost' => Value::float($row->cost),
                 ])
                 ->all(),
             by_model_type: $scope->calls($dateRange)->toBase()
@@ -86,10 +87,10 @@ class GetDashboardCosts
                 ->groupBy('model_type')
                 ->orderByDesc('cost')
                 ->get()
-                ->map(fn (stdClass $row) => [
-                    'model_type' => (string) ($row->model_type ?? 'unknown'),
-                    'label' => ModelType::labelFor($row->model_type),
-                    'cost' => (float) $row->cost,
+                ->map(fn (stdClass $row): array => [
+                    'model_type' => Value::string($row->model_type ?? 'unknown'),
+                    'label' => ModelType::labelFor(Value::stringOrNull($row->model_type)),
+                    'cost' => Value::float($row->cost),
                 ])
                 ->all(),
         );

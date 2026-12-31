@@ -36,7 +36,7 @@ readonly class BudgetStatus extends DataTransferObject
     {
         return Arr::map(
             $this->toArray(),
-            fn (mixed $value) => $value instanceof DataTransferObject ? $value->toArray() : $value,
+            fn (mixed $value): mixed => $value instanceof DataTransferObject ? $value->toArray() : $value,
         );
     }
 }

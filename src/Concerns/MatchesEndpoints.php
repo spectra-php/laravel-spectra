@@ -17,6 +17,6 @@ trait MatchesEndpoints
      */
     public function matchesEndpoint(string $endpoint): bool
     {
-        return in_array($endpoint, $this->endpoints(), true);
+        return in_array($endpoint, $this->endpoints(), strict: true);
     }
 }

@@ -6,6 +6,7 @@ namespace Spectra\Support\Tracking;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Spectra\Support\Value;
 
 /**
  * Removes system prompts and tool definitions from a raw request body before
@@ -40,8 +41,10 @@ class RequestDataFilter
      * vision prompt) anywhere in a request body with a placeholder, so a
      * stored request stays kilobytes however many images it sent.
      *
-     * @param  array<mixed>  $data
-     * @return array<mixed>
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, mixed>  $data
+     * @return array<TKey, mixed>
      */
     public function withoutInlineFiles(array $data): array
     {
@@ -63,7 +66,7 @@ class RequestDataFilter
     public function withoutBinary(mixed $data): mixed
     {
         if (is_array($data)) {
-            return Arr::map($data, fn (mixed $value) => $this->withoutBinary($value));
+            return Arr::map($data, fn (mixed $value): mixed => $this->withoutBinary($value));
         }
 
         return is_string($data) && ! mb_check_encoding($data, 'UTF-8') ? '[binary data]' : $data;
@@ -113,7 +116,7 @@ class RequestDataFilter
     protected function withoutSystemMessages(array $messages): array
     {
         return collect($messages)
-            ->reject(fn (mixed $message): bool => is_array($message) && in_array($message['role'] ?? null, self::SYSTEM_ROLES, true))
+            ->reject(fn (mixed $message): bool => is_array($message) && in_array($message['role'] ?? null, self::SYSTEM_ROLES, strict: true))
             ->values()
             ->all();
     }
@@ -123,10 +126,10 @@ class RequestDataFilter
      *
      * @param  array<array-key, mixed>  $data
      * @param  array<int, string>  $keys
-     * @return array<array-key, mixed>
+     * @return array<string, mixed>
      */
     protected function withoutKeys(array $data, array $keys): array
     {
-        return Arr::except($data, $keys);
+        return Value::map(Arr::except($data, $keys));
     }
 }

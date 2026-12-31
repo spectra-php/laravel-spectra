@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\PricingTier;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Reads the parts of a Gemini API response that decide its cost.
@@ -58,7 +59,7 @@ final class GeminiUsage
      */
     public static function metadata(array $response): array
     {
-        return is_array($response['usageMetadata'] ?? null) ? $response['usageMetadata'] : [];
+        return Value::map($response['usageMetadata'] ?? null);
     }
 
     /**
@@ -71,7 +72,7 @@ final class GeminiUsage
             return null;
         }
 
-        $tier = Str::of($serviceTier)->replaceMatches('/^SERVICE_TIER_/i', '')->lower()->toString();
+        $tier = Str::of(Value::string($serviceTier))->replaceMatches('/^SERVICE_TIER_/i', '')->lower()->toString();
 
         return match ($tier) {
             'flex' => PricingTier::Flex->value,
@@ -98,7 +99,7 @@ final class GeminiUsage
         $search = 0;
         $maps = 0;
 
-        foreach (is_array($response['candidates'] ?? null) ? $response['candidates'] : [] as $candidate) {
+        foreach (Value::maps($response['candidates'] ?? null) as $candidate) {
             $grounding = is_array($candidate['groundingMetadata'] ?? null) ? $candidate['groundingMetadata'] : null;
 
             if ($grounding === null) {
@@ -109,11 +110,11 @@ final class GeminiUsage
             $chunks = is_array($grounding['groundingChunks'] ?? null) ? $grounding['groundingChunks'] : [];
 
             $hasWeb = $queries > 0 || isset($grounding['searchEntryPoint'])
-                || collect($chunks)->contains(fn (mixed $chunk) => is_array($chunk) && isset($chunk['web']));
+                || collect($chunks)->contains(fn (mixed $chunk): bool => is_array($chunk) && isset($chunk['web']));
 
             $search += $queries > 0 ? $queries : ($hasWeb ? 1 : 0);
 
-            if (collect($chunks)->contains(fn (mixed $chunk) => is_array($chunk) && isset($chunk['maps']))) {
+            if (collect($chunks)->contains(fn (mixed $chunk): bool => is_array($chunk) && isset($chunk['maps']))) {
                 $maps++;
             }
         }
@@ -133,7 +134,7 @@ final class GeminiUsage
         $total = 0;
 
         foreach ($details as $detail) {
-            if (is_array($detail) && Str::upper((string) ($detail['modality'] ?? '')) === $modality) {
+            if (is_array($detail) && Str::upper(Value::string($detail['modality'] ?? '')) === $modality) {
                 $total += Payload::int($detail['tokenCount'] ?? null);
             }
         }
@@ -153,7 +154,7 @@ final class GeminiUsage
      */
     public static function mergeChunks(array $chunks): array
     {
-        $chunks = collect($chunks)->filter(fn (mixed $chunk) => is_array($chunk))->values()->all();
+        $chunks = Value::maps($chunks);
 
         if ($chunks === []) {
             return [];
@@ -170,22 +171,22 @@ final class GeminiUsage
                 }
             }
 
-            $first = is_array($chunk['candidates'][0] ?? null) ? $chunk['candidates'][0] : null;
+            $first = Value::get($chunk, 'candidates', 0);
 
-            if ($first === null) {
+            if (! is_array($first)) {
                 continue;
             }
 
-            foreach (is_array($first['content']['parts'] ?? null) ? $first['content']['parts'] : [] as $part) {
+            foreach (Value::array(Value::get($first, 'content', 'parts')) as $part) {
                 $parts = self::appendPart($parts, $part);
             }
 
             $candidate = array_replace($candidate, Arr::except($first, 'content'));
-            $candidate['content']['role'] = $first['content']['role'] ?? $candidate['content']['role'] ?? 'model';
+            $candidate['content'] = ['role' => Value::get($first, 'content', 'role') ?? Value::get($candidate, 'content', 'role') ?? 'model'];
         }
 
         if ($candidate !== [] || $parts !== []) {
-            $candidate['content']['parts'] = $parts;
+            $candidate['content'] = array_merge(Value::array($candidate['content'] ?? null), ['parts' => $parts]);
             $merged['candidates'] = [$candidate];
         }
 
@@ -207,7 +208,7 @@ final class GeminiUsage
      * @param  list<mixed>  $parts
      * @return list<mixed>
      */
-    protected static function appendPart(array $parts, mixed $part): array
+    private static function appendPart(array $parts, mixed $part): array
     {
         $last = array_pop($parts);
 
@@ -216,7 +217,7 @@ final class GeminiUsage
 
         if (is_array($last) && is_array($part) && $isPlainText($part) && $isPlainText($last)
             && (bool) ($last['thought'] ?? false) === (bool) ($part['thought'] ?? false)) {
-            $last['text'] .= $part['text'];
+            $last['text'] = Value::string($last['text']).Value::string($part['text']);
 
             if (isset($part['thoughtSignature'])) {
                 $last['thoughtSignature'] = $part['thoughtSignature'];
@@ -237,7 +238,7 @@ final class GeminiUsage
      *
      * @param  array<string, mixed>  $data
      */
-    protected static function int(array $data, string $key): int
+    private static function int(array $data, string $key): int
     {
         return Payload::int($data[$key] ?? null);
     }

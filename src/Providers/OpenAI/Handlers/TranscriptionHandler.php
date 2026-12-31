@@ -15,6 +15,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Providers\OpenAI\Streaming\TranscriptionStreaming;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Speech to text: transcriptions and translations.
@@ -57,7 +58,7 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler, Stream
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         // The billed seconds win over the measured audio length.
         $duration = OpenAiUsage::transcriptionSeconds($usage)
@@ -78,7 +79,7 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler, Stream
      */
     public function extractResponse(array $response): ?string
     {
-        return $response['text'] ?? null;
+        return Value::stringOrNull($response['text'] ?? null);
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Support\Tracking;
 
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Str;
 use JsonSerializable;
@@ -27,6 +28,7 @@ use Stringable;
  * Bound as scoped, so queue workers and Octane start every job and request
  * with nothing remembered.
  */
+#[Scoped]
 class ToolSpanRecorder
 {
     /** Traces remembered at most, so a long-running command doesn't grow without end. */
@@ -78,7 +80,7 @@ class ToolSpanRecorder
      */
     public function callFinished(RequestContext $context): void
     {
-        if (! config('spectra.tracking.tool_spans', false) || blank($context->traceId)) {
+        if (! config('spectra.tracking.tool_spans', default: false) || blank($context->traceId)) {
             return;
         }
 
@@ -103,7 +105,7 @@ class ToolSpanRecorder
     public function toolWrapped(string $traceId, string $name, ?string $id): void
     {
         // Only read when the calls record their tools themselves.
-        if (! config('spectra.tracking.tool_spans', false)) {
+        if (! config('spectra.tracking.tool_spans', default: false)) {
             return;
         }
 
@@ -131,7 +133,7 @@ class ToolSpanRecorder
             $attributes['gen_ai.tool.call.id'] = $id;
         }
 
-        if (! config('spectra.storage.store_prompts', true) || ! $this->sampler->keeps($traceId, $failed)) {
+        if (! config('spectra.storage.store_prompts', default: true) || ! $this->sampler->keeps($traceId, $failed)) {
             return $attributes;
         }
 
@@ -195,7 +197,7 @@ class ToolSpanRecorder
         }
 
         $wrapped = $this->wrapped[$traceId] ?? [];
-        $position = array_search($name, $wrapped, true);
+        $position = array_search($name, $wrapped, strict: true);
 
         if ($position === false) {
             return false;

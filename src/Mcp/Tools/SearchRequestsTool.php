@@ -10,23 +10,24 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Spectra\Actions\Requests\GetFilteredRequests;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * Finds recorded AI calls by period, provider, model, status, trackable, tag,
  * trace or conversation, as the dashboard's requests list does, and lists
  * them without their prompts and replies.
  */
-#[Description('Find recorded AI calls (requests) by period, provider, model, status, user (trackable), tag, trace or conversation. Returns short rows without prompts or replies; use get-request for one call in full.')]
+#[Name(value: 'search-requests')]
+#[Description(value: 'Find recorded AI calls (requests) by period, provider, model, status, user (trackable), tag, trace or conversation. Returns short rows without prompts or replies; use get-request for one call in full.')]
 #[IsReadOnly]
 #[IsIdempotent]
 class SearchRequestsTool extends SpectraTool
 {
-    protected string $name = 'search-requests';
-
     /** The tool's sort names => the requests list's sort columns. */
     protected const SORTS = [
         'newest' => 'created_at',
@@ -48,7 +49,7 @@ class SearchRequestsTool extends SpectraTool
             'model' => $schema->string()->description('Part of the model name, such as gpt-6 or claude.'),
             'status' => $schema->string()->enum(['success', 'error'])->description('Only successful calls, or only failed ones.'),
             'trackable_type' => $schema->string()->description('The trackable\'s morph class, such as App\\Models\\User. Give it with trackable_id.'),
-            'trackable_id' => $schema->string()->description('The trackable\'s id.'),
+            'trackable_id' => $schema->string()->description("The trackable's id."),
             'tag' => $schema->string()->description('Only calls with this tag.'),
             'trace_id' => $schema->string()->description('Only the calls of this trace.'),
             'conversation_id' => $schema->string()->description('Only the calls of this conversation.'),
@@ -79,7 +80,7 @@ class SearchRequestsTool extends SpectraTool
         $dateRange = $this->dateRange($request);
         $page = $getFilteredRequests($this->dashboardRequest([
             ...$request->all(['provider', 'model', 'status', 'trackable_type', 'trackable_id', 'tag', 'trace_id', 'conversation_id']),
-            'sort_by' => self::SORTS[$request->get('sort') ?? 'newest'],
+            'sort_by' => self::SORTS[Value::string($request->get('sort') ?? 'newest')],
             'sort_dir' => 'desc',
             'per_page' => $request->get('limit') ?? 20,
         ]), $dateRange);

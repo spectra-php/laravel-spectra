@@ -8,11 +8,11 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Support\Tracking\ProviderErrorException;
 
 /**
- * OpenAI background responses, video, images and audio. Real wire-format
+ * OpenAI background responses, images and audio. Real wire-format
  * responses go through the HTTP client and the global tracking middleware.
  * Costs are worked out by hand from the catalog's openai prices.
  */
-it('records a background response once, when a poll returns it finished', function () {
+it('records a background response once, when a poll returns it finished', function (): void {
     $queued = $this->loadMockResponse('openai/response_background_queued.json');
     $inProgress = $this->loadMockResponse('openai/response_background_in_progress.json');
     $completed = $this->loadMockResponse('openai/response_background_completed.json');
@@ -54,7 +54,7 @@ it('records a background response once, when a poll returns it finished', functi
         ->and((float) SpectraDailyStat::query()->sum('total_cost_in_cents'))->toEqualWithDelta(369.0, 1e-9);
 });
 
-it('records a failed background response as a failed request with its error', function () {
+it('records a failed background response as a failed request with its error', function (): void {
     $failed = $this->loadMockResponse('openai/response_background_completed.json');
     $failed['status'] = 'failed';
     $failed['output'] = [];
@@ -75,7 +75,7 @@ it('records a failed background response as a failed request with its error', fu
         ->and((float) SpectraDailyStat::query()->sum('total_cost_in_cents'))->toEqualWithDelta(0.0, 1e-9);
 });
 
-it('records a cancelled background response', function () {
+it('records a cancelled background response', function (): void {
     $cancelled = $this->loadMockResponse('openai/response_background_queued.json');
     $cancelled['status'] = 'cancelled';
     Http::fake(['api.openai.com/*' => Http::response($cancelled)]);
@@ -89,7 +89,7 @@ it('records a cancelled background response', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-12);
 });
 
-it('does not record again a stored response fetched later', function () {
+it('does not record again a stored response fetched later', function (): void {
     $stored = $this->loadMockResponse('openai/response_cache_writes_priority.json');
     Http::fake(['api.openai.com/*' => Http::response($stored)]);
 
@@ -100,22 +100,7 @@ it('does not record again a stored response fetched later', function () {
     expect(SpectraRequest::query()->count())->toBe(0);
 });
 
-it('records a finished sora video with its generation time as latency', function () {
-    Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/video_completed.json'))]);
-
-    Http::get('https://api.openai.com/v1/videos/video_abc123');
-
-    $row = SpectraRequest::query()->sole();
-
-    // sora-2: 10¢ per second, 10 seconds = 100¢. completed_at - created_at = 63 s.
-    expect($row->provider)->toBe('openai')
-        ->and($row->model)->toBe('Sora 2')
-        ->and($row->model_type)->toBe('video')
-        ->and($row->latency_ms)->toBe(63_000)
-        ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(100.0, 1e-9);
-});
-
-it('bills gpt-image output as image tokens and the text part at the text rate', function () {
+it('bills gpt-image output as image tokens and the text part at the text rate', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/image_generation_gpt_image_1_5.json'))]);
 
     Http::post('https://api.openai.com/v1/images/edits', ['model' => 'gpt-image-1.5', 'prompt' => 'Add a red scarf']);
@@ -134,7 +119,7 @@ it('bills gpt-image output as image tokens and the text part at the text rate', 
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(3.9132, 1e-9);
 });
 
-it('bills all gpt-image-1 output as image tokens when there is no breakdown', function () {
+it('bills all gpt-image-1 output as image tokens when there is no breakdown', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/image_generation_gpt_image_1.json'))]);
 
     Http::post('https://api.openai.com/v1/images/generations', ['model' => 'gpt-image-1', 'prompt' => 'A lighthouse', 'quality' => 'high']);
@@ -143,7 +128,7 @@ it('bills all gpt-image-1 output as image tokens when there is no breakdown', fu
     expect((float) SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(16.665, 1e-9);
 });
 
-it('applies the hd tier to dall-e-3 hd images', function () {
+it('applies the hd tier to dall-e-3 hd images', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/image_generation_dall_e_3_hd.json'))]);
 
     Http::post('https://api.openai.com/v1/images/generations', [
@@ -161,7 +146,7 @@ it('applies the hd tier to dall-e-3 hd images', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(8.0, 1e-9);
 });
 
-it('bills token-priced transcriptions on audio input tokens', function () {
+it('bills token-priced transcriptions on audio input tokens', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/transcription_tokens_usage.json'))]);
 
     Http::attach('file', 'RIFF....WAVEfmt ', 'speech.wav')
@@ -178,7 +163,7 @@ it('bills token-priced transcriptions on audio input tokens', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0485, 1e-9);
 });
 
-it('bills whisper on the seconds in the usage', function () {
+it('bills whisper on the seconds in the usage', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/transcription_duration_usage.json'))]);
 
     Http::attach('file', 'RIFF....WAVEfmt ', 'speech.wav')
@@ -191,7 +176,7 @@ it('bills whisper on the seconds in the usage', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.11, 1e-9);
 });
 
-it('records a plain-text transcription at zero cost without altering its body', function () {
+it('records a plain-text transcription at zero cost without altering its body', function (): void {
     Http::fake(['api.openai.com/*' => Http::response("Hello world\n", 200, ['Content-Type' => 'text/plain; charset=utf-8'])]);
 
     $response = Http::attach('file', 'RIFF....WAVEfmt ', 'speech.wav')
@@ -207,7 +192,7 @@ it('records a plain-text transcription at zero cost without altering its body', 
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-12);
 });
 
-it('bills tts-1 per input character', function () {
+it('bills tts-1 per input character', function (): void {
     Http::fake(['api.openai.com/*' => Http::response('ID3fake-mp3-bytes', 200, ['Content-Type' => 'audio/mpeg'])]);
 
     Http::post('https://api.openai.com/v1/audio/speech', ['model' => 'tts-1', 'voice' => 'alloy', 'input' => 'Hello world']);

@@ -26,7 +26,7 @@ function fakeOpenAiStream(string $fixture, string $host = 'api.openai.com'): str
     return $body;
 }
 
-it('records a completed responses stream with cached tokens and the served tier', function () {
+it('records a completed responses stream with cached tokens and the served tier', function (): void {
     $body = fakeOpenAiStream('responses_stream_completed.sse');
 
     $response = Http::post('https://api.openai.com/v1/responses', ['model' => 'gpt-5.4', 'stream' => true, 'input' => 'Say hello']);
@@ -49,7 +49,7 @@ it('records a completed responses stream with cached tokens and the served tier'
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(1.6, 1e-9);
 });
 
-it('bills the 12h cache writes of a responses stream at the 12h rate', function () {
+it('bills the 12h cache writes of a responses stream at the 12h rate', function (): void {
     $body = Str::replace(
         ['gpt-5.4-2026-03-05', '"service_tier":"priority"', '"input_tokens_details":{"cached_tokens":4000}'],
         ['gpt-5.6-sol', '"service_tier":"default"', '"input_tokens_details":{"cached_tokens":1000,"cache_write_tokens":3000,"cache_write_tokens_details":{"ttl_30m_tokens":1000,"ttl_12h_tokens":2000}}'],
@@ -70,7 +70,7 @@ it('bills the 12h cache writes of a responses stream at the 12h rate', function 
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(4.575, 1e-9);
 });
 
-it('records the usage of a responses stream that ends incomplete', function () {
+it('records the usage of a responses stream that ends incomplete', function (): void {
     fakeOpenAiStream('responses_stream_incomplete.sse');
 
     Http::post('https://api.openai.com/v1/responses', ['model' => 'gpt-5.4', 'stream' => true, 'max_output_tokens' => 1024, 'input' => 'x'])->body();
@@ -85,7 +85,7 @@ it('records the usage of a responses stream that ends incomplete', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(1.736, 1e-9);
 });
 
-it('records the usage of a responses stream that fails', function () {
+it('records the usage of a responses stream that fails', function (): void {
     fakeOpenAiStream('responses_stream_failed.sse');
 
     Http::post('https://api.openai.com/v1/responses', ['model' => 'gpt-5.4', 'stream' => true, 'input' => 'x'])->body();
@@ -100,7 +100,7 @@ it('records the usage of a responses stream that fails', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.375, 1e-9);
 });
 
-it('records a chat completions stream with include_usage at the served tier', function () {
+it('records a chat completions stream with include_usage at the served tier', function (): void {
     $body = fakeOpenAiStream('chat_stream_with_usage.sse');
 
     $response = Http::post('https://api.openai.com/v1/chat/completions', [
@@ -126,7 +126,7 @@ it('records a chat completions stream with include_usage at the served tier', fu
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.135, 1e-9);
 });
 
-it('records a chat stream without include_usage with zero tokens', function () {
+it('records a chat stream without include_usage with zero tokens', function (): void {
     fakeOpenAiStream('chat_stream_without_usage.sse');
 
     $response = Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-5.4-mini', 'stream' => true, 'messages' => []]);
@@ -143,7 +143,7 @@ it('records a chat stream without include_usage with zero tokens', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-12);
 });
 
-it('records a streamed transcription from its final event', function () {
+it('records a streamed transcription from its final event', function (): void {
     fakeOpenAiStream('transcription_stream.sse');
 
     Http::attach('file', 'RIFF....WAVEfmt ', 'speech.wav')
@@ -160,7 +160,7 @@ it('records a streamed transcription from its final event', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0485, 1e-9);
 });
 
-it('records a streamed image generation from its completed event', function () {
+it('records a streamed image generation from its completed event', function (): void {
     fakeOpenAiStream('image_generation_stream.sse');
 
     Http::post('https://api.openai.com/v1/images/generations', [

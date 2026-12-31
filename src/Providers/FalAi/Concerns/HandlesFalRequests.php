@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Providers\FalAi\Concerns;
 
 use Illuminate\Support\Str;
+use Spectra\Support\Value;
 
 /**
  * Endpoint and lifecycle rules shared by the fal.ai result handlers.
@@ -88,7 +89,7 @@ trait HandlesFalRequests
         return in_array($responseData['status'] ?? null, [
             'IN_QUEUE', 'IN_PROGRESS', 'COMPLETED',
             'CANCELLATION_REQUESTED', 'ALREADY_COMPLETED',
-        ], true);
+        ], strict: true);
     }
 
     /**
@@ -99,7 +100,7 @@ trait HandlesFalRequests
      */
     protected function output(array $data): array
     {
-        return is_array($data['payload'] ?? null) ? $data['payload'] : $data;
+        return is_array($data['payload'] ?? null) ? Value::map($data['payload']) : $data;
     }
 
     /**

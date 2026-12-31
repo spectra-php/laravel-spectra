@@ -10,7 +10,7 @@ use Spectra\Models\SpectraRequest;
  * the handler is picked by the response shape: embeddings bill their billed
  * tokens, rerank bills per search.
  */
-it('records a tracked cohere embed response with its billed tokens and cost', function () {
+it('records a tracked cohere embed response with its billed tokens and cost', function (): void {
     $response = $this->loadMockResponse('cohere/embed.json');
 
     Spectra::track('cohere', 'embed-english-v3.0', fn () => $response);
@@ -25,7 +25,7 @@ it('records a tracked cohere embed response with its billed tokens and cost', fu
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.00005, 1e-12);
 });
 
-it('records a tracked cohere rerank response with its per-search cost', function () {
+it('records a tracked cohere rerank response with its per-search cost', function (): void {
     $response = $this->loadMockResponse('cohere/rerank.json');
 
     Spectra::track('cohere', 'rerank-v3.5', fn () => $response);

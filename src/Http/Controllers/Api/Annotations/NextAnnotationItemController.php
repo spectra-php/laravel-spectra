@@ -22,7 +22,7 @@ class NextAnnotationItemController extends BaseApiController
      */
     public function __invoke(string $queue, AnnotationQueues $queues, GetAnnotationQueues $getAnnotationQueues, GetNextAnnotationItem $getNextAnnotationItem): AnnotationItemResponse
     {
-        $definition = rescue(fn (): AnnotationQueue => $queues->find($queue), null, report: false);
+        $definition = rescue(fn (): AnnotationQueue => $queues->find($queue), report: false);
         abort_if($definition === null, 404);
 
         return new AnnotationItemResponse(

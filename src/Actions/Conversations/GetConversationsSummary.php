@@ -11,6 +11,7 @@ use Spectra\Support\DateRange;
 use Spectra\Support\Query\RecentGroups;
 use Spectra\Support\Query\RequestAggregateQuery;
 use Spectra\Support\Query\RequestCounter;
+use Spectra\Support\Value;
 
 /**
  * How many conversations the filters keep, how many had a failed call, and
@@ -46,15 +47,15 @@ class GetConversationsSummary
             ->selectRaw('COALESCE(AVG(turn_count), 0) as avg_turn_count')
             ->first();
 
-        $conversationCount = (int) ($totals->conversation_count ?? 0);
-        $totalCost = (float) ($totals->total_cost ?? 0);
+        $conversationCount = Value::int($totals->conversation_count ?? 0);
+        $totalCost = Value::float($totals->total_cost ?? 0);
 
         return new ConversationsSummary(
             conversation_count: $conversationCount,
-            failed_conversation_count: (int) ($totals->failed_conversation_count ?? 0),
+            failed_conversation_count: Value::int($totals->failed_conversation_count ?? 0),
             total_cost_in_cents: $totalCost,
             avg_cost_in_cents: $conversationCount > 0 ? $totalCost / $conversationCount : 0.0,
-            avg_turn_count: round((float) ($totals->avg_turn_count ?? 0), 1),
+            avg_turn_count: round(Value::float($totals->avg_turn_count ?? 0), 1),
         );
     }
 
@@ -75,7 +76,7 @@ class GetConversationsSummary
             ->get();
 
         $sampled = max($conversations->count(), 1);
-        $totalCost = (float) $conversations->sum('cost') / $sampled * $sample['estimate'];
+        $totalCost = Value::float($conversations->sum('cost')) / $sampled * $sample['estimate'];
 
         return new ConversationsSummary(
             conversation_count: $sample['estimate'],

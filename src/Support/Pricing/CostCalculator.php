@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Spectra\Support\Pricing;
 
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\PricingTier;
 use Spectra\Enums\PricingUnit;
+use Spectra\Support\Value;
 
 /**
  * Turns usage into cost, in cents of the reporting currency
@@ -23,6 +25,7 @@ use Spectra\Enums\PricingUnit;
  *
  * @phpstan-import-type Price from PricingLookup
  */
+#[Singleton]
 class CostCalculator
 {
     /** @var array<string, true> Currencies we already warned about (once per process). */
@@ -130,7 +133,7 @@ class CostCalculator
         ?int $promptTokens = null,
         ?CarbonInterface $at = null,
     ): ?array {
-        $lookup = app(PricingLookup::class);
+        $lookup = resolve(PricingLookup::class);
         $pricing = $lookup->get($provider, $model, $pricingTier, $promptTokens, $at);
 
         if ($pricing === null) {
@@ -157,7 +160,7 @@ class CostCalculator
      */
     public function hasPricing(string $provider, string $model, string|PricingTier|null $pricingTier = null): bool
     {
-        return app(PricingLookup::class)->has($provider, $model, $pricingTier);
+        return resolve(PricingLookup::class)->has($provider, $model, $pricingTier);
     }
 
     /**
@@ -345,7 +348,7 @@ class CostCalculator
      */
     public function getPricingUnit(string $provider, string $model): string
     {
-        return app(PricingLookup::class)->getUnit($provider, $model) ?? PricingUnit::Tokens->value;
+        return resolve(PricingLookup::class)->getUnit($provider, $model) ?? PricingUnit::Tokens->value;
     }
 
     /**
@@ -366,7 +369,7 @@ class CostCalculator
     public function currencyFactor(string $currency): float
     {
         $currency = Str::upper($currency);
-        $target = Str::upper((string) config('spectra.costs.currency', 'USD'));
+        $target = Str::upper(Value::string(config('spectra.costs.currency', 'USD')));
 
         if ($currency === $target) {
             return 1.0;
@@ -394,7 +397,7 @@ class CostCalculator
      */
     protected function perUnit(string $provider, string $model, float $quantity, string|PricingTier|null $pricingTier, ?CarbonInterface $at): array
     {
-        $pricing = $this->getPricing($provider, $model, $pricingTier ?? $this->getDefaultTier($provider), null, $at);
+        $pricing = $this->getPricing($provider, $model, $pricingTier ?? $this->getDefaultTier($provider), at: $at);
 
         if ($pricing === null || $pricing['price_per_unit'] === null) {
             return ['total_cost_in_cents' => 0.0];
@@ -408,6 +411,6 @@ class CostCalculator
      */
     protected function getDefaultTier(string $provider): PricingTier|string
     {
-        return app(PricingLookup::class)->defaultTier($provider);
+        return resolve(PricingLookup::class)->defaultTier($provider);
     }
 }

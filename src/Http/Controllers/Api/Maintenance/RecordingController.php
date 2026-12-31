@@ -27,6 +27,6 @@ class RecordingController extends BaseApiController
 
         $request->boolean('paused') ? RecordingSwitch::pause() : RecordingSwitch::resume();
 
-        return new JsonResponse(['recording_paused' => RecordingSwitch::isPaused(fresh: true)]);
+        return response()->json(['recording_paused' => RecordingSwitch::isPaused(fresh: true)]);
     }
 }

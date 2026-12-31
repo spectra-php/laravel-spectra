@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Spectra;
 
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
 use InvalidArgumentException;
@@ -30,7 +32,9 @@ use Spectra\Support\Tracking\SpanStack;
 use Spectra\Support\Tracking\StreamingTracker;
 use Spectra\Support\Tracking\ToolSpanRecorder;
 use Spectra\Support\Tracking\TraceContext;
+use Spectra\Support\Value;
 use Throwable;
+use TypeError;
 
 /**
  * The scoped tracking manager behind the `Spectra` facade.
@@ -41,11 +45,10 @@ use Throwable;
  * of the current request, job or command. It is scoped, not a singleton, so
  * those globals never leak between Octane requests or queued jobs.
  */
+#[Scoped]
 class Spectra
 {
     use Macroable;
-
-    protected Application $app;
 
     protected ?RequestContext $currentContext = null;
 
@@ -87,17 +90,14 @@ class Spectra
     /**
      * Create a new Spectra instance.
      */
-    public function __construct(Application $app)
-    {
-        $this->app = $app;
-    }
+    public function __construct(protected Application $app) {}
 
     /**
      * Determine if tracking is enabled in the config.
      */
     public function isEnabled(): bool
     {
-        return (bool) config('spectra.enabled', true);
+        return (bool) config('spectra.enabled', default: true);
     }
 
     /**
@@ -111,24 +111,30 @@ class Spectra
         // below are not overwritten by the raw per-request values.
         // A trace id the call is given is cut to the column's 64 characters.
         $traceId = isset($options['trace_id'])
-            ? Str::limit((string) $options['trace_id'], 64, '')
+            ? Str::limit(Value::string($options['trace_id']), 64, '')
             : ($this->globalTraceId ?? $this->requestTraceId());
+
+        $tags = $options['tags'] ?? [];
+        $metadata = $options['metadata'] ?? [];
+
+        // The caller's guard reports this and tracks the call without its options.
+        throw_if(! is_array($tags) || ! is_array($metadata), TypeError::class, 'The tags and metadata options must be arrays.');
 
         $context = new RequestContext([
             ...$options,
             'provider' => $provider,
             'model' => $model,
-            'tags' => $this->mergedTags($options['tags'] ?? []),
-            'metadata' => array_merge($this->globalMetadata, $options['metadata'] ?? []),
+            'tags' => $this->mergedTags(array_map(Value::string(...), array_values($tags))),
+            'metadata' => array_merge($this->globalMetadata, $metadata),
             'trackable_type' => $options['trackable_type'] ?? $this->globalTrackableType,
             'trackable_id' => $options['trackable_id'] ?? $this->globalTrackableId,
             // A conversation given for the call wins, with its own turn.
-            'conversation_id' => isset($options['conversation_id']) ? (string) $options['conversation_id'] : $this->globalConversationId,
+            'conversation_id' => isset($options['conversation_id']) ? Value::string($options['conversation_id']) : $this->globalConversationId,
             'conversation_turn' => isset($options['conversation_id']) ? ($options['conversation_turn'] ?? null) : ($options['conversation_turn'] ?? $this->globalConversationTurn),
             'trace_id' => $traceId,
             'parent_span_id' => $options['parent_span_id'] ?? $this->parentSpanIdFor($traceId, $options),
             'prompt_name' => $options['prompt_name'] ?? $this->scopedPrompt['name'] ?? null,
-            'prompt_version' => isset($options['prompt_version']) ? (string) $options['prompt_version'] : $this->scopedPrompt['version'] ?? null,
+            'prompt_version' => isset($options['prompt_version']) ? Value::string($options['prompt_version']) : $this->scopedPrompt['version'] ?? null,
         ]);
 
         if ($this->globalPricingTier && $context->pricingTier === null) {
@@ -147,7 +153,7 @@ class Spectra
      */
     public function recordSuccess(RequestContext $context, mixed $response, TokenMetrics|array $usage = []): SpectraRequest
     {
-        $result = app(ResponseProcessor::class)->processResponse($context, $response);
+        $result = resolve(ResponseProcessor::class)->processResponse($context, $response);
 
         if ($result !== null) {
             [$processedResponse, $processedUsage] = $result;
@@ -193,21 +199,21 @@ class Spectra
 
         // A wrong option must not keep the AI call from being made.
         $context = rescue(
-            fn () => $this->startRequest($provider, $model, $options),
-            fn () => new RequestContext(['provider' => $provider, 'model' => $model]),
+            fn (): RequestContext => $this->startRequest($provider, $model, $options),
+            fn (): RequestContext => new RequestContext(['provider' => $provider, 'model' => $model]),
         );
 
         try {
             $result = $callback($context);
-        } catch (Throwable $e) {
-            rescue(fn () => $this->recordFailure($context, $e));
+        } catch (Throwable $throwable) {
+            rescue(fn (): SpectraRequest => $this->recordFailure($context, $throwable));
 
-            throw $e;
+            throw $throwable;
         }
 
         // Only the callback's own exception may reach the caller: a tracking
         // failure must not cost them the result they already have.
-        rescue(fn () => $this->recordSuccess($context, $this->toRawResponse($result)));
+        rescue(fn (): SpectraRequest => $this->recordSuccess($context, $this->toRawResponse($result)));
 
         return $result;
     }
@@ -261,7 +267,7 @@ class Spectra
         return $this->runInSpan($name, SpanKind::Tool, $callback, [], function (string $traceId, mixed $result, ?Throwable $error) use ($recorder, $name, $id, $arguments): array {
             $recorder->toolWrapped($traceId, $name, $id);
 
-            return $recorder->attributes($name, $id, $traceId, $error !== null, $arguments, $result, hasResult: $error === null);
+            return $recorder->attributes($name, $id, $traceId, $error instanceof Throwable, $arguments, $result, hasResult: ! $error instanceof Throwable);
         });
     }
 
@@ -297,12 +303,12 @@ class Spectra
 
         try {
             $result = $callback();
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
             if ($spanId !== null) {
-                rescue(fn () => $stack->close($spanId, $e, $finish instanceof Closure ? $finish($traceId, null, $e) : []));
+                rescue(fn () => $stack->close($spanId, $throwable, $finish instanceof Closure ? $finish($traceId, null, $throwable) : []));
             }
 
-            throw $e;
+            throw $throwable;
         } finally {
             if ($startedTrace) {
                 $this->globalTraceId = null;
@@ -310,7 +316,7 @@ class Spectra
         }
 
         if ($spanId !== null) {
-            rescue(fn () => $stack->close($spanId, null, $finish instanceof Closure ? $finish($traceId, $result, null) : []));
+            rescue(fn () => $stack->close($spanId, attributes: $finish instanceof Closure ? $finish($traceId, $result, null) : []));
         }
 
         return $result;
@@ -565,7 +571,7 @@ class Spectra
 
         $this->globalTraceId = $traceId;
 
-        if (config('spectra.tracking.trace_per_request', true)) {
+        if (config('spectra.tracking.trace_per_request', default: true)) {
             TraceContext::set($traceId);
         }
 
@@ -581,7 +587,7 @@ class Spectra
             return $this->globalTraceId;
         }
 
-        return config('spectra.tracking.trace_per_request', true) ? TraceContext::traceId() : null;
+        return config('spectra.tracking.trace_per_request', default: true) ? TraceContext::traceId() : null;
     }
 
     /**
@@ -600,7 +606,7 @@ class Spectra
      */
     protected function requestTraceId(): ?string
     {
-        return config('spectra.tracking.trace_per_request', true) ? TraceContext::traceId() : null;
+        return config('spectra.tracking.trace_per_request', default: true) ? TraceContext::traceId() : null;
     }
 
     /**
@@ -631,7 +637,7 @@ class Spectra
      */
     protected function requestParentSpanId(array $options): ?string
     {
-        if (isset($options['trace_id']) || $this->globalTraceId !== null || ! config('spectra.tracking.trace_per_request', true)) {
+        if (isset($options['trace_id']) || $this->globalTraceId !== null || ! config('spectra.tracking.trace_per_request', default: true)) {
             return null;
         }
 
@@ -674,12 +680,44 @@ class Spectra
     }
 
     /**
+     * Run the callback with none of the globals, inherited tags or open trace
+     * applied, then put them back. For the calls Spectra makes itself, which
+     * must not count as the app's.
+     *
+     * @internal
+     *
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    public function withoutGlobals(callable $callback): mixed
+    {
+        $outer = clone $this;
+
+        try {
+            return Context::scope(function () use ($callback): mixed {
+                $this->clearGlobals()->newTrace();
+                $this->scopedTags = [];
+                $this->scopedPrompt = null;
+
+                return $callback();
+            });
+        } finally {
+            foreach (get_object_vars($outer) as $property => $value) {
+                $this->{$property} = $value;
+            }
+        }
+    }
+
+    /**
      * Attribute every request tracked from now on to the given model.
      */
     public function forTrackable(Model $trackable): self
     {
         $this->globalTrackableType = $trackable->getMorphClass();
-        $this->globalTrackableId = $trackable->getKey();
+        $key = $trackable->getKey();
+        $this->globalTrackableId = is_int($key) ? $key : Value::stringOrNull($key);
 
         return $this;
     }
@@ -699,7 +737,7 @@ class Spectra
      */
     public function forConversation(Model|string|int $conversation, ?int $turn = null): self
     {
-        $id = (string) ($conversation instanceof Model ? $conversation->getKey() : $conversation);
+        $id = Value::string($conversation instanceof Model ? $conversation->getKey() : $conversation);
 
         throw_if(blank(Str::trim($id)), InvalidArgumentException::class, 'A conversation needs an id.');
 
@@ -726,8 +764,10 @@ class Spectra
      */
     protected function resolveUserModel(int $id): Model
     {
+        $configured = config('auth.providers.users.model');
+
         /** @var class-string<Model> $model */
-        $model = config('auth.providers.users.model') ?? 'App\Models\User';
+        $model = $configured ?? 'App\Models\User';
 
         return $model::query()->findOrFail($id);
     }

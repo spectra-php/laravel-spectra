@@ -11,6 +11,7 @@ use OpenAI\Laravel\ServiceProvider;
 use Spectra\Contracts\Watcher;
 use Spectra\Support\ApiKeyResolver;
 use Spectra\Support\Tracking\GuzzleMiddleware;
+use Spectra\Support\Value;
 
 /**
  * Watcher for the openai-php/laravel package.
@@ -20,13 +21,13 @@ use Spectra\Support\Tracking\GuzzleMiddleware;
  */
 class OpenAiWatcher implements Watcher
 {
-    private const OPENAI_CONTRACT = ClientContract::class;
+    private const string OPENAI_CONTRACT = ClientContract::class;
 
-    private const OPENAI_CLIENT = \OpenAI\Client::class;
+    private const string OPENAI_CLIENT = \OpenAI\Client::class;
 
-    private const OPENAI_SERVICE_PROVIDER = ServiceProvider::class;
+    private const string OPENAI_SERVICE_PROVIDER = ServiceProvider::class;
 
-    private const OPENAI_FACADE = \OpenAI\Laravel\Facades\OpenAI::class;
+    private const string OPENAI_FACADE = \OpenAI\Laravel\Facades\OpenAI::class;
 
     /**
      * Determine if the OpenAI Laravel package and client are installed.
@@ -54,7 +55,7 @@ class OpenAiWatcher implements Watcher
      */
     protected function replaceOpenAiClient(): void
     {
-        $resolver = app(ApiKeyResolver::class);
+        $resolver = resolve(ApiKeyResolver::class);
         $apiKey = $resolver->resolve('openai');
 
         if (blank($apiKey)) {
@@ -79,7 +80,7 @@ class OpenAiWatcher implements Watcher
             'timeout' => config('openai.request_timeout', 30),
         ]);
 
-        $organization = config('openai.organization');
+        $organization = Value::stringOrNull(config('openai.organization'));
         $project = config('openai.project');
         $baseUri = $resolver->resolveBaseUrl('openai');
 

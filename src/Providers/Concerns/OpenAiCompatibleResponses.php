@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\Concerns;
 
+use Spectra\Support\Value;
+
 /**
  * Reads the body of an OpenAI-compatible Responses API answer
  * (`object: response`): its text and its status. Usage differs per provider,
@@ -21,9 +23,11 @@ trait OpenAiCompatibleResponses
         $texts = [];
 
         foreach (is_array($response['output'] ?? null) ? $response['output'] : [] as $item) {
-            foreach (is_array($item['content'] ?? null) ? $item['content'] : [] as $content) {
-                if (($content['type'] ?? null) === 'output_text' && filled($content['text'] ?? null)) {
-                    $texts[] = $content['text'];
+            foreach (Value::array(Value::get($item, 'content')) as $content) {
+                $text = Value::stringOrNull(Value::get($content, 'text'));
+
+                if (Value::get($content, 'type') === 'output_text' && filled($text)) {
+                    $texts[] = $text;
                 }
             }
         }

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Spectra\Enums\PricingTier;
 use Spectra\Pricing\ProviderPricing;
+use Spectra\Support\Value;
 
 /**
  * In-memory index over every active pricing catalog.
@@ -63,6 +64,9 @@ class PricingLookup
      */
     protected const ROUTING_SUFFIXES = [':nitro', ':floor', ':online', ':exacto', ':thinking', ':extended', ':beta'];
 
+    /** The arrays an index is made of. */
+    protected const INDEX_KEYS = ['models', 'aliases', 'currencies', 'model_currencies', 'tool_call_currencies', 'tool_call_pricing'];
+
     /** @var array<string, ModelData> */
     protected array $models = [];
 
@@ -104,8 +108,47 @@ class PricingLookup
     ) {}
 
     /**
-     * Serialize the index only (not the catalogs it was built from), so the
-     * cache holds plain arrays.
+     * Build a lookup from an index that index() returned, or null when the
+     * value isn't one. Warnings start over: they are per process.
+     */
+    public static function fromIndex(mixed $index): ?self
+    {
+        if (! self::isIndex($index)) {
+            return null;
+        }
+
+        $lookup = new self;
+        $lookup->__unserialize($index);
+
+        return $lookup;
+    }
+
+    /**
+     * Get the index as plain arrays, which is what the cache holds: a new
+     * Laravel 13 app gives no object back from its cache
+     * (cache.serializable_classes is false).
+     *
+     * @return Index
+     */
+    public function index(): array
+    {
+        return $this->__serialize();
+    }
+
+    /**
+     * Determine if a cached value has the six arrays of an index. What is
+     * inside them is vouched for by the cache entry's fingerprint.
+     *
+     * @phpstan-assert-if-true Index $value
+     */
+    protected static function isIndex(mixed $value): bool
+    {
+        return is_array($value)
+            && collect(self::INDEX_KEYS)->every(fn (string $key): bool => is_array($value[$key] ?? null));
+    }
+
+    /**
+     * Serialize the index only, not the catalogs it was built from.
      *
      * @return Index
      */
@@ -124,7 +167,7 @@ class PricingLookup
     }
 
     /**
-     * Restore the index from the cache. Warnings start over: they are per process.
+     * Restore the index. Warnings start over: they are per process.
      *
      * @param  Index  $data
      */
@@ -498,14 +541,14 @@ class PricingLookup
      */
     protected function selectEntry(array $entries, int $promptTokens, string $date): ?array
     {
-        $candidates = Arr::where($entries, fn (array $entry) => ($entry['since'] === null || $entry['since'] <= $date)
+        $candidates = Arr::where($entries, fn (array $entry): bool => ($entry['since'] === null || $entry['since'] <= $date)
             && ($entry['above_input_tokens'] === null || $promptTokens > $entry['above_input_tokens']));
 
         if ($candidates === []) {
             return null;
         }
 
-        usort($candidates, fn (array $a, array $b) => [$b['since'] ?? '', $b['above_input_tokens'] ?? -1]
+        usort($candidates, fn (array $a, array $b): int => [$b['since'] ?? '', $b['above_input_tokens'] ?? -1]
             <=> [$a['since'] ?? '', $a['above_input_tokens'] ?? -1]);
 
         return $candidates[0];
@@ -584,7 +627,7 @@ class PricingLookup
      */
     protected function normalizePrice(mixed $price): int|float
     {
-        $floatValue = (float) $price;
+        $floatValue = Value::float($price);
 
         if (floor($floatValue) === $floatValue) {
             return (int) $floatValue;

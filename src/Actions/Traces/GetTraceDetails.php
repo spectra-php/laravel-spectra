@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Actions\Traces;
 
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
@@ -16,6 +17,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraSpan;
 use Spectra\Models\SpectraTag;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 
 /**
  * Everything about one trace: its totals, its calls in the order they
@@ -30,10 +32,10 @@ use Spectra\Support\Query\RequestAggregateQuery;
 class GetTraceDetails
 {
     /** Spans the trace screen shows; a trace rarely has more. */
-    private const SPAN_LIMIT = 500;
+    private const int SPAN_LIMIT = 500;
 
     /** ISO 8601 with milliseconds: calls of one trace are often under a second apart. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Create a new get trace details action instance.
@@ -51,18 +53,19 @@ class GetTraceDetails
     {
         $totals = RequestAggregateQuery::make()->forTrace($traceId)->callTotals()->first();
 
-        if ($totals === null || $totals->request_count === 0) {
+        if (! $totals instanceof SpectraRequest || $totals->request_count === 0) {
             return null;
         }
 
-        $requestCount = $totals->request_count;
+        $requestCount = Value::int($totals->request_count);
 
         $spans = $this->getSpans($traceId);
 
         // The timeline starts at the earliest call or span: a request's span starts before its first call.
-        $traceStart = collect([$this->parseDate($totals->first_started_at), $spans->min('started_at')])
+        $earliest = collect([$this->parseDate($totals->first_started_at), $spans->min('started_at')])
             ->filter()
             ->min();
+        $traceStart = $earliest instanceof CarbonInterface ? $earliest : null;
 
         $calls = SpectraRequest::query()
             ->forTrace($traceId)
@@ -75,7 +78,7 @@ class GetTraceDetails
             ->limit($limit)
             ->get();
 
-        $requests = $calls->map(fn (SpectraRequest $call) => [
+        $requests = $calls->map(fn (SpectraRequest $call): array => [
             'id' => $call->id,
             'provider' => $call->provider,
             'provider_display_name' => $call->provider_display_name,
@@ -97,7 +100,7 @@ class GetTraceDetails
             'is_current' => $call->id === $currentRequestId,
         ])->values()->all();
 
-        $spanRows = $spans->map(fn (SpectraSpan $span) => [
+        $spanRows = $spans->map(fn (SpectraSpan $span): array => [
             'span_id' => $span->span_id,
             'parent_span_id' => $span->parent_span_id,
             'name' => $span->name,
@@ -114,14 +117,14 @@ class GetTraceDetails
         return new TraceDetailsResponse(
             trace_id: $traceId,
             parent_span_id: $this->findUpstreamParentSpanId($requests, $spanRows),
-            origin: $calls->first(fn (SpectraRequest $call) => filled($call->origin))?->origin,
+            origin: $calls->first(fn (SpectraRequest $call): bool => filled($call->origin))?->origin,
             request_count: $requestCount,
-            failed_count: $totals->failed_count,
+            failed_count: Value::int($totals->failed_count),
             position: $this->getPosition($traceId, $currentRequestId, $requests),
-            total_cost_in_cents: $totals->cost,
-            total_tokens: $totals->tokens,
+            total_cost_in_cents: Value::float($totals->cost),
+            total_tokens: Value::int($totals->tokens),
             started_at: $traceStart?->format(self::ISO_MILLISECONDS),
-            duration_ms: max(0, (int) round($totals->duration_ms)),
+            duration_ms: max(0, (int) round(Value::float($totals->duration_ms))),
             timeline_ms: $this->getTimelineMs($requests, $spanRows),
             truncated: $requestCount > count($requests),
             requests: $requests,
@@ -174,9 +177,11 @@ class GetTraceDetails
     private function getTags(string $traceId): array
     {
         return SpectraTag::query()
-            ->whereHas('requests', fn ($requests) => $requests->forTrace($traceId))
+            ->whereHas('requests', fn (Builder $requests) => $requests->forTrace($traceId))
             ->orderBy('name')
             ->pluck('name')
+            ->map(fn ($name): string => Value::string($name))
+            ->values()
             ->all();
     }
 
@@ -190,7 +195,7 @@ class GetTraceDetails
     {
         return rescue(
             fn () => SpectraSpan::query()->where('trace_id', $traceId)->oldest('started_at')->limit(self::SPAN_LIMIT)->get(),
-            fn () => new Collection,
+            fn (): Collection => new Collection,
             report: false,
         );
     }
@@ -207,8 +212,8 @@ class GetTraceDetails
         $ownSpanIds = collect([...$spans, ...$requests])->pluck('span_id')->filter()->all();
 
         foreach ([...$spans, ...$requests] as $node) {
-            if (filled($node['parent_span_id']) && ! in_array($node['parent_span_id'], $ownSpanIds, true)) {
-                return $node['parent_span_id'];
+            if (filled($node['parent_span_id']) && ! in_array($node['parent_span_id'], $ownSpanIds, strict: true)) {
+                return Value::stringOrNull($node['parent_span_id']);
             }
         }
 
@@ -226,8 +231,8 @@ class GetTraceDetails
     {
         $ends = [
             0,
-            ...Arr::map($requests, fn (array $call) => ($call['offset_ms'] ?? 0) + ($call['latency_ms'] ?? 0)),
-            ...Arr::map($spans, fn (array $span) => ($span['offset_ms'] ?? 0) + $span['duration_ms']),
+            ...Arr::map($requests, fn (array $call): int => Value::int($call['offset_ms'] ?? 0) + Value::int($call['latency_ms'] ?? 0)),
+            ...Arr::map($spans, fn (array $span): int => Value::int($span['offset_ms'] ?? 0) + Value::int($span['duration_ms'])),
         ];
 
         return max($ends);
@@ -246,7 +251,7 @@ class GetTraceDetails
      */
     private function parseDate(mixed $value): ?CarbonInterface
     {
-        return blank($value) ? null : Date::parse((string) $value);
+        return blank($value) ? null : Date::parse(Value::string($value));
     }
 
     /**
@@ -254,7 +259,7 @@ class GetTraceDetails
      */
     private function getOffsetMs(?CarbonInterface $from, ?CarbonInterface $to): ?int
     {
-        if ($from === null || $to === null) {
+        if (! $from instanceof CarbonInterface || ! $to instanceof CarbonInterface) {
             return null;
         }
 

@@ -18,6 +18,7 @@ use Spectra\Providers\Concerns\OpenAiCompatibleResponses;
 use Spectra\Providers\Groq\Streaming\ResponsesStreaming;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Groq's OpenAI-compatible Responses API (`POST /openai/v1/responses`).
@@ -57,7 +58,7 @@ class ResponsesHandler implements ExtractsModelFromResponse, Handler, HasFinishR
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         return new Metrics(tokens: $this->tokensFromUsage($usage));
     }
@@ -72,8 +73,8 @@ class ResponsesHandler implements ExtractsModelFromResponse, Handler, HasFinishR
         return new TokenMetrics(
             promptTokens: Payload::int($usage['input_tokens'] ?? null),
             completionTokens: Payload::int($usage['output_tokens'] ?? null),
-            cachedTokens: Payload::int($usage['input_tokens_details']['cached_tokens'] ?? null),
-            reasoningTokens: Payload::int($usage['output_tokens_details']['reasoning_tokens'] ?? null),
+            cachedTokens: Payload::int(Value::get($usage, 'input_tokens_details', 'cached_tokens')),
+            reasoningTokens: Payload::int(Value::get($usage, 'output_tokens_details', 'reasoning_tokens')),
         );
     }
 

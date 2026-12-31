@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Spectra\Actions\Maintenance\PruneEntries;
@@ -16,17 +18,15 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * are kept unless --stats-days is given.
  */
 #[AsCommand(name: 'spectra:prune')]
-class PruneCommand extends Command
-{
-    protected $signature = 'spectra:prune
+#[Description(description: 'Prune stale entries from the Spectra database')]
+#[Signature(signature: 'spectra:prune
         {--hours=24 : Keep requests from the last N hours}
         {--stats-days= : Also delete daily stats older than N days (kept by default)}
         {--chunk=1000 : Rows deleted per query}
         {--payload-hours= : Also delete request and response bodies older than N hours, keeping the calls}
-        {--pause=0 : Milliseconds to wait between chunks, to leave room for live writes}';
-
-    protected $description = 'Prune stale entries from the Spectra database';
-
+        {--pause=0 : Milliseconds to wait between chunks, to leave room for live writes}')]
+class PruneCommand extends Command
+{
     /**
      * Delete requests, spans, scores and media older than the cutoff, and old daily stats when asked.
      */

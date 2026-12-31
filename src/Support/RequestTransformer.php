@@ -25,7 +25,8 @@ class RequestTransformer
      */
     public function transform(SpectraRequest $request): array
     {
-        $data = $request->makeHidden($this->excludedFields())->toArray();
+        // A copy, so the row the app was given keeps every attribute it had.
+        $data = (clone $request)->makeHidden($this->excludedFields())->toArray();
 
         // Spans start at started_at (to the millisecond); rows saved before
         // that column existed fall back to created_at (to the second).
@@ -46,7 +47,7 @@ class RequestTransformer
 
         // Preserve float type (decimal:2 cast serializes as string)
         if (isset($data['tokens_per_second'])) {
-            $data['tokens_per_second'] = (float) $data['tokens_per_second'];
+            $data['tokens_per_second'] = Value::float($data['tokens_per_second']);
         }
 
         return $data;

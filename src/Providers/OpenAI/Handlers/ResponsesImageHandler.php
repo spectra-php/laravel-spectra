@@ -17,6 +17,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Responses API answers that used the `image_generation` tool.
@@ -71,7 +72,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
         $usage = $responseData['usage'] ?? null;
 
         return new Metrics(
-            tokens: is_array($usage) ? OpenAiUsage::fromResponses($usage) : new TokenMetrics,
+            tokens: is_array($usage) ? OpenAiUsage::fromResponses(Value::map($usage)) : new TokenMetrics,
             image: new ImageMetrics(
                 count: $this->countImageGenerationCalls($responseData),
             ),
@@ -89,15 +90,19 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
 
         foreach ($this->getOutputItems($response) as $outputItem) {
             if (($outputItem['type'] ?? null) === 'image_generation_call') {
-                $parts[] = blank($outputItem['result'] ?? null) && filled($outputItem['revised_prompt'] ?? null)
-                    ? $outputItem['revised_prompt']
+                $revisedPrompt = Value::stringOrNull($outputItem['revised_prompt'] ?? null);
+
+                $parts[] = blank($outputItem['result'] ?? null) && filled($revisedPrompt)
+                    ? $revisedPrompt
                     : '[base64 image data]';
             }
 
             if (($outputItem['type'] ?? null) === 'message' && is_array($outputItem['content'] ?? null)) {
                 foreach ($outputItem['content'] as $contentItem) {
-                    if (filled($contentItem['text'] ?? null)) {
-                        $parts[] = $contentItem['text'];
+                    $text = Value::stringOrNull(Value::get($contentItem, 'text'));
+
+                    if (filled($text)) {
+                        $parts[] = $text;
                     }
                 }
             }
@@ -113,7 +118,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
      */
     public function extractFinishReason(array $response): ?string
     {
-        return $response['status'] ?? null;
+        return Value::stringOrNull($response['status'] ?? null);
     }
 
     /**
@@ -124,7 +129,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
         $index = 0;
 
@@ -136,14 +141,18 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
             $encodedImage = $outputItem['result'] ?? null;
 
             if (is_string($encodedImage) && filled($encodedImage)) {
-                $content = base64_decode($encodedImage, true);
+                $content = base64_decode($encodedImage, strict: true);
 
                 if ($content === false || blank($content)) {
                     continue;
                 }
 
-                $stored[] = $persister->store($requestId, $index, $content, 'png');
+                $path = $persister->tryStore($requestId, $index, $content, 'png');
                 $index++;
+
+                if ($path !== null) {
+                    $stored[] = $path;
+                }
             }
         }
 
@@ -168,7 +177,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
     private function countImageGenerationCalls(array $data): int
     {
         return collect($this->getOutputItems($data))
-            ->filter(fn (array $item) => ($item['type'] ?? null) === 'image_generation_call')
+            ->filter(fn (array $item): bool => ($item['type'] ?? null) === 'image_generation_call')
             ->count();
     }
 
@@ -186,6 +195,6 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
             return [];
         }
 
-        return collect($output)->filter(fn (mixed $item) => is_array($item))->values()->all();
+        return collect($output)->filter(fn (mixed $item): bool => is_array($item))->values()->all();
     }
 }

@@ -9,6 +9,7 @@ use Spectra\Data\ModelPerformance;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\DateRange;
 use Spectra\Support\Query\Percentiles;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -19,10 +20,10 @@ use stdClass;
 class GetDashboardPerformance
 {
     /** Models listed. */
-    private const LIMIT = 10;
+    private const int LIMIT = 10;
 
     /** How many of a model's latest successful calls its percentiles read. */
-    private const SAMPLE = 2000;
+    private const int SAMPLE = 2000;
 
     /**
      * Create a new get dashboard performance action instance.
@@ -55,17 +56,17 @@ class GetDashboardPerformance
                     ->limit(self::SAMPLE)
                     ->get(['latency_ms', 'time_to_first_token_ms', 'is_streaming']);
 
-                $latency = $this->percentiles->ofValues($calls->whereNotNull('latency_ms')->pluck('latency_ms')->all());
+                $latency = $this->percentiles->ofValues($calls->whereNotNull('latency_ms')->map(fn (stdClass $call): float => Value::float($call->latency_ms))->all());
                 $firstToken = $this->percentiles->ofValues(
-                    $calls->filter(fn (stdClass $call) => (bool) $call->is_streaming)->whereNotNull('time_to_first_token_ms')->pluck('time_to_first_token_ms')->all(),
+                    $calls->filter(fn (stdClass $call): bool => (bool) $call->is_streaming)->whereNotNull('time_to_first_token_ms')->map(fn (stdClass $call): float => Value::float($call->time_to_first_token_ms))->all(),
                     [50],
                 );
-                $requests = (int) $row->requests;
-                $failed = (int) $row->failed;
+                $requests = Value::int($row->requests);
+                $failed = Value::int($row->failed);
 
                 return new ModelPerformance(
-                    provider: (string) $row->provider,
-                    model: (string) $row->model,
+                    provider: Value::string($row->provider),
+                    model: Value::string($row->model),
                     request_count: $requests,
                     failed_count: $failed,
                     error_rate: $requests > 0 ? round($failed / $requests, 4) : 0.0,

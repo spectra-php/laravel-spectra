@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Spectra\Tests;
 
-use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -41,10 +43,9 @@ class TestCase extends Orchestra
         parent::setUp();
 
         Http::preventStrayRequests();
-
-        Factory::guessFactoryNamesUsing(
-            fn (string $modelName) => 'Spectra\\Database\\Factories\\'.class_basename($modelName).'Factory'
-        );
+        // The models guard their id. A write of the package's own that the
+        // guard would drop without a word fails here instead.
+        Model::preventSilentlyDiscardingAttributes();
     }
 
     protected function tearDown(): void
@@ -65,7 +66,7 @@ class TestCase extends Orchestra
         ];
     }
 
-    public function getEnvironmentSetUp($app): void
+    protected function defineEnvironment($app): void
     {
         config()->set('database.default', 'testing');
         // Testbench's skeleton has no .env on a fresh install, so the routes that
@@ -74,17 +75,17 @@ class TestCase extends Orchestra
         config()->set('cache.default', 'array');
         // Rows from a factory are not in the daily stats. Tests of the screens
         // on the daily stats turn this on (RollupParityTest).
-        config()->set('spectra.dashboard.read_from_rollups', false);
+        config()->set('spectra.dashboard.read_from_rollups', value: false);
 
         $this->configureDatabase($app);
 
-        $schema = $app['db']->connection()->getSchemaBuilder();
+        $schema = $app->make(ConnectionResolverInterface::class)->connection()->getSchemaBuilder();
 
         if ($schema->hasTable('spectra_requests')) {
             return;
         }
 
-        $schema->create('users', function ($table) {
+        $schema->create('users', function ($table): void {
             $table->id();
             $table->string('name');
             $table->string('email')->unique();
@@ -129,15 +130,15 @@ class TestCase extends Orchestra
      * tables are emptied before each test, and dropped and migrated again
      * when a test changed the schema or left a table of its own behind.
      */
-    protected function configureDatabase($app): void
+    protected function configureDatabase(Application $app): void
     {
         $driver = (string) env('SPECTRA_TEST_DB_DRIVER', 'sqlite');
 
-        if (! in_array($driver, ['mysql', 'pgsql'], true)) {
+        if (! in_array($driver, ['mysql', 'pgsql'], strict: true)) {
             return;
         }
 
-        $app['config']->set('database.connections.testing', [
+        config()->set('database.connections.testing', [
             'driver' => $driver,
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', $driver === 'mysql' ? 3306 : 5432),
@@ -153,7 +154,7 @@ class TestCase extends Orchestra
             'sslmode' => 'prefer',
         ]);
 
-        $connection = $app['db']->connection();
+        $connection = $app->make(ConnectionResolverInterface::class)->connection();
         $schema = $connection->getSchemaBuilder();
 
         if (! $this->hasCompleteSchema($schema)) {
@@ -162,7 +163,7 @@ class TestCase extends Orchestra
             return;
         }
 
-        $schema->withoutForeignKeyConstraints(function () use ($connection) {
+        $schema->withoutForeignKeyConstraints(function () use ($connection): void {
             foreach (static::TABLES as $table) {
                 $connection->table($table)->truncate();
             }

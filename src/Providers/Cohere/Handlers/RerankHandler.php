@@ -13,6 +13,7 @@ use Spectra\Data\Metrics;
 use Spectra\Data\SearchMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Cohere Rerank (`/v2/rerank`, `/v1/rerank`), billed per search unit: one
@@ -51,9 +52,10 @@ class RerankHandler implements ExtractsModelFromResponse, Handler, MatchesRespon
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $billed = $responseData['meta']['billed_units']
-            ?? $responseData['usage']['billed_units']
-            ?? [];
+        $billed = Value::map(
+            Value::get($responseData, 'meta', 'billed_units')
+                ?? Value::get($responseData, 'usage', 'billed_units')
+        );
 
         return new Metrics(
             search: new SearchMetrics(
@@ -87,6 +89,6 @@ class RerankHandler implements ExtractsModelFromResponse, Handler, MatchesRespon
      */
     public function matchesResponse(array $data): bool
     {
-        return isset($data['results'][0]['relevance_score']);
+        return Value::get($data, 'results', 0, 'relevance_score') !== null;
     }
 }

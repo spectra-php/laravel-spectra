@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Spectra\Actions\Dashboards\Sections;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
 use Spectra\Data\Responses\DashboardPageResponse;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\DateRange;
 use Spectra\Support\Query\DurationSql;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -20,7 +22,7 @@ use stdClass;
 class GetDashboardTraces
 {
     /** ISO 8601 with milliseconds, as the screen reads it. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Get one page of the trackable's traces in the date range.
@@ -42,7 +44,7 @@ class GetDashboardTraces
         /** @var array<int, stdClass> $traces */
         $traces = $paginated->items();
 
-        $calls = $scope->calls()->whereIn('trace_id', array_map(fn (stdClass $trace) => (string) $trace->trace_id, $traces));
+        $calls = $scope->calls()->whereIn('trace_id', array_map(fn (stdClass $trace): string => Value::string($trace->trace_id), $traces));
 
         $durations = $calls->clone()->toBase()
             ->select('trace_id')
@@ -54,19 +56,19 @@ class GetDashboardTraces
             ->select(['trace_id', 'provider', 'model'])
             ->distinct()
             ->get()
-            ->groupBy(fn (SpectraRequest $call) => (string) $call->trace_id);
+            ->groupBy(fn (SpectraRequest $call): string => (string) $call->trace_id);
 
         return new DashboardPageResponse(
-            data: array_map(fn (stdClass $trace) => [
-                'trace_id' => (string) $trace->trace_id,
-                'request_count' => (int) $trace->requests,
-                'failed_count' => (int) $trace->failed,
-                'total_cost_in_cents' => $showCosts ? (float) $trace->cost : null,
-                'total_tokens' => (int) $trace->tokens,
-                'started_at' => Date::parse((string) $trace->first_started_at)->format(self::ISO_MILLISECONDS),
-                'duration_ms' => (int) round((float) $durations->get((string) $trace->trace_id, 0)),
-                'models' => $models->get((string) $trace->trace_id, collect())
-                    ->map(fn (SpectraRequest $call) => ['provider' => $call->provider, 'model' => $call->model])
+            data: array_map(fn (stdClass $trace): array => [
+                'trace_id' => Value::string($trace->trace_id),
+                'request_count' => Value::int($trace->requests),
+                'failed_count' => Value::int($trace->failed),
+                'total_cost_in_cents' => $showCosts ? Value::float($trace->cost) : null,
+                'total_tokens' => Value::int($trace->tokens),
+                'started_at' => Date::parse(Value::string($trace->first_started_at))->format(self::ISO_MILLISECONDS),
+                'duration_ms' => (int) round(Value::float($durations->get(Value::string($trace->trace_id), 0))),
+                'models' => $models->get(Value::string($trace->trace_id), new Collection)
+                    ->map(fn (SpectraRequest $call): array => ['provider' => $call->provider, 'model' => $call->model])
                     ->values()
                     ->all(),
             ], $traces),

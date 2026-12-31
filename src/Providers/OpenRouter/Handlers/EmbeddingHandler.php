@@ -14,6 +14,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenRouter\Concerns\ReadsReportedCost;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * OpenRouter embeddings (`/api/v1/embeddings`), billed on input tokens. The
@@ -49,7 +50,7 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         return new Metrics(
             tokens: new TokenMetrics(
@@ -68,12 +69,12 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
     public function extractResponse(array $response): ?string
     {
         $embeddings = $response['data'] ?? null;
+        $firstEmbedding = Value::get($embeddings, 0, 'embedding');
 
-        if (! is_array($embeddings) || ! isset($embeddings[0]['embedding'])) {
+        if (! is_array($embeddings) || $firstEmbedding === null) {
             return null;
         }
 
-        $firstEmbedding = $embeddings[0]['embedding'];
         $dimensions = is_array($firstEmbedding) ? count($firstEmbedding) : null;
         $count = count($embeddings);
 
@@ -89,6 +90,6 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
      */
     public function matchesResponse(array $data): bool
     {
-        return ($data['object'] ?? null) === 'list' && isset($data['data'][0]['embedding']);
+        return ($data['object'] ?? null) === 'list' && Value::get($data, 'data', 0, 'embedding') !== null;
     }
 }

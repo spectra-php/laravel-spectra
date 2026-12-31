@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Workbench\App\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use JsonException;
-use Symfony\Component\Console\Attribute\AsCommand;
 use Workbench\App\Pricing\DriftFinding;
 use Workbench\App\Pricing\ModelsDevDrift;
 
@@ -20,25 +21,22 @@ use Workbench\App\Pricing\ModelsDevDrift;
  * the baseline (reviewed and kept on purpose) are not reported again unless
  * models.dev changes that price. Exits with 1 when there is anything new.
  */
-#[AsCommand(name: 'spectra:pricing-drift')]
-class PricingDriftCommand extends Command
-{
-    public const SOURCE = 'https://models.dev/api.json';
-
-    protected $signature = 'spectra:pricing-drift
+#[Description(description: 'Compare the pricing catalog with models.dev')]
+#[Signature(signature: 'spectra:pricing-drift
                             {--source='.self::SOURCE.' : models.dev api.json URL or local path}
                             {--baseline= : Baseline file (default: workbench/pricing-drift-baseline.json)}
                             {--update-baseline : Record every current finding in the baseline}
-                            {--markdown= : Also write the report as Markdown to this path}';
-
-    protected $description = 'Compare the pricing catalog with models.dev';
+                            {--markdown= : Also write the report as Markdown to this path}')]
+class PricingDriftCommand extends Command
+{
+    public const SOURCE = 'https://models.dev/api.json';
 
     public function handle(ModelsDevDrift $drift): int
     {
         try {
             $catalog = $this->loadCatalog($this->stringOption('source') ?? self::SOURCE);
-        } catch (\Throwable $e) {
-            $this->error("Could not load models.dev: {$e->getMessage()}");
+        } catch (\Throwable $throwable) {
+            $this->error("Could not load models.dev: {$throwable->getMessage()}");
 
             return self::FAILURE;
         }
@@ -54,9 +52,9 @@ class PricingDriftCommand extends Command
         }
 
         $baseline = $this->readBaseline($baselinePath);
-        $new = array_values(array_filter($findings, fn (DriftFinding $f) => ! array_key_exists($f->key(), $baseline)
+        $new = array_values(array_filter($findings, fn (DriftFinding $f): bool => ! array_key_exists($f->key(), $baseline)
             || $baseline[$f->key()] !== $f->baselineValue()));
-        $stale = count(array_diff_key($baseline, array_flip(array_map(fn (DriftFinding $f) => $f->key(), $findings))));
+        $stale = count(array_diff_key($baseline, array_flip(array_map(fn (DriftFinding $f): string => $f->key(), $findings))));
 
         $this->report($new, count($findings) - count($new), $stale);
 
@@ -85,7 +83,7 @@ class PricingDriftCommand extends Command
             ? Http::timeout(30)->get($source)->throw()->body()
             : File::get($source);
 
-        $catalog = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        $catalog = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
 
         return is_array($catalog) ? $catalog : [];
     }
@@ -124,7 +122,7 @@ class PricingDriftCommand extends Command
         if ($prices !== []) {
             $this->newLine();
             $this->line('<options=bold>Prices that differ</> (cents per 1M tokens)');
-            $this->table(['Provider', 'Model', 'Price', 'Spectra', 'models.dev'], array_map(fn (DriftFinding $f) => [
+            $this->table(['Provider', 'Model', 'Price', 'Spectra', 'models.dev'], array_map(fn (DriftFinding $f): array => [
                 $f->provider, $f->model, $f->field, $this->format($f->spectra), $this->format($f->modelsDev),
             ], $prices));
         }
@@ -132,7 +130,7 @@ class PricingDriftCommand extends Command
         if ($missing !== []) {
             $this->newLine();
             $this->line('<options=bold>Priced on models.dev, not in the catalog</>');
-            $this->table(['Provider', 'Model', 'Input', 'Output'], array_map(fn (DriftFinding $f) => [
+            $this->table(['Provider', 'Model', 'Input', 'Output'], array_map(fn (DriftFinding $f): array => [
                 $f->provider, $f->model, $this->format($f->modelsDev), $this->format($f->modelsDevOutput),
             ], $missing));
         }
@@ -145,7 +143,7 @@ class PricingDriftCommand extends Command
         }
 
         if ($findings !== []) {
-            $this->line('Check each one against the provider\'s pricing page before changing the catalog.');
+            $this->line("Check each one against the provider's pricing page before changing the catalog.");
         }
     }
 
@@ -158,7 +156,7 @@ class PricingDriftCommand extends Command
 
         $lines = [
             'The weekly comparison with [models.dev]('.self::SOURCE.') found differences in the pricing catalog.',
-            'models.dev is community-maintained: check each one against the provider\'s pricing page before changing a price.',
+            "models.dev is community-maintained: check each one against the provider's pricing page before changing a price.",
             'To keep a difference on purpose, run `vendor/bin/testbench spectra:pricing-drift --update-baseline` and commit the baseline.',
         ];
 
@@ -196,8 +194,8 @@ class PricingDriftCommand extends Command
     protected function split(array $findings): array
     {
         return [
-            array_values(array_filter($findings, fn (DriftFinding $f) => $f->kind === DriftFinding::PRICE)),
-            array_values(array_filter($findings, fn (DriftFinding $f) => $f->kind === DriftFinding::MISSING)),
+            array_values(array_filter($findings, fn (DriftFinding $f): bool => $f->kind === DriftFinding::PRICE)),
+            array_values(array_filter($findings, fn (DriftFinding $f): bool => $f->kind === DriftFinding::MISSING)),
         ];
     }
 

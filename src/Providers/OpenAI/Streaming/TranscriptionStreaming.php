@@ -6,6 +6,7 @@ namespace Spectra\Providers\OpenAI\Streaming;
 
 use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Reads streamed transcriptions (`/v1/audio/transcriptions` with `stream=true`).
@@ -44,7 +45,7 @@ class TranscriptionStreaming extends StreamHandler
             return $currentUsage;
         }
 
-        return array_merge($currentUsage, OpenAiUsage::fromTranscription($data['usage'])->toUsageArray());
+        return array_merge($currentUsage, OpenAiUsage::fromTranscription(Value::map($data['usage']))->toUsageArray());
     }
 
     /**

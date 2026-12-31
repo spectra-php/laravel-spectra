@@ -20,7 +20,7 @@ class WorkbenchServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Gate::define('viewSpectra', fn (?object $user = null) => true);
+        Gate::define('viewSpectra', fn (?object $user = null): true => true);
 
         // Demo alert rules for the dashboard's Alerts card; the seeded traffic
         // has a few rate-limited calls and slow image models.
@@ -34,7 +34,7 @@ class WorkbenchServiceProvider extends ServiceProvider
         // and a queue reviewers fill by hand from a trace's page.
         config()->set('spectra.annotations.queues', config('spectra.annotations.queues') ?: [
             'support-review' => [
-                'description' => 'Check the support agent\'s answers',
+                'description' => "Check the support agent's answers",
                 'scores' => [
                     'helpful' => 'boolean',
                     'accuracy' => ['type' => 'numeric', 'min' => 1, 'max' => 5],
@@ -64,11 +64,11 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     protected function registerDashboardsDemo(): void
     {
-        config()->set('spectra.dashboards.enabled', true);
+        config()->set('spectra.dashboards.enabled', value: true);
         config()->set('auth.providers.users.model', User::class);
 
-        Route::middleware('web')->group(function () {
-            Route::get('/login', fn () => 'The demo has no login page. Open /workbench/view-as/{id} to log in as a user.')->name('login');
+        Route::middleware('web')->group(function (): void {
+            Route::get('/login', fn (): string => 'The demo has no login page. Open /workbench/view-as/{id} to log in as a user.')->name('login');
             Route::get('/workbench/view-as/{id}', function (string $id) {
                 Auth::loginUsingId($id);
 
@@ -83,7 +83,7 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     protected function fakePlaygroundProvider(): void
     {
-        config()->set('spectra.dashboard.playground.enabled', true);
+        config()->set('spectra.dashboard.playground.enabled', value: true);
         config()->set('spectra.api_keys', [
             'openai' => 'demo',
             'anthropic' => 'demo',
@@ -95,7 +95,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             'cohere' => 'demo',
         ]);
 
-        Http::fake(fn (Request $request) => $this->fakeChatResponse($request));
+        Http::fake(fn (Request $request): mixed => $this->fakeChatResponse($request));
     }
 
     /**

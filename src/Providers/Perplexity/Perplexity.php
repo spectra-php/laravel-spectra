@@ -6,6 +6,7 @@ namespace Spectra\Providers\Perplexity;
 
 use Spectra\Contracts\ExtractsPricingTierFromRequest;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Contracts\ReportsRequestCost;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\Perplexity\Handlers\AgentHandler;
@@ -42,14 +43,16 @@ class Perplexity extends Provider implements ExtractsPricingTierFromRequest, Ext
 
     /**
      * Get the handlers for Perplexity's endpoints.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(AgentHandler::class),
-            app(BackgroundAgentHandler::class),
-            app(ChatHandler::class),
-            app(EmbeddingHandler::class),
+            resolve(AgentHandler::class),
+            resolve(BackgroundAgentHandler::class),
+            resolve(ChatHandler::class),
+            resolve(EmbeddingHandler::class),
         ];
     }
 

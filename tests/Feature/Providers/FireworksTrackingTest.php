@@ -9,7 +9,7 @@ use Spectra\Models\SpectraRequest;
  * Fireworks AI: a chat completion sent to api.fireworks.ai is recorded under
  * `fireworks` with its tokens, cached tokens and a cost from the catalog.
  */
-it('records a fireworks chat completion with its cached tokens and cost', function () {
+it('records a fireworks chat completion with its cached tokens and cost', function (): void {
     Http::fake(['api.fireworks.ai/*' => Http::response($this->loadMockResponse('fireworks/chat.json'))]);
 
     Http::post('https://api.fireworks.ai/inference/v1/chat/completions', ['model' => 'accounts/fireworks/models/deepseek-v4p1-flash', 'messages' => []]);

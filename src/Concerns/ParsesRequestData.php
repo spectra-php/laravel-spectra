@@ -8,6 +8,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Str;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\StreamInterface;
+use Spectra\Support\Value;
 
 /**
  * Shared logic for extracting request data from outgoing provider requests.
@@ -44,12 +45,12 @@ trait ParsesRequestData
             if (Str::contains($contentType, 'application/x-www-form-urlencoded')) {
                 parse_str($contents, $fields);
 
-                return $fields; // @phpstan-ignore return.type
+                return Value::map($fields);
             }
 
-            $decoded = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($contents, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
 
-            return is_array($decoded) ? $decoded : [];
+            return Value::map($decoded);
         } catch (\Throwable) {
             return [];
         }
@@ -126,7 +127,7 @@ trait ParsesRequestData
     }
 
     /**
-     * Get the JSON or multipart fields of an outgoing Laravel HTTP client request.
+     * Get the JSON, form or multipart fields of an outgoing Laravel HTTP client request.
      *
      * @param  Request  $request
      * @return array<string, mixed>
@@ -138,14 +139,20 @@ trait ParsesRequestData
                 return static::parseMultipartRequestData($request);
             }
 
+            if ($request->isForm()) {
+                parse_str($request->body(), $fields);
+
+                return Value::map($fields);
+            }
+
             $body = $request->body();
 
             if (filled($body)) {
-                return json_decode($body, true, 512, JSON_THROW_ON_ERROR) ?? [];
+                return Value::map(json_decode($body, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR));
             }
 
             return [];
-        }, [], false);
+        }, [], report: false);
     }
 
     /**
@@ -165,7 +172,7 @@ trait ParsesRequestData
                     return static::flattenGuzzleMultipart($data);
                 }
 
-                return $data; // @phpstan-ignore return.type
+                return Value::map($data);
             }
 
             $psr = $request->toPsrRequest();
@@ -243,7 +250,7 @@ trait ParsesRequestData
                 continue;
             }
 
-            $fields[$part['name']] = $part['contents'];
+            $fields[Value::string($part['name'])] = $part['contents'];
         }
 
         return $fields;

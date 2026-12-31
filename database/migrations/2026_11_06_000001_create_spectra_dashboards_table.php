@@ -28,15 +28,15 @@ return new class extends Migration
             return;
         }
 
-        $schema->create('spectra_dashboards', function (Blueprint $table) {
+        $schema->create('spectra_dashboards', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name');
             $table->string('trackable_type');
             $table->string('trackable_id')->nullable();
             $table->json('widgets');
             $table->string('default_period', 10)->default('month');
-            $table->boolean('show_costs')->default(false);
-            $table->boolean('is_active')->default(true);
+            $table->boolean('show_costs')->default(value: false);
+            $table->boolean('is_active')->default(value: true);
             $table->timestamps();
 
             $table->index(['trackable_type', 'trackable_id'], 'spectra_dashboards_trackable_index');

@@ -17,6 +17,7 @@ use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Query\RequestAggregateQuery;
 use Spectra\Support\Query\RequestCounter;
 use Spectra\Support\Query\RollupSchema;
+use Spectra\Support\Value;
 
 /**
  * The page of requests the requests screen shows: its filters, search and
@@ -27,7 +28,7 @@ class GetFilteredRequests
     use FiltersRequests;
 
     /** The columns a list row reads: never the request/response payloads. */
-    private const LIST_COLUMNS = [
+    private const array LIST_COLUMNS = [
         'id', 'batch_id', 'trace_id', 'response_id',
         'provider', 'model', 'snapshot', 'model_type', 'endpoint',
         'trackable_type', 'trackable_id',
@@ -61,10 +62,10 @@ class GetFilteredRequests
     public function __invoke(Request $request, DateRange $dateRange): RowPage
     {
         $sortable = ['created_at', 'total_tokens', 'total_cost_in_cents', 'latency_ms'];
-        $sortBy = in_array($request->input('sort_by'), $sortable, true) ? $request->input('sort_by') : 'created_at';
+        $sortBy = in_array($request->input('sort_by'), $sortable, strict: true) ? $request->input('sort_by') : 'created_at';
         $sortDirection = $request->input('sort_dir') === 'asc' ? 'asc' : 'desc';
-        $perPage = min(max((int) $request->input('per_page', 25), 1), 100);
-        $page = max((int) $request->input('page', 1), 1);
+        $perPage = min(max($request->integer('per_page', 25), 1), 100);
+        $page = max($request->integer('page', 1), 1);
 
         $query = SpectraRequest::query();
         $dateRange->apply($query);
@@ -76,7 +77,7 @@ class GetFilteredRequests
         // range, so past a limit it sorts the latest calls and says so.
         $sortedWithinLatest = null;
 
-        $sortWindow = (int) config('spectra.dashboard.exact_row_limit', 50000);
+        $sortWindow = Value::int(config('spectra.dashboard.exact_row_limit', 50000));
 
         if ($sortBy !== 'created_at' && (! $count->isExact || $count->rows > $sortWindow)) {
             $oldest = $query->clone()->latest()->orderByDesc('id')->offset($sortWindow - 1)->limit(1)->first(['created_at', 'id']);
@@ -122,7 +123,7 @@ class GetFilteredRequests
             ->with('tags')
             ->whereKey($ids)
             ->get()
-            ->sortBy(fn (SpectraRequest $row) => array_search($row->getKey(), $ids, true))
+            ->sortBy(fn (SpectraRequest $row): int|string|false => array_search($row->getKey(), $ids, strict: true))
             ->values();
 
         $offset = ($page - 1) * $perPage;
@@ -134,7 +135,7 @@ class GetFilteredRequests
             paginator: new LengthAwarePaginator($rows, $total, $perPage, $page),
             totalIsEstimate: ! $count->isExact,
             nextCursor: $sortBy === 'created_at' && $last instanceof SpectraRequest && $rows->count() === $perPage
-                ? base64_encode($last->getRawOriginal('created_at').'|'.$last->getKey())
+                ? base64_encode(Value::string($last->getRawOriginal('created_at')).'|'.Value::string($last->getKey()))
                 : null,
             sortedWithinLatest: $sortedWithinLatest,
         );
@@ -151,7 +152,7 @@ class GetFilteredRequests
             return null;
         }
 
-        $parts = explode('|', (string) base64_decode($cursor, true), 2);
+        $parts = explode('|', (string) base64_decode($cursor, strict: true), 2);
 
         if (count($parts) !== 2 || ! Str::isUuid($parts[1]) || rescue(fn () => Date::parse($parts[0]), report: false) === null) {
             return null;
@@ -168,7 +169,7 @@ class GetFilteredRequests
     private function applyFilters($query, Request $request, DateRange $dateRange): void
     {
         if ($request->filled('search')) {
-            $search = $request->input('search');
+            $search = $request->string('search')->toString();
 
             // Search model names and exact ids — deliberately NOT the
             // request/response longtext columns, which cannot use an index
@@ -183,10 +184,10 @@ class GetFilteredRequests
             // it matches and the index on model finds their calls; a search that
             // matches no model then needs no walk through the calls at all.
             $models = $this->rollups->covers($dateRange)
-                ? $this->findModels((string) $search, $dateRange)
+                ? $this->findModels($search, $dateRange)
                 : null;
 
-            $query->where(function (Builder $searchQuery) use ($search, $models, $isUuid, $matchesTraceId) {
+            $query->where(function (Builder $searchQuery) use ($search, $models, $isUuid, $matchesTraceId): void {
                 $searchQuery
                     ->when($models === null, fn (Builder $byName) => $byName->where('model', 'like', "%{$search}%"))
                     ->when($models !== null && $models !== [], fn (Builder $byName) => $byName->whereIn('model', $models))
@@ -212,7 +213,8 @@ class GetFilteredRequests
             ->where('model', 'like', "%{$search}%")
             ->distinct()
             ->pluck('model')
-            ->map(fn (mixed $model) => (string) $model)
+            ->map(fn (mixed $model): string => Value::string($model))
+            ->values()
             ->all();
     }
 }

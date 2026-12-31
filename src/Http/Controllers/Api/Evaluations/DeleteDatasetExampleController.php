@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Http\Controllers\Api\Evaluations;
 
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Models\SpectraDataset;
 
@@ -13,6 +13,7 @@ use Spectra\Models\SpectraDataset;
  * DELETE /api/datasets/{id}/examples/{example}: delete an example. Past runs
  * keep their results for it. Needs the annotateSpectra gate.
  */
+#[Authorize(ability: 'annotateSpectra')]
 class DeleteDatasetExampleController extends BaseApiController
 {
     /**
@@ -20,8 +21,6 @@ class DeleteDatasetExampleController extends BaseApiController
      */
     public function __invoke(string $id, string $example): JsonResponse
     {
-        abort_unless(Gate::allows('annotateSpectra'), 403);
-
         SpectraDataset::query()->findOrFail($id)->examples()->findOrFail($example)->delete();
 
         return response()->json(['deleted' => true]);

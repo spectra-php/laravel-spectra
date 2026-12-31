@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Spectra\Http\Controllers\Api;
 
 use Spectra\Actions\Media\ResolveAudio;
-use Spectra\Exceptions\MediaUnavailableException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -19,11 +18,7 @@ class ServeAudioController extends BaseApiController
      */
     public function __invoke(string $id, ResolveAudio $resolveAudio, ?string $action = null): Response
     {
-        try {
-            $media = $resolveAudio($id);
-        } catch (MediaUnavailableException $e) {
-            abort($e->getCode(), $e->getMessage());
-        }
+        $media = $resolveAudio($id);
 
         $headers = [
             'Content-Type' => $media->mime_type,

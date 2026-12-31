@@ -12,6 +12,7 @@ use Spectra\Data\AudioMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * ElevenLabs speech to text (Scribe), `POST /v1/speech-to-text`, billed per
@@ -78,7 +79,7 @@ class SpeechToTextHandler implements ExtractsModelFromRequest, Handler, SkipsRes
 
         // Multichannel audio: one transcript per channel.
         $texts = collect(is_array($response['transcripts'] ?? null) ? $response['transcripts'] : [])
-            ->map(fn (mixed $transcript) => is_array($transcript) && is_string($transcript['text'] ?? null) ? $transcript['text'] : null)
+            ->map(fn (mixed $transcript): ?string => is_array($transcript) && is_string($transcript['text'] ?? null) ? $transcript['text'] : null)
             ->filter()
             ->all();
 
@@ -94,7 +95,7 @@ class SpeechToTextHandler implements ExtractsModelFromRequest, Handler, SkipsRes
     {
         $model = $requestData['model_id'] ?? null;
 
-        return filled($model) ? $model : null;
+        return filled($model) ? Value::stringOrNull($model) : null;
     }
 
     /**
@@ -118,7 +119,7 @@ class SpeechToTextHandler implements ExtractsModelFromRequest, Handler, SkipsRes
                 continue;
             }
 
-            foreach (is_array($transcript['words'] ?? null) ? $transcript['words'] : [] as $word) {
+            foreach (Value::array(Value::get($transcript, 'words')) as $word) {
                 if (is_array($word) && is_numeric($word['end'] ?? null)) {
                     $end = max($end ?? 0.0, Payload::float($word['end']));
                 }

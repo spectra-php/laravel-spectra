@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Spectra\Actions\Maintenance\GetMaintenanceStatus;
 use Spectra\Data\Responses\MaintenanceStatusResponse;
 use Spectra\Http\Controllers\Api\BaseApiController;
+use Spectra\Support\Value;
 
 /**
  * GET /api/maintenance: the maintenance screen, with a preview of a prune
@@ -27,8 +28,8 @@ class MaintenanceStatusController extends BaseApiController
         ]);
 
         return $getMaintenanceStatus(
-            (int) ($validated['hours'] ?? 24),
-            isset($validated['stats_days']) ? (int) $validated['stats_days'] : null,
+            Value::int($validated['hours'] ?? 24),
+            isset($validated['stats_days']) ? Value::int($validated['stats_days']) : null,
         );
     }
 }

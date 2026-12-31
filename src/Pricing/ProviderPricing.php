@@ -12,6 +12,7 @@ use InvalidArgumentException;
 use Spectra\Enums\PricingTier;
 use Spectra\Enums\PricingUnit;
 use Spectra\Support\Pricing\ModelDefinition;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -48,6 +49,7 @@ class ProviderPricing implements Arrayable
         'image_output_price',
     ];
 
+    /** @var array<string, string> Capability in a pricing file => the ModelDefinition method that sets it. */
     protected const CAPABILITIES = [
         'text' => 'canGenerateText',
         'images' => 'canGenerateImages',
@@ -57,6 +59,9 @@ class ProviderPricing implements Arrayable
 
     /** @var list<ModelDefinition>|null */
     protected ?array $definitions = null;
+
+    /** @var list<string> Ids of the entries that couldn't be read. */
+    protected array $unreadable = [];
 
     /**
      * Create a new catalog for one provider's entries in a pricing file.
@@ -81,14 +86,14 @@ class ProviderPricing implements Arrayable
      * Build a catalog from a provider's section of a pricing file.
      *
      * The section's `currency` defaults to the base catalog's. Unknown keys
-     * (`notes`, `scraped_at`) are ignored here and kept by spectra:pricing-sync.
+     * (`notes`, `scraped_at`) are ignored here.
      *
      * @param  array<string, mixed>  $section
      */
     public static function fromSection(string $slug, array $section, ?ProviderPricing $base = null, string $origin = 'the pricing file'): self
     {
         $models = is_array($section['models'] ?? null) ? $section['models'] : [];
-        $sources = array_values(Arr::where(Arr::map((array) ($section['sources'] ?? []), fn (mixed $url): string => is_string($url) ? trim($url) : ''), fn (string $url) => $url !== ''));
+        $sources = array_values(Arr::where(Arr::map((array) ($section['sources'] ?? []), fn (mixed $url): string => is_string($url) ? trim($url) : ''), fn (string $url): bool => $url !== ''));
 
         $toolCalls = [];
         foreach ((array) ($section['tool_calls'] ?? []) as $type => $cents) {
@@ -99,7 +104,7 @@ class ProviderPricing implements Arrayable
             }
         }
 
-        $currency = Str::upper((string) ($section['currency'] ?? $base?->currency() ?? 'USD'));
+        $currency = Str::upper(Value::string($section['currency'] ?? $base?->currency() ?? 'USD'));
 
         return new self($slug, $models, $currency, $sources, $toolCalls, $base, $origin);
     }
@@ -160,6 +165,33 @@ class ProviderPricing implements Arrayable
     }
 
     /**
+     * Fill each entry that couldn't be read with the other catalog's model of
+     * the same id, so a model this version can't read keeps a price.
+     *
+     * Nothing is taken from a catalog in another currency: its prices would
+     * be converted with the wrong exchange rate.
+     */
+    public function fillUnreadableFrom(ProviderPricing $other): static
+    {
+        $definitions = $this->models();
+
+        if ($this->unreadable === [] || Str::upper($other->currency()) !== Str::upper($this->currency())) {
+            return $this;
+        }
+
+        $known = [];
+        foreach ($other->models() as $definition) {
+            $known[$definition->getInternalName()] = $definition;
+        }
+
+        $filled = collect($known)->only($this->unreadable)->all();
+        $this->definitions = [...$definitions, ...array_values($filled)];
+        $this->unreadable = array_values(array_diff($this->unreadable, array_keys($filled)));
+
+        return $this;
+    }
+
+    /**
      * Get the catalog as an array of its models with their pricing tiers.
      *
      * @return array{provider: string, currency: string, models: array<int, array{internal_name: string, model: array<string, mixed>, tiers: array<int, array<string, mixed>>}>}
@@ -169,7 +201,7 @@ class ProviderPricing implements Arrayable
         return [
             'provider' => $this->provider(),
             'currency' => $this->currency(),
-            'models' => collect($this->models())->map(fn (ModelDefinition $definition) => [
+            'models' => collect($this->models())->map(fn (ModelDefinition $definition): array => [
                 'internal_name' => $definition->getInternalName(),
                 'model' => $definition->toModelArray(),
                 'tiers' => $definition->toTiersArray(),
@@ -214,6 +246,7 @@ class ProviderPricing implements Arrayable
     {
         $baseModels = $this->baseModels();
         $definitions = [];
+        $this->unreadable = [];
 
         foreach ($this->data as $id => $model) {
             try {
@@ -221,6 +254,8 @@ class ProviderPricing implements Arrayable
 
                 $definitions[] = static::definitionFromArray((string) $id, $this->withBaseUnit((string) $id, $model, $baseModels));
             } catch (Throwable $e) {
+                $this->unreadable[] = (string) $id;
+
                 Log::warning("Spectra: skipped the {$this->slug} model '{$id}' in {$this->origin}: {$e->getMessage()}");
             }
         }
@@ -245,10 +280,10 @@ class ProviderPricing implements Arrayable
             return $model;
         }
 
-        $unit = $model['pricing_unit'] ?? null;
+        $unit = Value::stringOrNull($model['pricing_unit'] ?? null);
 
         throw_if(
-            $unit !== null && (string) $unit !== $base['pricing_unit'],
+            $unit !== null && $unit !== $base['pricing_unit'],
             InvalidArgumentException::class,
             "pricing_unit '{$unit}' differs from the bundled model's '{$base['pricing_unit']}'; a model keeps its unit",
         );
@@ -266,7 +301,7 @@ class ProviderPricing implements Arrayable
      */
     protected function baseModels(): array
     {
-        if ($this->base === null) {
+        if (! $this->base instanceof ProviderPricing) {
             return [];
         }
 
@@ -296,29 +331,30 @@ class ProviderPricing implements Arrayable
         $definition = new ModelDefinition($id);
 
         if (isset($model['display_name'])) {
-            $definition->displayName((string) $model['display_name']);
+            $definition->displayName(Value::string($model['display_name']));
         }
 
-        $definition->type((string) ($model['type'] ?? 'text'));
-        $definition->pricingUnit((string) ($model['pricing_unit'] ?? PricingUnit::Tokens->value));
+        $definition->type(Value::string($model['type'] ?? 'text'));
+        $definition->pricingUnit(Value::string($model['pricing_unit'] ?? PricingUnit::Tokens->value));
 
         foreach ((array) ($model['capabilities'] ?? []) as $capability) {
+            $capability = Value::string($capability);
             $method = static::CAPABILITIES[$capability] ?? throw new InvalidArgumentException("unknown capability '{$capability}'");
             $definition->{$method}();
         }
 
         if (filled($model['aliases'] ?? null)) {
-            $definition->aliases(...Arr::map((array) $model['aliases'], fn (mixed $alias) => (string) $alias));
+            $definition->aliases(...Arr::map((array) $model['aliases'], fn (mixed $alias): string => Value::string($alias)));
         }
 
         if (isset($model['retired_on'])) {
-            $definition->retiredOn((string) $model['retired_on']);
+            $definition->retiredOn(Value::string($model['retired_on']));
         }
 
         if (isset($model['variants'])) {
             throw_unless(is_array($model['variants']), InvalidArgumentException::class, 'variants must be an object');
 
-            $definition->variants($model['variants']);
+            $definition->variants(Value::map($model['variants']));
         }
 
         $tiers = $model['tiers'] ?? [];
@@ -328,8 +364,9 @@ class ProviderPricing implements Arrayable
         foreach ($tiers as $row) {
             throw_unless(is_array($row), InvalidArgumentException::class, 'each tier must be an object');
 
-            $tier = PricingTier::tryFrom((string) ($row['tier'] ?? PricingTier::Standard->value))
-                ?? throw new InvalidArgumentException("unknown tier '{$row['tier']}'");
+            $tierName = Value::string($row['tier'] ?? PricingTier::Standard->value);
+            $tier = PricingTier::tryFrom($tierName)
+                ?? throw new InvalidArgumentException("unknown tier '{$tierName}'");
 
             $prices = [];
             foreach (self::PRICE_FIELDS as $field) {
@@ -345,14 +382,14 @@ class ProviderPricing implements Arrayable
                 $prices[0] ?? 0,
                 $prices[1] ?? 0,
                 ...array_slice($prices, 2),
-                aboveInputTokens: isset($row['above_input_tokens']) ? (int) $row['above_input_tokens'] : null,
-                since: isset($row['since']) ? (string) $row['since'] : null,
+                aboveInputTokens: isset($row['above_input_tokens']) ? Value::int($row['above_input_tokens']) : null,
+                since: isset($row['since']) ? Value::string($row['since']) : null,
             );
         }
 
         // Prices fall back to the standard tier, so without one the model
         // would replace the bundled entry and bill nothing.
-        throw_unless(in_array(PricingTier::Standard->value, Arr::pluck($definition->toTiersArray(), 'tier'), true), InvalidArgumentException::class, 'the model has no standard tier');
+        throw_unless(in_array(PricingTier::Standard->value, Arr::pluck($definition->toTiersArray(), 'tier'), strict: true), InvalidArgumentException::class, 'the model has no standard tier');
 
         return $definition;
     }
@@ -380,7 +417,7 @@ class ProviderPricing implements Arrayable
             'retired_on' => $model['retired_on'],
             'variants' => $model['variants'],
             'tiers' => Arr::map($definition->toTiersArray(), static::tierToArray(...)),
-        ], fn (mixed $value) => $value !== null && $value !== []);
+        ], fn (mixed $value): bool => $value !== null && $value !== []);
     }
 
     /**

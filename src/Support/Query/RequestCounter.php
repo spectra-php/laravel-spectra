@@ -23,7 +23,7 @@ class RequestCounter
     public const LIMIT = 10000;
 
     /** The filters and search that only individual calls can answer. */
-    private const CALL_FILTERS = [
+    private const array CALL_FILTERS = [
         'search', 'capability', 'finish_reason', 'has_tool_calls', 'is_reasoning', 'reasoning_effort', 'trace_id',
         'conversation_id', 'prompt_name', 'prompt_version', 'error_fingerprint', 'tag', 'tags',
     ];
@@ -35,7 +35,7 @@ class RequestCounter
      */
     public function count(Builder $query, Request $request, DateRange $dateRange): RowCount
     {
-        if (! $request->anyFilled(self::CALL_FILTERS) && app(RollupSchema::class)->covers($dateRange)) {
+        if (! $request->anyFilled(self::CALL_FILTERS) && resolve(RollupSchema::class)->covers($dateRange)) {
             return new RowCount(rows: $this->sumDailyStats($request, $dateRange), isExact: true);
         }
 
@@ -65,7 +65,7 @@ class RequestCounter
 
         return (int) $stats->toQuery()
             ->when($request->filled('provider'), fn (Builder $query) => $query->where('provider', $request->input('provider')))
-            ->when($request->filled('model'), fn (Builder $query) => $query->where('model', 'like', "%{$request->input('model')}%"))
+            ->when($request->filled('model'), fn (Builder $query) => $query->where('model', 'like', "%{$request->string('model')}%"))
             ->when($request->filled('model_type'), fn (Builder $query) => $query->where('model_type', $request->input('model_type')))
             ->when($request->filled('trackable_type'), fn (Builder $query) => $query->where('trackable_type', $request->input('trackable_type')))
             ->when($request->filled('trackable_id'), fn (Builder $query) => $query->where('trackable_id', $request->input('trackable_id')))

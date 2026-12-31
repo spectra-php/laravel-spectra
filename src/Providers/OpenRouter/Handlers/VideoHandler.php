@@ -14,6 +14,7 @@ use Spectra\Data\VideoMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenRouter\Concerns\ReadsReportedCost;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * OpenRouter's async video API.
@@ -58,7 +59,7 @@ class VideoHandler implements Handler, HasFinishReason, ReportsJobFailure, Skips
      */
     public function shouldSkipResponse(array $responseData): bool
     {
-        return ! in_array($responseData['status'] ?? null, self::TERMINAL_STATES, true);
+        return ! in_array($responseData['status'] ?? null, self::TERMINAL_STATES, strict: true);
     }
 
     /**
@@ -69,7 +70,7 @@ class VideoHandler implements Handler, HasFinishReason, ReportsJobFailure, Skips
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
         $completed = ($responseData['status'] ?? null) === 'completed';
 
         return new Metrics(
@@ -106,12 +107,12 @@ class VideoHandler implements Handler, HasFinishReason, ReportsJobFailure, Skips
     {
         $status = $responseData['status'] ?? null;
 
-        if (! in_array($status, ['failed', 'cancelled', 'expired'], true)) {
+        if (! in_array($status, ['failed', 'cancelled', 'expired'], strict: true)) {
             return null;
         }
 
         $error = $responseData['error'] ?? null;
-        $message = is_array($error) ? ($error['message'] ?? null) : $error;
+        $message = Value::stringOrNull(is_array($error) ? ($error['message'] ?? null) : $error);
 
         return filled($message) ? $message : "Video job {$status}";
     }

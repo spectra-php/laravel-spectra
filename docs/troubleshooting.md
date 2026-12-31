@@ -41,7 +41,7 @@ Common problems with Spectra, and how to fix them.
 
 **Checklist:**
 
-1. **The model is in the catalog.** The pricing catalog needs an entry for each model you use. Prices live in the catalog bundled with Spectra and in [your own pricing file](/pricing#your-own-prices). See [Pricing](/pricing).
+1. **The model is in the catalog.** The pricing catalog needs an entry for each model you use. Prices come from the catalog Spectra downloads once a day, the copy bundled with your version, and [your own pricing file](/pricing#your-own-prices). See [Pricing](/pricing).
 
 2. **The model name matches.** The model id must match a catalog entry: by its exact id, an alias, or the id without a snapshot date or routing suffix. See [How Spectra Finds a Model](/pricing#model-lookup). Compare the `snapshot` and `model` values in your request records with the ids in the catalog.
 
@@ -220,10 +220,11 @@ The stats are rebuilt only from requests that still exist. If you pruned old req
 
 1. **The service provider is registered.** Spectra's service provider should be auto-discovered. If it isn't, register it yourself:
    ```php
-   // config/app.php
-   'providers' => [
+   // bootstrap/providers.php
+   return [
+       App\Providers\AppServiceProvider::class,
        Spectra\SpectraServiceProvider::class,
-   ],
+   ];
    ```
 
 2. **Check for conflicts.** Another package may have registered a macro with the same name. Laravel macros are global, and the last registration wins.

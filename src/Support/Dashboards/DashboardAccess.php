@@ -6,6 +6,7 @@ namespace Spectra\Support\Dashboards;
 
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Spectra\Support\Value;
 
 /**
  * Who may design shared dashboards: the `dashboards.enabled` option must
@@ -20,7 +21,7 @@ class DashboardAccess
      */
     public static function enabled(): bool
     {
-        return (bool) config('spectra.dashboards.enabled', false);
+        return (bool) config('spectra.dashboards.enabled', default: false);
     }
 
     /**
@@ -28,7 +29,7 @@ class DashboardAccess
      */
     public static function migrated(): bool
     {
-        return Schema::connection(config('spectra.storage.connection'))->hasTable('spectra_dashboards');
+        return Schema::connection(Value::stringOrNull(config('spectra.storage.connection')))->hasTable('spectra_dashboards');
     }
 
     /**

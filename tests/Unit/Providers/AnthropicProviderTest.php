@@ -10,11 +10,11 @@ use Spectra\Providers\Anthropic\Handlers\MessageHandler;
  * from the flat-content shape SDKs return, the pricing tier it takes from a
  * request and a response, and the US-only inference multiplier.
  */
-it('reads the reply text of an anthropic message from its content blocks', function () {
+it('reads the reply text of an anthropic message from its content blocks', function (): void {
     expect((new Anthropic)->extractResponse($this->loadMockResponse('claude/message.json')))->toContain('renewable energy');
 });
 
-it('reads tokens, model, stop reason and text from a flat-content response', function () {
+it('reads tokens, model, stop reason and text from a flat-content response', function (): void {
     $response = $this->loadMockResponse('claude/claude-opus-4-6.json');
     $provider = new Anthropic;
 
@@ -27,7 +27,7 @@ it('reads tokens, model, stop reason and text from a flat-content response', fun
         ->and($provider->extractResponse($response))->toContain('quantum');
 });
 
-it('matches both the content-block and the flat-content response shapes', function () {
+it('matches both the content-block and the flat-content response shapes', function (): void {
     $handler = new MessageHandler;
 
     expect($handler->matchesResponse([
@@ -42,7 +42,7 @@ it('matches both the content-block and the flat-content response shapes', functi
         ]))->toBeTrue();
 });
 
-it('maps the usage an anthropic response reports to a pricing tier', function (array $usage, ?string $tier) {
+it('maps the usage an anthropic response reports to a pricing tier', function (array $usage, ?string $tier): void {
     expect((new Anthropic)->extractPricingTierFromResponse(['usage' => $usage]))->toBe($tier);
 })->with([
     'fast mode' => [['speed' => 'fast', 'service_tier' => 'standard'], 'fast'],
@@ -53,7 +53,7 @@ it('maps the usage an anthropic response reports to a pricing tier', function (a
     'nothing reported' => [['input_tokens' => 1], null],
 ]);
 
-it('maps the speed and service tier a request asks for to a pricing tier', function (array $request, ?string $tier) {
+it('maps the speed and service tier a request asks for to a pricing tier', function (array $request, ?string $tier): void {
     expect((new Anthropic)->extractPricingTierFromRequest($request))->toBe($tier);
 })->with([
     'fast mode' => [['speed' => 'fast'], 'fast'],
@@ -61,7 +61,7 @@ it('maps the speed and service tier a request asks for to a pricing tier', funct
     'auto' => [['service_tier' => 'auto'], null],
 ]);
 
-it('applies the US-only inference multiplier only when the response reports it', function () {
+it('applies the US-only inference multiplier only when the response reports it', function (): void {
     $provider = new Anthropic;
 
     expect($provider->extractCostMultiplier(['usage' => ['inference_geo' => 'us']], []))->toBe(1.1)

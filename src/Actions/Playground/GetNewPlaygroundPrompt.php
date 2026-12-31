@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 use Spectra\Data\Responses\PlaygroundCallResponse;
 use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Chat\ProviderChatClient;
 use Spectra\Support\Playground\PlaygroundClient;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\ProviderRegistry;
@@ -26,6 +27,7 @@ class GetNewPlaygroundPrompt
      */
     public function __construct(
         private readonly PlaygroundClient $client,
+        private readonly ProviderChatClient $chat,
         private readonly PricingLookup $pricingLookup,
         private readonly ProviderRegistry $providers,
     ) {}
@@ -40,18 +42,18 @@ class GetNewPlaygroundPrompt
         return new PlaygroundCallResponse(
             call: null,
             provider: $provider,
-            endpoint: $this->client->newPromptEndpoint($provider),
+            endpoint: $this->chat->chatEndpoint($provider),
             body: $this->client->newPromptBody($provider),
             model: $this->lastUsedModel($provider) ?? '',
             models: $this->pricingLookup->textModels($provider),
-            base_url: $this->client->baseUrl($provider),
+            base_url: $this->chat->baseUrl($provider),
             notices: [],
-            unavailable_reason: $this->client->missingKeyReason($provider),
+            unavailable_reason: $this->chat->missingKeyReason($provider),
             providers: array_map(fn (string $slug): array => [
                 'slug' => $slug,
                 'name' => $this->providers->displayName($slug),
-                'has_key' => $this->client->hasKey($slug),
-            ], $this->client->providers()),
+                'has_key' => $this->chat->hasKey($slug),
+            ], $this->chat->providers()),
             session: (string) Str::uuid7(),
         );
     }
@@ -62,7 +64,7 @@ class GetNewPlaygroundPrompt
      */
     private function defaultProvider(): string
     {
-        $withKeys = array_values(array_filter($this->client->providers(), $this->client->hasKey(...)));
+        $withKeys = array_values(array_filter($this->chat->providers(), $this->chat->hasKey(...)));
 
         $lastUsed = SpectraRequest::query()
             ->where('model_type', ModelType::Text->value)

@@ -4,11 +4,19 @@ declare(strict_types=1);
 
 namespace Spectra\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Spectra\Database\Factories\SpectraTagFactory;
+use Spectra\Support\Value;
 
 /**
  * A tag attached to tracked requests (e.g. "feature:search"), used to filter
@@ -20,22 +28,23 @@ use Illuminate\Support\Str;
  * @property-read int|null $requests_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, SpectraRequest> $requests
  */
+#[Appends(['slug'])]
+#[Fillable(['name'])]
+#[WithoutTimestamps]
+#[UseFactory(factoryClass: SpectraTagFactory::class)]
 class SpectraTag extends Model
 {
+    /** @use HasFactory<SpectraTagFactory> */
+    use HasFactory;
+
     use HasUuids;
-
-    public $timestamps = false;
-
-    protected $appends = ['slug'];
-
-    protected $fillable = ['name'];
 
     /**
      * Get the database connection Spectra's tables live on.
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 
     /**
@@ -63,10 +72,12 @@ class SpectraTag extends Model
 
     /**
      * Get the URL-safe slug derived from the tag's name.
+     *
+     * @return Attribute<string, never>
      */
-    public function getSlugAttribute(): string
+    protected function slug(): Attribute
     {
-        return static::slugify($this->name);
+        return Attribute::get(fn (): string => static::slugify($this->name));
     }
 
     /**
@@ -85,6 +96,6 @@ class SpectraTag extends Model
      */
     public static function findOrCreateManyByName(array $names): Collection
     {
-        return collect($names)->map(fn ($name) => static::findOrCreateByName($name));
+        return collect($names)->map(fn ($name): SpectraTag => static::findOrCreateByName($name));
     }
 }

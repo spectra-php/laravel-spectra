@@ -1,6 +1,6 @@
 # Alerts
 
-Alerts tell you when your AI traffic goes wrong while you're not looking at the dashboard: the error rate climbs, responses get slow, or spend spikes. An alert rule is a sentence like "tell me when more than 10% of calls failed in the last 15 minutes". You write the rules in `config/spectra.php`; `php artisan spectra:check-alerts` checks them against the stored calls and notifies you by email, Slack or a webhook.
+Alerts tell you when your AI traffic goes wrong while you're not looking at the dashboard: the error rate climbs, responses get slow, spend spikes, or answers get worse. An alert rule is a sentence like "tell me when more than 10% of calls failed in the last 15 minutes". You write the rules in `config/spectra.php`; `php artisan spectra:check-alerts` checks them against the stored calls and notifies you by email, Slack or a webhook.
 
 [Budgets](/budgets) limit what one user or team may spend. Alerts watch your whole app (or one provider or model) for problems.
 
@@ -28,6 +28,7 @@ Each rule watches one metric over a window of recent minutes, and fires when the
 | `latency_avg` | The average latency of successful calls | milliseconds |
 | `cost` | The spend of successful calls | cents (`5000` is $50) |
 | `requests` | The number of calls | calls |
+| `score` | The average of one [score](/scores); for a yes or no score, the share of yes | the score's own (`0.8` is 80% yes) |
 
 | Key | Default | |
 | --- | --- | --- |
@@ -35,10 +36,22 @@ Each rule watches one metric over a window of recent minutes, and fires when the
 | `metric` | | One of the metrics above. |
 | `above` / `below` | | The threshold. Give exactly one. |
 | `window` | `15` | How many minutes of calls the metric is measured over, ending now: `15` means the last 15 minutes. |
-| `min_requests` | `10` | For `error_rate` and the latencies: the calls the window needs before the rule is judged, so one failure out of two calls doesn't fire a 50% error rate. |
-| `provider`, `model` | all | Narrow the rule to one provider or one model. |
+| `min_requests` | `10` | For `error_rate` and the latencies: the calls the window needs before the rule is judged, so one failure out of two calls doesn't fire a 50% error rate. For `score`: the scores it needs. |
+| `provider`, `model` | all | Narrow the rule to one provider or one model. Not for `score`. |
+| `score` | | For the `score` metric: the name of the score to watch. |
 
 A rule with a typo (an unknown metric, no threshold) makes `spectra:check-alerts` fail with a message saying what is wrong, and the dashboard's Alerts card shows the message.
+
+<a name="score-rules"></a>
+### Watching a Score {#score-rules}
+
+Calls can succeed, fast and cheap, and still give bad answers. A `score` rule watches the grades instead:
+
+```php
+['name' => 'Answers got worse', 'metric' => 'score', 'score' => 'helpful', 'below' => 0.8, 'window' => 1440],
+```
+
+It averages every `helpful` score given in the last day, whether by a user, a [judge](/judges), a reviewer or your code, and fires when fewer than 80% say yes. Give scores a longer window than calls, since far fewer come in. A score with categories has no average, so a rule on one never fires.
 
 <a name="checking"></a>
 ## Checking the Rules {#checking}
@@ -86,6 +99,7 @@ Email goes through your app's mailer. The webhook receives:
     "window_minutes": 15,
     "provider": null,
     "model": null,
+    "score": null,
     "dashboard_url": "https://example.com/spectra"
 }
 ```

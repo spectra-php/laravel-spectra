@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Spectra\Http\Controllers\Api;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Spectra\Data\Responses\TrackableBudgetResponse;
+use Spectra\Models\SpectraBudget;
 use Spectra\Support\Budget\BudgetAccess;
 use Spectra\Support\Budget\TrackableBudgets;
 
@@ -21,15 +23,15 @@ class ShowTrackableBudgetController extends BaseApiController
      */
     public function __invoke(Request $request, string $id, TrackableBudgets $budgets): TrackableBudgetResponse
     {
-        $type = $request->input('type');
+        $request->validate(['type' => ['required', 'string', 'max:255']]);
 
-        abort_unless(is_string($type) && filled($type), 400, 'Missing type parameter.');
+        $type = $request->string('type')->toString();
 
         $budget = $budgets->find($type, $id);
 
         return TrackableBudgetResponse::fromBudget(
             $budget,
-            $budget === null ? collect() : $budgets->limits($budget),
+            $budget instanceof SpectraBudget ? $budgets->limits($budget) : new Collection,
             BudgetAccess::allowed(),
         );
     }

@@ -62,6 +62,7 @@ There are three ways to put a trace in a queue. A trace is in a queue once: addi
 **From code.** Queue the current trace, or any trace by id, with `Spectra::queueForReview()`. For example, when a user gives a thumbs down:
 
 ```php
+use Spectra\Enums\ScoreSource;
 use Spectra\Facades\Spectra;
 
 Spectra::score('helpful', false, traceId: $traceId, source: ScoreSource::User);

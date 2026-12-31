@@ -17,6 +17,7 @@ use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Providers\OpenAI\StoresOpenAiImageMedia;
 use Spectra\Providers\OpenAI\Streaming\ImageStreaming;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Images API: generations, edits and variations.
@@ -59,7 +60,7 @@ class ImageHandler implements ExtractsModelFromResponse, Handler, HasMedia, Stre
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
         $tokens = OpenAiUsage::fromImages($usage);
 
         return new Metrics(

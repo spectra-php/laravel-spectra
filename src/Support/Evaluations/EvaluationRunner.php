@@ -71,16 +71,16 @@ class EvaluationRunner
             $results = $examples->map(function (SpectraDatasetExample $example) use ($evaluation, $run, $progress): SpectraEvalResult {
                 $result = $this->runExample($evaluation, $run, $example);
 
-                if ($progress !== null) {
+                if ($progress instanceof Closure) {
                     $progress($result);
                 }
 
                 return $result;
             });
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
             $run->forceFill(['status' => EvalRunStatus::Failed, 'finished_at' => Date::now()])->save();
 
-            throw $e;
+            throw $throwable;
         } finally {
             $this->spectra->newTrace();
         }
@@ -125,19 +125,19 @@ class EvaluationRunner
 
         $output = null;
         $error = null;
-        $started = hrtime(true);
+        $started = hrtime(as_number: true);
 
         try {
-            $output = $this->spectra->withTags(['eval'], fn () => $this->spectra->span(
+            $output = $this->spectra->withTags(['eval'], fn (): mixed => $this->spectra->span(
                 $evaluation->name(),
-                fn () => $evaluation->run($example->input, $example),
+                fn (): mixed => $evaluation->run($example->input, $example),
                 ['eval_run' => $run->id, 'example' => $example->id],
             ));
-        } catch (Throwable $e) {
-            $error = $e::class.": {$e->getMessage()}";
+        } catch (Throwable $throwable) {
+            $error = $throwable::class.": {$throwable->getMessage()}";
         }
 
-        $latencyMs = (int) round((hrtime(true) - $started) / 1_000_000);
+        $latencyMs = (int) round((hrtime(as_number: true) - $started) / 1_000_000);
         $scores = $error === null ? $this->score($evaluation, $run, $traceId, $output, $example) : [];
 
         return SpectraEvalResult::query()->create([
@@ -164,7 +164,7 @@ class EvaluationRunner
         $values = [];
 
         foreach ($evaluation->scorers() as $name => $scorer) {
-            $value = rescue(fn () => $this->callScorer($scorer, [$output, $example->expected, $example->input]));
+            $value = rescue(fn (): mixed => $this->callScorer($scorer, [$output, $example->expected, $example->input]));
 
             if (! $this->isScore($value)) {
                 continue;
@@ -218,7 +218,7 @@ class EvaluationRunner
      * the count per category.
      *
      * @param  Collection<int, SpectraEvalResult>  $results
-     * @return array<string, array{type: string, count: int, average: float|null, labels?: array<string, int>}>
+     * @return array<string, array{type: string, count: int, average: float|null, labels?: array<array-key, int>}> A label that is a number is an integer key.
      */
     protected function summary(Collection $results): array
     {
@@ -237,7 +237,7 @@ class EvaluationRunner
                 return ['type' => ScoreType::Categorical->value, 'count' => count($values), 'average' => null, 'labels' => collect($values)->countBy()->sortDesc()->all()];
             }
 
-            $numbers = collect($values)->map(fn (mixed $value) => is_bool($value) || is_numeric($value) ? (float) $value : null)->filter(fn (?float $value) => $value !== null);
+            $numbers = collect($values)->map(fn (mixed $value): ?float => is_bool($value) || is_numeric($value) ? (float) $value : null)->filter(fn (?float $value): bool => $value !== null);
 
             return ['type' => is_bool($first) ? ScoreType::Boolean->value : ScoreType::Numeric->value, 'count' => count($values), 'average' => $numbers->isEmpty() ? null : round((float) $numbers->avg(), 4)];
         })->all();

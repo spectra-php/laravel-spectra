@@ -34,7 +34,7 @@ function postAnthropic(array $request): Response
         ]);
 }
 
-it('prices cache reads and 5-minute and 1-hour cache writes separately', function () {
+it('prices cache reads and 5-minute and 1-hour cache writes separately', function (): void {
     fakeAnthropic($this->loadMockResponse('claude/message-prompt-caching.json'));
 
     postAnthropic(['model' => 'claude-opus-4-8']);
@@ -52,7 +52,7 @@ it('prices cache reads and 5-minute and 1-hour cache writes separately', functio
         ->and($row->total_cost_in_cents)->toEqualWithDelta(2.564, 0.000001);
 });
 
-it('prices fast mode with the fast-mode cache rates and the US-only inference surcharge', function () {
+it('prices fast mode with the fast-mode cache rates and the US-only inference surcharge', function (): void {
     fakeAnthropic($this->loadMockResponse('claude/message-fast-mode-us.json'));
 
     postAnthropic(['model' => 'claude-opus-5-5', 'speed' => 'fast', 'inference_geo' => 'us']);
@@ -69,7 +69,7 @@ it('prices fast mode with the fast-mode cache rates and the US-only inference su
         ->and($row->total_cost_in_cents)->toEqualWithDelta(6.776, 0.000001);
 });
 
-it('bills web searches per search and web fetches for free', function () {
+it('bills web searches per search and web fetches for free', function (): void {
     fakeAnthropic($this->loadMockResponse('claude/message-web-search.json'));
 
     postAnthropic(['model' => 'claude-sonnet-5-5', 'tools' => [
@@ -87,7 +87,7 @@ it('bills web searches per search and web fetches for free', function () {
         ->and($row->total_cost_in_cents)->toEqualWithDelta(6.46, 0.000001);
 });
 
-it('prices Claude Haiku 5.5 prompts over 100,000 tokens at the long-context rates', function () {
+it('prices Claude Haiku 5.5 prompts over 100,000 tokens at the long-context rates', function (): void {
     fakeAnthropic($this->loadMockResponse('claude/message-haiku-5-5-long-context.json'));
 
     postAnthropic(['model' => 'claude-haiku-5-5']);
@@ -102,7 +102,7 @@ it('prices Claude Haiku 5.5 prompts over 100,000 tokens at the long-context rate
         ->and($row->total_cost_in_cents)->toEqualWithDelta(4.85, 0.000001);
 });
 
-it('keeps Claude Haiku 5.5 prompts up to 100,000 tokens at the base rates', function () {
+it('keeps Claude Haiku 5.5 prompts up to 100,000 tokens at the base rates', function (): void {
     $response = $this->loadMockResponse('claude/message-haiku-5-5-long-context.json');
     $response['usage']['input_tokens'] = 80_000;
     fakeAnthropic($response);
@@ -113,7 +113,7 @@ it('keeps Claude Haiku 5.5 prompts up to 100,000 tokens at the base rates', func
     expect(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(0.87, 0.000001);
 });
 
-it('adds the compaction iteration the top-level usage leaves out', function () {
+it('adds the compaction iteration the top-level usage leaves out', function (): void {
     fakeAnthropic($this->loadMockResponse('claude/message-compaction.json'));
 
     postAnthropic(['model' => 'claude-opus-5-5']);
@@ -127,7 +127,7 @@ it('adds the compaction iteration the top-level usage leaves out', function () {
         ->and($row->total_cost_in_cents)->toEqualWithDelta(90.2, 0.000001);
 });
 
-it('records priority tier and bills it at standard prices', function () {
+it('records priority tier and bills it at standard prices', function (): void {
     fakeAnthropic($this->loadMockResponse('claude/message-priority-tier.json'));
 
     postAnthropic(['model' => 'claude-sonnet-4-6', 'service_tier' => 'auto']);
@@ -140,7 +140,7 @@ it('records priority tier and bills it at standard prices', function () {
         ->and($row->total_cost_in_cents)->toEqualWithDelta(1.0005, 0.000001);
 });
 
-it('ignores the configured default tier when the response says standard', function () {
+it('ignores the configured default tier when the response says standard', function (): void {
     config()->set('spectra.costs.provider_settings.anthropic.default_tier', 'batch');
     fakeAnthropic($this->loadMockResponse('claude/message-prompt-caching.json'));
 
@@ -151,7 +151,7 @@ it('ignores the configured default tier when the response says standard', functi
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(2.564, 0.000001);
 });
 
-it('falls back to the requested fast mode when the response does not say', function () {
+it('falls back to the requested fast mode when the response does not say', function (): void {
     $response = $this->loadMockResponse('claude/message-fast-mode-us.json');
     unset($response['usage']['speed'], $response['usage']['service_tier'], $response['usage']['inference_geo']);
     fakeAnthropic($response);
@@ -163,7 +163,7 @@ it('falls back to the requested fast mode when the response does not say', funct
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(6.16, 0.000001);
 });
 
-it('bills standard speed when fast mode was requested but not served', function () {
+it('bills standard speed when fast mode was requested but not served', function (): void {
     $response = $this->loadMockResponse('claude/message-fast-mode-us.json');
     $response['model'] = 'claude-opus-4-6';
     $response['usage']['speed'] = 'standard';
@@ -178,7 +178,7 @@ it('bills standard speed when fast mode was requested but not served', function 
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(3.95, 0.000001);
 });
 
-it('lets an explicitly chosen tier win over the response', function () {
+it('lets an explicitly chosen tier win over the response', function (): void {
     fakeAnthropic($this->loadMockResponse('claude/message-prompt-caching.json'));
     Spectra::withPricingTier('batch');
 
@@ -189,7 +189,7 @@ it('lets an explicitly chosen tier win over the response', function () {
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(1.282, 0.000001);
 });
 
-it('prices a batch result message at batch rates', function () {
+it('prices a batch result message at batch rates', function (): void {
     $message = $this->loadMockResponse('claude/message-batch-result.jsonl')[0]['result']['message'];
 
     Spectra::track('anthropic', $message['model'], fn () => $message);
@@ -209,7 +209,7 @@ it('prices a batch result message at batch rates', function () {
 |--------------------------------------------------------------------------
 */
 
-it('takes the cumulative usage of message_delta over message_start in a stream', function () {
+it('takes the cumulative usage of message_delta over message_start in a stream', function (): void {
     fakeAnthropic(anthropicStream('web-search.txt'), ['Content-Type' => 'text/event-stream']);
 
     $response = postAnthropic(['model' => 'claude-opus-4-8', 'stream' => true]);
@@ -234,7 +234,7 @@ it('takes the cumulative usage of message_delta over message_start in a stream',
         ->and($row->total_cost_in_cents)->toEqualWithDelta(7.616, 0.000001);
 });
 
-it('reads fast mode, US-only inference and cache usage from a stream', function () {
+it('reads fast mode, US-only inference and cache usage from a stream', function (): void {
     fakeAnthropic(anthropicStream('fast-mode-us.txt'), ['Content-Type' => 'text/event-stream']);
 
     postAnthropic(['model' => 'claude-opus-5-5', 'stream' => true, 'speed' => 'fast', 'inference_geo' => 'us'])->body();
@@ -251,7 +251,7 @@ it('reads fast mode, US-only inference and cache usage from a stream', function 
         ->and($row->total_cost_in_cents)->toEqualWithDelta(6.776, 0.000001);
 });
 
-it('uses the requested tier for a stream that does not report one', function () {
+it('uses the requested tier for a stream that does not report one', function (): void {
     $stream = Str::replace([',"service_tier":"standard"', ',"speed":"fast"', ',"inference_geo":"us"'], '', anthropicStream('fast-mode-us.txt'));
     fakeAnthropic($stream, ['Content-Type' => 'text/event-stream']);
 

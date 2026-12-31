@@ -35,7 +35,7 @@ class LatestRelease
      */
     public function version(): ?string
     {
-        $cached = rescue(fn () => Cache::get(self::CACHE_KEY), null, report: false);
+        $cached = rescue(fn () => Cache::get(self::CACHE_KEY), report: false);
 
         if (is_array($cached)) {
             return is_string($cached['version'] ?? null) ? $cached['version'] : null;
@@ -74,7 +74,7 @@ class LatestRelease
      */
     protected function fetch(): ?string
     {
-        $response = rescue(fn () => Http::timeout(self::TIMEOUT_SECONDS)->get(self::SOURCE), null, report: false);
+        $response = rescue(fn () => Http::timeout(self::TIMEOUT_SECONDS)->get(self::SOURCE), report: false);
 
         if (! $response instanceof Response || $response->failed()) {
             return null;

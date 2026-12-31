@@ -145,7 +145,7 @@ class ModelsDevDrift
             $theirs = $this->usdToCents($cost[$modelsDevField] ?? null);
 
             // A $0 cache, audio or reasoning price on models.dev means it has none.
-            if ($theirs === null || ($theirs == 0 && ! in_array($field, ['input', 'output'], true))) {
+            if ($theirs === null || ($theirs == 0 && ! in_array($field, ['input', 'output'], strict: true))) {
                 continue;
             }
 

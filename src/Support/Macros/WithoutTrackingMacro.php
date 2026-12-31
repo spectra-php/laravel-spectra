@@ -20,12 +20,12 @@ class WithoutTrackingMacro
      */
     public static function register(): void
     {
-        Http::macro('withoutAITracking', function () {
+        Http::macro('withoutAITracking', function (): PendingRequest {
             /** @var Factory $this */
             return WithoutTrackingMacro::apply($this);
         });
 
-        PendingRequest::macro('withoutAITracking', function () {
+        PendingRequest::macro('withoutAITracking', function (): PendingRequest {
             /** @var PendingRequest $this */
             return WithoutTrackingMacro::apply($this);
         });

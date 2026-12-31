@@ -19,7 +19,7 @@ use Spectra\Support\Tracking\PayloadStore;
 class GetPlaygroundRuns
 {
     /** Runs brought back, since each one carries a whole response. */
-    private const LIMIT = 20;
+    private const int LIMIT = 20;
 
     /**
      * Create a new get playground runs action instance.
@@ -56,7 +56,7 @@ class GetPlaygroundRuns
                 ->map(fn (SpectraRequest $run, int $index): PlaygroundRunResponse => PlaygroundRunResponse::fromModel(
                     $run,
                     $this->client->modelOf($run),
-                    rescue(fn () => $this->textExtractor->reply($run), report: false),
+                    rescue(fn (): ?string => $this->textExtractor->reply($run), report: false),
                     $count - $index,
                 ))
                 ->all(),

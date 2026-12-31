@@ -19,7 +19,7 @@ With it, you can ask your agent things like:
 <a name="installation"></a>
 ## Installation
 
-The server is built on [Laravel MCP](https://laravel.com/docs/mcp), which needs Laravel 12.41.1 or later. Install it in your app:
+The server is built on [Laravel MCP](https://laravel.com/docs/mcp). Install it in your app:
 
 ```shell
 composer require laravel/mcp

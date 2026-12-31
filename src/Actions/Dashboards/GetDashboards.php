@@ -33,7 +33,7 @@ class GetDashboards
         $names = $this->trackableNames($dashboards);
 
         return $dashboards
-            ->map(fn (SpectraDashboard $dashboard) => new DashboardSummary(
+            ->map(fn (SpectraDashboard $dashboard): DashboardSummary => new DashboardSummary(
                 id: $dashboard->id,
                 name: $dashboard->name,
                 trackable_type: $dashboard->trackable_type,
@@ -61,7 +61,7 @@ class GetDashboards
         $names = [];
 
         foreach ($dashboards->groupBy('trackable_type') as $type => $ofType) {
-            foreach ($this->trackables->findMany((string) $type, $ofType->pluck('trackable_id')->unique()->values()->all()) as $id => $trackable) {
+            foreach ($this->trackables->findMany((string) $type, $ofType->map(fn (SpectraDashboard $dashboard) => $dashboard->trackable_id)->unique()->values()->all()) as $id => $trackable) {
                 if (isset($trackable->name) && is_string($trackable->name)) {
                     $names["{$type}:{$id}"] = $trackable->name;
                 }

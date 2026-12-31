@@ -23,12 +23,12 @@ function curlMessage(): string
     return 'cURL error 6: Could not resolve host: generativelanguage.googleapis.com (see https://curl.haxx.se/libcurl/c/libcurl-errors.html) for '.GEMINI_URL.'?key='.GEMINI_KEY;
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     config(['spectra.storage.redaction.enabled' => false]);
-    Http::fake(['generativelanguage.googleapis.com/*' => fn () => throw new ConnectionException(curlMessage())]);
+    Http::fake(['generativelanguage.googleapis.com/*' => fn (): never => throw new ConnectionException(curlMessage())]);
 });
 
-it('drops the query string and the key from a connection failure message', function () {
+it('drops the query string and the key from a connection failure message', function (): void {
     expect(fn () => Http::post(GEMINI_URL.'?key='.GEMINI_KEY, ['contents' => []]))
         ->toThrow(ConnectionException::class);
 
@@ -39,7 +39,7 @@ it('drops the query string and the key from a connection failure message', funct
         ->toEndWith('for '.GEMINI_URL);
 });
 
-it('drops them from the span that wrapped the failed call too', function () {
+it('drops them from the span that wrapped the failed call too', function (): void {
     expect(fn () => Spectra::span('ask-gemini', fn () => Http::post(GEMINI_URL.'?key='.GEMINI_KEY, ['contents' => []])))
         ->toThrow(ConnectionException::class);
 
@@ -50,11 +50,11 @@ it('drops them from the span that wrapped the failed call too', function () {
         ->toEndWith('for '.GEMINI_URL);
 });
 
-it('masks keys and drops query strings in any error text', function () {
-    $redactor = app(Redactor::class);
+it('masks keys and drops query strings in any error text', function (): void {
+    $redactor = resolve(Redactor::class);
 
     expect($redactor->scrubSecrets('failed for https://a.test/x?token=1&b=2 and https://b.test/y?k=v then sk-proj-abcdefghijklmnopqrstuvwxyz done'))
         ->toBe('failed for https://a.test/x and https://b.test/y then [REDACTED:api_key] done')
         ->and($redactor->scrubSecrets('plain text'))->toBe('plain text')
-        ->and($redactor->scrubSecrets(null))->toBeNull();
+        ->and($redactor->scrubSecrets(message: null))->toBeNull();
 });

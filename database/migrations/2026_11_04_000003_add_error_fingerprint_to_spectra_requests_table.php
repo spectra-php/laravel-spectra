@@ -27,7 +27,7 @@ return new class extends Migration
             return;
         }
 
-        $schema->table('spectra_requests', function (Blueprint $table) {
+        $schema->table('spectra_requests', function (Blueprint $table): void {
             $table->string('error_fingerprint', 16)->nullable();
 
             $table->index(['error_fingerprint', 'created_at'], 'spectra_requests_error_fingerprint_index');
@@ -39,7 +39,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->getConnection())->table('spectra_requests', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->table('spectra_requests', function (Blueprint $table): void {
             $table->dropIndex('spectra_requests_error_fingerprint_index');
             $table->dropColumn('error_fingerprint');
         });

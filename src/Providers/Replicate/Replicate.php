@@ -6,12 +6,14 @@ namespace Spectra\Providers\Replicate;
 
 use Illuminate\Support\Str;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\Provider;
 use Spectra\Providers\Replicate\Handlers\ImageHandler;
 use Spectra\Providers\Replicate\Handlers\TextHandler;
 use Spectra\Providers\Replicate\Handlers\VideoHandler;
 use Spectra\Support\Pricing\PricingLookup;
+use Spectra\Support\Value;
 
 /**
  * Replicate predictions: official models, community versions and
@@ -41,13 +43,15 @@ class Replicate extends Provider implements ExtractsPricingTierFromResponse
      * All handlers share the prediction endpoints; the response decides
      * (model type, output files, token counts). ImageHandler comes first,
      * so it takes predictions nobody else claims.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ImageHandler::class),
-            app(TextHandler::class),
-            app(VideoHandler::class),
+            resolve(ImageHandler::class),
+            resolve(TextHandler::class),
+            resolve(VideoHandler::class),
         ];
     }
 
@@ -62,14 +66,14 @@ class Replicate extends Provider implements ExtractsPricingTierFromResponse
      */
     public function extractPricingTierFromResponse(array $responseData): ?string
     {
-        $resolution = $responseData['input']['resolution'] ?? null;
+        $resolution = Value::get($responseData, 'input', 'resolution');
         $model = $responseData['model'] ?? null;
 
         if (! is_string($resolution) || Str::lower($resolution) !== '1080p' || ! is_string($model)) {
             return null;
         }
 
-        $tiers = app(PricingLookup::class)->getModelData('replicate', $model)['tiers'] ?? [];
+        $tiers = resolve(PricingLookup::class)->getModelData('replicate', $model)['tiers'] ?? [];
 
         return isset($tiers[PricingTier::Hd->value]) ? PricingTier::Hd->value : null;
     }

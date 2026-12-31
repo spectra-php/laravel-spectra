@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Summarises and stores the images of an Images API response (`data[]`
@@ -33,7 +34,7 @@ trait StoresOpenAiImageMedia
 
         $urls = [];
         foreach ($response['data'] as $item) {
-            $url = data_get($item, 'url');
+            $url = Value::stringOrNull(data_get($item, 'url'));
 
             if (filled($url)) {
                 $urls[] = $url;
@@ -53,7 +54,7 @@ trait StoresOpenAiImageMedia
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
 
         $items = $responseData['data'] ?? null;
@@ -63,13 +64,17 @@ trait StoresOpenAiImageMedia
             $url = data_get($item, 'url');
 
             if (is_string($encodedImage) && filled($encodedImage)) {
-                $content = base64_decode($encodedImage, true);
+                $content = base64_decode($encodedImage, strict: true);
 
                 if ($content === false || blank($content)) {
                     continue;
                 }
 
-                $stored[] = $persister->store($requestId, $index, $content, 'png');
+                $path = $persister->tryStore($requestId, $index, $content, 'png');
+
+                if ($path !== null) {
+                    $stored[] = $path;
+                }
 
                 continue;
             }
@@ -117,7 +122,7 @@ trait StoresOpenAiImageMedia
         $extension = Str::lower(pathinfo(is_string($path) ? $path : '', PATHINFO_EXTENSION));
         $allowed = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'heic', 'heif'];
 
-        if (in_array($extension, $allowed, true)) {
+        if (in_array($extension, $allowed, strict: true)) {
             return $extension === 'jpeg' ? 'jpg' : $extension;
         }
 

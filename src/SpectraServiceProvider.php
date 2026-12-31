@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
@@ -24,13 +25,14 @@ use InvalidArgumentException;
 use Laravel\Mcp\Server\Registrar;
 use Spectra\Console\Commands\CheckAlertsCommand;
 use Spectra\Console\Commands\EvalCommand;
+use Spectra\Console\Commands\FetchPricingCommand;
 use Spectra\Console\Commands\GroupErrorsCommand;
 use Spectra\Console\Commands\InstallCommand;
+use Spectra\Console\Commands\JudgeCommand;
 use Spectra\Console\Commands\PauseCommand;
 use Spectra\Console\Commands\PruneCommand;
 use Spectra\Console\Commands\RebuildStatsCommand;
 use Spectra\Console\Commands\ResumeCommand;
-use Spectra\Console\Commands\SyncPricingCommand;
 use Spectra\Contracts\DashboardTrackableResolver;
 use Spectra\Contracts\RequestExporter;
 use Spectra\Contracts\SpanBuilder;
@@ -42,30 +44,17 @@ use Spectra\Integrations\OpenTelemetry\DefaultSpanBuilder;
 use Spectra\Integrations\OpenTelemetry\OtlpExporter;
 use Spectra\Integrations\OpenTelemetry\SpanExporter;
 use Spectra\Mcp\SpectraServer;
-use Spectra\Support\Annotations\AnnotationQueues;
 use Spectra\Support\ApiKeyResolver;
-use Spectra\Support\Budget\BudgetEnforcer;
 use Spectra\Support\Dashboards\ViewerAsTrackable;
 use Spectra\Support\HttpMacros;
-use Spectra\Support\Pricing\CostCalculator;
 use Spectra\Support\Pricing\PricingCatalog;
 use Spectra\Support\Pricing\PricingLookup;
-use Spectra\Support\Pricing\RequestCostCalculator;
 use Spectra\Support\ProviderRegistry;
-use Spectra\Support\Query\RollupSchema;
-use Spectra\Support\Redaction\Redactor;
 use Spectra\Support\RequestTransformer;
-use Spectra\Support\Scoring\ScoreRecorder;
-use Spectra\Support\StatsAggregator;
-use Spectra\Support\Tracking\PayloadStore;
-use Spectra\Support\Tracking\RecordingSwitch;
-use Spectra\Support\Tracking\RequestPersister;
-use Spectra\Support\Tracking\RequestWriter;
 use Spectra\Support\Tracking\SpanStack;
-use Spectra\Support\Tracking\SpanWriter;
-use Spectra\Support\Tracking\ToolSpanRecorder;
 use Spectra\Support\Tracking\TraceContext;
 use Spectra\Support\Tracking\TraceOrigin;
+use Spectra\Support\Value;
 
 /**
  * Wires Spectra into the host application: config, container bindings,
@@ -80,6 +69,9 @@ class SpectraServiceProvider extends ServiceProvider
     /** @var array<string, mixed>|null */
     protected ?array $packageConfig = null;
 
+    /** When this process last loaded the prices, as a Unix timestamp. */
+    protected ?int $pricesLoadedAt = null;
+
     /**
      * Register Spectra's config and container bindings.
      */
@@ -92,84 +84,67 @@ class SpectraServiceProvider extends ServiceProvider
         $this->mergeNestedConfigDefaults();
         $this->mergeBuiltInMaps();
 
-        // Scoped, so global tags, trackables, pricing tier and metadata are
-        // reset between queued jobs and Octane requests instead of leaking.
-        $this->app->scoped(Spectra::class, fn ($app) => new Spectra($app));
-
-        // Scoped too: queue workers and Octane reset them before each job and request.
-        $this->app->scoped(TraceOrigin::class);
-        $this->app->scoped(SpanStack::class);
-        $this->app->scoped(ToolSpanRecorder::class);
-        $this->app->scoped(RecordingSwitch::class);
-        $this->app->singleton(SpanWriter::class);
-        $this->app->singleton(ScoreRecorder::class);
-        $this->app->singleton(AnnotationQueues::class);
-        $this->app->singleton(Redactor::class);
+        // The services say how long they live on the class itself, with
+        // #[Scoped] (reset before each queued job and Octane request, as
+        // Spectra is) or #[Singleton]. The ones below need a closure to be built.
 
         $this->app->alias(Spectra::class, 'spectra');
 
-        $this->app->singleton(CostCalculator::class, fn () => new CostCalculator);
-
-        $this->app->singleton(BudgetEnforcer::class, fn ($app) => new BudgetEnforcer($app['events']));
-
-        $this->app->singleton(StatsAggregator::class, fn () => new StatsAggregator);
-        $this->app->singleton(RollupSchema::class);
-        $this->app->singleton(PayloadStore::class);
-
-        $this->app->singleton(RequestTransformer::class, function () {
+        // Built from the $app each closure is given, never $this->app: under
+        // Octane a request runs in a copy of the app, not the one this provider holds.
+        $this->app->singleton(function (Application $app): RequestTransformer {
             $class = config('spectra.integrations.request_transformer', RequestTransformer::class);
 
-            if ($class !== RequestTransformer::class && class_exists($class)) {
-                return $this->app->make($class);
+            if (is_string($class) && $class !== RequestTransformer::class && class_exists($class)) {
+                $transformer = $app->make($class);
+
+                throw_unless($transformer instanceof RequestTransformer, InvalidArgumentException::class, "[{$class}] in spectra.integrations.request_transformer must extend ".RequestTransformer::class.'.');
+
+                return $transformer;
             }
 
             return new RequestTransformer;
         });
 
-        $this->app->singleton(RequestWriter::class, fn ($app) => new RequestWriter(
-            $app->make(StatsAggregator::class),
-            $app->make(RequestTransformer::class),
-            $app->make(RequestExporter::class),
-        ));
+        $this->app->singleton(function (): PricingLookup {
+            $this->pricesLoadedAt = now()->getTimestamp();
 
-        $this->app->singleton(RequestPersister::class, fn ($app) => new RequestPersister(
-            $app->make(RequestCostCalculator::class),
-            $app->make(RequestWriter::class),
-            $app->make(RequestExporter::class),
-            $app->make(RequestTransformer::class)
-        ));
-
-        $this->app->singleton(PricingLookup::class, fn () => PricingCatalog::lookup());
+            return PricingCatalog::lookup();
+        });
 
         $this->app->alias(PricingLookup::class, 'spectra.pricing');
 
-        $this->app->singleton(SpanBuilder::class, function () {
+        $this->app->singleton(function (Application $app): SpanBuilder {
             $custom = config('spectra.integrations.opentelemetry.span_builder');
 
-            if ($custom && class_exists($custom)) {
-                return $this->app->make($custom);
+            if (is_string($custom) && class_exists($custom)) {
+                $builder = $app->make($custom);
+
+                throw_unless($builder instanceof SpanBuilder, InvalidArgumentException::class, "[{$custom}] in spectra.integrations.opentelemetry.span_builder must implement ".SpanBuilder::class.'.');
+
+                return $builder;
             }
 
             return new DefaultSpanBuilder;
         });
 
-        $this->app->singleton(SpanExporter::class, fn ($app) => new SpanExporter(
-            config('app.name'),
-            config('spectra.integrations.opentelemetry.service_version', '1.0.0'),
-            config('spectra.integrations.opentelemetry.resource_attributes', []),
+        $this->app->singleton(SpanExporter::class, fn (Application $app): SpanExporter => new SpanExporter(
+            Value::stringOrNull(config('app.name')),
+            Value::stringOrNull(config('spectra.integrations.opentelemetry.service_version', '1.0.0')),
+            array_filter(Value::map(config('spectra.integrations.opentelemetry.resource_attributes', [])), fn (mixed $value): bool => is_scalar($value) || $value === null),
             $app->make(SpanBuilder::class)
         ));
 
-        $this->app->singleton(OtlpExporter::class, fn ($app) => new OtlpExporter(
-            config('spectra.integrations.opentelemetry.endpoint'),
-            config('spectra.integrations.opentelemetry.headers', []),
+        $this->app->singleton(OtlpExporter::class, fn (Application $app): OtlpExporter => new OtlpExporter(
+            Value::stringOrNull(config('spectra.integrations.opentelemetry.endpoint')),
+            OtlpExporter::headersFrom(config('spectra.integrations.opentelemetry.headers', [])),
             $app->make(SpanExporter::class)
         ));
 
-        $this->app->singleton(RequestExporter::class, fn ($app) => $app->make(OtlpExporter::class));
+        $this->app->singleton(RequestExporter::class, OtlpExporter::class);
 
-        $this->app->singleton(ApiKeyResolver::class, fn () => new ApiKeyResolver);
-
+        // Not #[Bind] on the interface: that attribute needs the container's
+        // environment resolver, which Testbench doesn't set.
         $this->app->bind(DashboardTrackableResolver::class, ViewerAsTrackable::class);
 
         $this->registerProviders();
@@ -187,7 +162,7 @@ class SpectraServiceProvider extends ServiceProvider
         // off: they must exist, and then record nothing.
         $this->registerHttpMacros();
 
-        if (! $this->app->make('config')->get('spectra.enabled')) {
+        if (! $this->app->make(Repository::class)->get('spectra.enabled')) {
             return;
         }
 
@@ -198,6 +173,7 @@ class SpectraServiceProvider extends ServiceProvider
         $this->registerWatchers();
         $this->registerTracePropagation();
         $this->registerOriginTracking();
+        $this->registerPriceReloading();
     }
 
     /**
@@ -209,7 +185,7 @@ class SpectraServiceProvider extends ServiceProvider
      */
     protected function registerAuthorization(): void
     {
-        $this->callAfterResolving(Gate::class, function (Gate $gate, Application $app) {
+        $this->callAfterResolving(Gate::class, function (Gate $gate, Application $app): void {
             foreach (['viewSpectra', 'manageSpectra'] as $ability) {
                 if (! $gate->has($ability)) {
                     $gate->define($ability, fn ($user = null) => $app->environment('local'));
@@ -246,6 +222,14 @@ class SpectraServiceProvider extends ServiceProvider
             }
 
             $watcher = $this->app->make($watcherClass);
+
+            // The container may have been told to build something else for the class.
+            if (! $watcher instanceof Watcher) {
+                $this->reportInvalidWatcher($watcherClass);
+
+                continue;
+            }
+
             $watcher->register();
             $this->app->instance($watcherClass, $watcher);
         }
@@ -272,13 +256,13 @@ class SpectraServiceProvider extends ServiceProvider
     {
         // Resolved with app(), so under Octane they are the running request's own.
         Context::dehydrating(function (ContextRepository $context): void {
-            if (! config('spectra.tracking.propagate_tags', true)) {
+            if (! config('spectra.tracking.propagate_tags', default: true)) {
                 $context->forgetHidden(TraceContext::TAGS);
-            } elseif (($tags = app(Spectra::class)->currentTags()) !== []) {
+            } elseif (($tags = resolve(Spectra::class)->currentTags()) !== []) {
                 $context->addHidden(TraceContext::TAGS, $tags);
             }
 
-            if (! config('spectra.tracking.trace_per_request', true)) {
+            if (! config('spectra.tracking.trace_per_request', default: true)) {
                 return;
             }
 
@@ -287,8 +271,8 @@ class SpectraServiceProvider extends ServiceProvider
             // The job runs under the span open right now (a Spectra::span()
             // block, or this request's own span), else under `traceparent`.
             $parentSpanId = rescue(
-                fn () => app(SpanStack::class)->parentForDispatch(TraceContext::traceId(), TraceContext::parentSpanId()),
-                fn () => TraceContext::parentSpanId(),
+                fn () => resolve(SpanStack::class)->parentForDispatch(TraceContext::traceId(), TraceContext::parentSpanId()),
+                fn (): ?string => TraceContext::parentSpanId(),
             );
 
             if ($parentSpanId !== null) {
@@ -297,7 +281,7 @@ class SpectraServiceProvider extends ServiceProvider
 
             // That span, and the ones before it, when nothing saves them: the
             // job saves them with its own, so it never hangs off a missing span.
-            $pending = rescue(fn () => app(SpanStack::class)->pendingForDispatch(TraceContext::traceId()), []);
+            $pending = rescue(fn () => resolve(SpanStack::class)->pendingForDispatch(TraceContext::traceId()), []);
 
             if ($pending === []) {
                 $context->forgetHidden(TraceContext::PENDING_SPANS);
@@ -314,36 +298,35 @@ class SpectraServiceProvider extends ServiceProvider
      */
     protected function registerOriginTracking(): void
     {
-        /** @var Dispatcher $events */
-        $events = $this->app->make('events');
+        $events = $this->app->make(Dispatcher::class);
 
         // app(), not $this->app: under Octane each request runs in a copy of the
         // app, and this provider keeps the original, whose spans nothing saves.
-        $origin = fn (): TraceOrigin => app(TraceOrigin::class);
-        $spans = fn (): SpanStack => app(SpanStack::class);
+        $origin = fn (): TraceOrigin => resolve(TraceOrigin::class);
+        $spans = fn (): SpanStack => resolve(SpanStack::class);
         $jobKey = fn (object $job): string => 'job:'.spl_object_id($job);
 
         // A failure here must never stop the user's job or command.
-        $events->listen(JobProcessing::class, fn (JobProcessing $event) => rescue(function () use ($event, $origin, $spans, $jobKey) {
+        $events->listen(JobProcessing::class, fn (JobProcessing $event) => rescue(function () use ($event, $origin, $spans, $jobKey): void {
             $name = $event->job->resolveName();
 
             $origin()->startJob($event->job, $name);
-            $spans()->startUnit($jobKey($event->job), SpanKind::Job, config('spectra.tracking.capture_origin', true) ? $name : 'Queued job');
+            $spans()->startUnit($jobKey($event->job), SpanKind::Job, config('spectra.tracking.capture_origin', default: true) ? $name : 'Queued job');
         }));
-        $events->listen(JobProcessed::class, fn (JobProcessed $event) => rescue(function () use ($event, $origin, $spans, $jobKey) {
+        $events->listen(JobProcessed::class, fn (JobProcessed $event) => rescue(function () use ($event, $origin, $spans, $jobKey): void {
             $origin()->finishJob($event->job);
             $spans()->finishUnit($jobKey($event->job));
         }));
-        $events->listen(JobExceptionOccurred::class, fn (JobExceptionOccurred $event) => rescue(function () use ($event, $origin, $spans, $jobKey) {
+        $events->listen(JobExceptionOccurred::class, fn (JobExceptionOccurred $event) => rescue(function () use ($event, $origin, $spans, $jobKey): void {
             $origin()->finishJob($event->job);
             $spans()->finishUnit($jobKey($event->job), $event->exception);
         }));
 
-        $events->listen(CommandStarting::class, fn (CommandStarting $event) => rescue(function () use ($event, $origin, $spans) {
+        $events->listen(CommandStarting::class, fn (CommandStarting $event) => rescue(function () use ($event, $origin, $spans): void {
             $origin()->startCommand($event->command);
             $spans()->startCommand($event->command);
         }));
-        $events->listen(CommandFinished::class, fn (CommandFinished $event) => rescue(function () use ($event, $origin, $spans) {
+        $events->listen(CommandFinished::class, fn (CommandFinished $event) => rescue(function () use ($event, $origin, $spans): void {
             $origin()->finishCommand($event->command);
             $spans()->finishCommand($event->command);
         }));
@@ -352,16 +335,40 @@ class SpectraServiceProvider extends ServiceProvider
     }
 
     /**
+     * Load the prices again in a queue worker, which would otherwise keep the
+     * ones it started with until it is restarted: every hour, or before each
+     * job when no copy of the remote catalog is kept (a `ttl` of 0).
+     */
+    protected function registerPriceReloading(): void
+    {
+        $events = $this->app->make(Dispatcher::class);
+
+        $events->listen(JobProcessing::class, function (JobProcessing $event): void {
+            // A sync job runs inside a request, which loaded the prices itself.
+            if ($this->pricesLoadedAt === null || $event->connectionName === 'sync' || blank(config('spectra.costs.catalog.url'))) {
+                return;
+            }
+
+            $keepFor = Value::int(config('spectra.costs.catalog.ttl', 86400)) > 0 ? 3600 : 0;
+
+            if (now()->getTimestamp() - $this->pricesLoadedAt >= $keepFor) {
+                $this->pricesLoadedAt = null;
+                $this->app->forgetInstance(PricingLookup::class);
+            }
+        });
+    }
+
+    /**
      * Register the provider registry and a singleton for each enabled provider class.
      */
     protected function registerProviders(): void
     {
-        $this->app->singleton(ProviderRegistry::class, fn ($app) => new ProviderRegistry(
-            config('spectra.providers'),
+        $this->app->singleton(ProviderRegistry::class, fn (Application $app): ProviderRegistry => new ProviderRegistry(
+            Value::map(config('spectra.providers')),
             $app->make(ApiKeyResolver::class)
         ));
 
-        $this->app->booted(function () {
+        $this->app->booted(function (): void {
             // An entry set to false turns that built-in provider off.
             $providers = collect((array) config('spectra.providers', []))->filter();
 
@@ -394,28 +401,28 @@ class SpectraServiceProvider extends ServiceProvider
      */
     protected function registerRoutes(): void
     {
-        $this->callAfterResolving('router', function (Router $router, Application $app) {
-            if (! $app->make('config')->get('spectra.dashboard.enabled')) {
+        $this->callAfterResolving('router', function (Router $router, Application $app): void {
+            if (! $app->make(Repository::class)->get('spectra.dashboard.enabled')) {
                 return;
             }
 
-            $router->middlewareGroup('spectra', $app->make('config')->get('spectra.dashboard.middleware', ['web']));
-            $router->middlewareGroup('spectra.dashboards', $app->make('config')->get('spectra.dashboards.middleware', ['web', 'auth', 'throttle:60,1']));
+            $router->middlewareGroup('spectra', Arr::wrap($app->make(Repository::class)->get('spectra.dashboard.middleware', ['web'])));
+            $router->middlewareGroup('spectra.dashboards', Arr::wrap($app->make(Repository::class)->get('spectra.dashboards.middleware', ['web', 'auth', 'throttle:60,1'])));
 
             // Before the dashboard's routes, whose SPA catch-all would swallow these.
             $router->group([
-                'domain' => $app->make('config')->get('spectra.dashboards.domain'),
-                'prefix' => $app->make('config')->get('spectra.dashboard.path').'/dashboards',
+                'domain' => $app->make(Repository::class)->get('spectra.dashboards.domain'),
+                'prefix' => Value::string($app->make(Repository::class)->get('spectra.dashboard.path')).'/dashboards',
                 'middleware' => 'spectra.dashboards',
-            ], function () {
+            ], function (): void {
                 $this->loadRoutesFrom(__DIR__.'/../routes/dashboards.php');
             });
 
             $router->group([
-                'domain' => $app->make('config')->get('spectra.dashboard.domain'),
-                'prefix' => $app->make('config')->get('spectra.dashboard.path'),
+                'domain' => $app->make(Repository::class)->get('spectra.dashboard.domain'),
+                'prefix' => $app->make(Repository::class)->get('spectra.dashboard.path'),
                 'middleware' => 'spectra',
-            ], function () {
+            ], function (): void {
                 $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
             });
         });
@@ -428,7 +435,7 @@ class SpectraServiceProvider extends ServiceProvider
      */
     protected function registerMcpServer(): void
     {
-        $config = $this->app->make('config');
+        $config = $this->app->make(Repository::class);
 
         if (! $config->get('spectra.mcp.enabled') || ! class_exists(Registrar::class)) {
             return;
@@ -499,12 +506,10 @@ class SpectraServiceProvider extends ServiceProvider
         'tracking.tool_spans',
         'dashboard.maintenance',
         'dashboard.playground',
-        'costs.pricing_path',
-        'costs.cache',
         // 4.2
         'dashboard.budgets',
-        // 4.3
-        'costs.feeds',
+        // 5.0
+        'costs.catalog',
     ];
 
     /**
@@ -526,8 +531,8 @@ class SpectraServiceProvider extends ServiceProvider
             return;
         }
 
-        $config = $this->app->make('config');
-        $missing = Arr::where(self::NESTED_CONFIG_DEFAULTS, fn (string $key) => ! $config->has("spectra.{$key}"));
+        $config = $this->app->make(Repository::class);
+        $missing = Arr::where(self::NESTED_CONFIG_DEFAULTS, fn (string $key): bool => ! $config->has("spectra.{$key}"));
 
         if ($missing === []) {
             return;
@@ -549,7 +554,7 @@ class SpectraServiceProvider extends ServiceProvider
             return;
         }
 
-        $config = $this->app->make('config');
+        $config = $this->app->make(Repository::class);
         $defaults = $this->packageConfig();
 
         foreach (self::BUILT_IN_MAPS as $key) {
@@ -569,7 +574,7 @@ class SpectraServiceProvider extends ServiceProvider
      */
     protected function packageConfig(): array
     {
-        return $this->packageConfig ??= require __DIR__.'/../config/spectra.php';
+        return $this->packageConfig ??= Value::map(require __DIR__.'/../config/spectra.php');
     }
 
     /**
@@ -591,20 +596,21 @@ class SpectraServiceProvider extends ServiceProvider
             $this->commands([
                 CheckAlertsCommand::class,
                 EvalCommand::class,
+                FetchPricingCommand::class,
                 GroupErrorsCommand::class,
                 InstallCommand::class,
+                JudgeCommand::class,
                 PauseCommand::class,
                 PruneCommand::class,
                 RebuildStatsCommand::class,
                 ResumeCommand::class,
-                SyncPricingCommand::class,
             ]);
 
-            AboutCommand::add('Spectra', fn () => [
+            AboutCommand::add('Spectra', fn (): array => [
                 'Version' => $this->getVersion(),
                 'Enabled' => AboutCommand::format(
                     config('spectra.enabled'),
-                    console: fn ($value) => $value ? '<fg=yellow;options=bold>ENABLED</>' : 'OFF'
+                    console: fn ($value): string => $value ? '<fg=yellow;options=bold>ENABLED</>' : 'OFF'
                 ),
             ]);
         }
@@ -623,7 +629,7 @@ class SpectraServiceProvider extends ServiceProvider
      */
     protected function registerMiddleware(): void
     {
-        $this->callAfterResolving('router', function (Router $router) {
+        $this->callAfterResolving('router', function (Router $router): void {
             $router->aliasMiddleware('spectra.budget', EnforceBudgetLimit::class);
             $router->aliasMiddleware('spectra.trace', ContinueTrace::class);
         });

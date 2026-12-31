@@ -38,7 +38,7 @@ class RequestCostCalculator
      */
     public function forContext(RequestContext $context, string|PricingTier|null $pricingTier = null): array
     {
-        $lookup = app(PricingLookup::class);
+        $lookup = resolve(PricingLookup::class);
         $tier = $pricingTier ?? $context->pricingTier;
         $model = $this->getPricedModel($context);
         $at = $context->getStartedAt();
@@ -62,7 +62,7 @@ class RequestCostCalculator
         // Regional surcharges (e.g. 1.1x for US-only inference) apply to the
         // model price, not to per-call tool fees.
         if ($context->costMultiplier !== 1.0 && $context->costMultiplier > 0) {
-            $cost = array_map(fn (float $value) => $value * $context->costMultiplier, $cost);
+            $cost = array_map(fn (float $value): float => $value * $context->costMultiplier, $cost);
         }
 
         $toolCallSurcharge = $this->calculateToolCallCost($context);
@@ -87,7 +87,7 @@ class RequestCostCalculator
      */
     protected function getPricedModel(RequestContext $context): string
     {
-        $lookup = app(PricingLookup::class);
+        $lookup = resolve(PricingLookup::class);
 
         if (filled($context->snapshot) && $lookup->knows($context->provider, $context->snapshot)) {
             return $context->snapshot;
@@ -132,7 +132,7 @@ class RequestCostCalculator
             return 0.0;
         }
 
-        $lookup = app(PricingLookup::class);
+        $lookup = resolve(PricingLookup::class);
         $pricing = $lookup->getToolCallPricing($context->provider);
 
         if (blank($pricing)) {

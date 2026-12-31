@@ -6,6 +6,7 @@ namespace Spectra\Providers\OpenAI\Streaming;
 
 use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Reads streamed Images API responses (`/v1/images/generations` and
@@ -40,11 +41,11 @@ class ImageStreaming extends StreamHandler
      */
     public function usage(array $data, array $currentUsage): array
     {
-        if (! in_array($data['type'] ?? null, self::COMPLETED_EVENTS, true) || ! is_array($data['usage'] ?? null)) {
+        if (! in_array($data['type'] ?? null, self::COMPLETED_EVENTS, strict: true) || ! is_array($data['usage'] ?? null)) {
             return $currentUsage;
         }
 
-        return array_merge($currentUsage, OpenAiUsage::fromImages($data['usage'])->toUsageArray());
+        return array_merge($currentUsage, OpenAiUsage::fromImages(Value::map($data['usage']))->toUsageArray());
     }
 
     /**
@@ -54,7 +55,7 @@ class ImageStreaming extends StreamHandler
      */
     public function finishReason(array $data): ?string
     {
-        return in_array($data['type'] ?? null, self::COMPLETED_EVENTS, true) ? 'completed' : null;
+        return in_array($data['type'] ?? null, self::COMPLETED_EVENTS, strict: true) ? 'completed' : null;
     }
 
     /**

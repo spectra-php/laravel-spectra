@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Spectra\Models\SpectraRequest;
 
-beforeEach(fn () => Gate::define('viewSpectra', fn ($user = null) => true));
+beforeEach(fn () => Gate::define('viewSpectra', fn ($user = null): true => true));
 
-it('answers 404 for a request id that is not a UUID', function (string $uri) {
+it('answers 404 for a request id that is not a UUID', function (string $uri): void {
     $this->get($uri)->assertNotFound();
 })->with([
     'details' => '/spectra/api/requests/not-a-uuid',
@@ -23,23 +23,23 @@ it('answers 404 for a request id that is not a UUID', function (string $uri) {
     'image' => '/spectra/api/requests/not-a-uuid/images/0',
 ]);
 
-it('answers 404 for an image index that is not a number', function () {
+it('answers 404 for an image index that is not a number', function (): void {
     $request = SpectraRequest::factory()->create(['model_type' => 'image']);
 
     $this->get("/spectra/api/requests/{$request->id}/images/first")->assertNotFound();
 });
 
-it('serves a request by its UUID', function () {
+it('serves a request by its UUID', function (): void {
     $request = SpectraRequest::factory()->create();
 
     $this->getJson("/spectra/api/requests/{$request->id}")->assertOk()->assertJsonPath('id', $request->id);
 });
 
-it('serves the dashboard SPA for its own screens', function () {
+it('serves the dashboard SPA for its own screens', function (): void {
     $this->get('/spectra/requests')->assertOk();
 });
 
-it('serves tts audio inline, and as a download when asked', function () {
+it('serves tts audio inline, and as a download when asked', function (): void {
     Storage::fake('local');
     Storage::disk('local')->put('spectra/req-3/0.wav', 'wav-bytes');
     $request = SpectraRequest::factory()->create(['model_type' => 'tts', 'media_storage_path' => ['spectra/req-3/0.wav']]);
@@ -53,7 +53,7 @@ it('serves tts audio inline, and as a download when asked', function () {
         ->and($download->headers->get('Content-Disposition'))->toStartWith('attachment; filename=');
 });
 
-it('refuses a list where a screen filters by one text value', function (string $uri) {
+it('refuses a list where a screen filters by one text value', function (string $uri): void {
     $this->getJson("/spectra/api/{$uri}")->assertUnprocessable();
 })->with([
     'requests by model' => 'requests?model[]=gpt-4o',
@@ -65,8 +65,8 @@ it('refuses a list where a screen filters by one text value', function (string $
     'trackables by search' => 'trackables?search[]=1',
 ]);
 
-it('refuses a trackable type that is a list', function (string $uri) {
-    $this->getJson("/spectra/api/trackables/view/1{$uri}?type[]=user")->assertBadRequest();
+it('refuses a trackable type that is a list', function (string $uri): void {
+    $this->getJson("/spectra/api/trackables/view/1{$uri}?type[]=user")->assertJsonValidationErrors('type');
 })->with([
     'details' => '',
     'requests by date' => '/requests-by-date',

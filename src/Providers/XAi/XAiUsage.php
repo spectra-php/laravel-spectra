@@ -17,7 +17,7 @@ use Spectra\Support\Payload;
 final class XAiUsage
 {
     /** Ticks in one US cent (10^10 ticks per dollar). */
-    public const TICKS_PER_CENT = 100_000_000;
+    public const int TICKS_PER_CENT = 100_000_000;
 
     /**
      * `server_side_tool_usage_details` field => key of the catalog's
@@ -27,7 +27,7 @@ final class XAiUsage
      * attached to the message); `file_search_calls` counts collections search.
      * X Search is billed per fetched post and profile, not per call.
      */
-    protected const TOOL_KEYS = [
+    private const array TOOL_KEYS = [
         'web_search_calls' => 'web_search_call',
         'x_search_calls' => 'x_search_call',
         'x_posts_fetched' => 'x_search_post',

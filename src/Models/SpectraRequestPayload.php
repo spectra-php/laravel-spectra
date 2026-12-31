@@ -5,7 +5,15 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spectra\Database\Factories\SpectraRequestPayloadFactory;
+use Spectra\Support\Value;
 
 /**
  * The request and response bodies of one tracked call, apart from its row in
@@ -17,17 +25,15 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $response
  * @property CarbonInterface|null $created_at
  */
+#[Table(key: 'request_id', keyType: 'string')]
+#[Unguarded]
+#[WithoutIncrementing]
+#[WithoutTimestamps]
+#[UseFactory(factoryClass: SpectraRequestPayloadFactory::class)]
 class SpectraRequestPayload extends Model
 {
-    public $timestamps = false;
-
-    public $incrementing = false;
-
-    protected $primaryKey = 'request_id';
-
-    protected $keyType = 'string';
-
-    protected $guarded = [];
+    /** @use HasFactory<SpectraRequestPayloadFactory> */
+    use HasFactory;
 
     /**
      * Get the attributes that should be cast.
@@ -44,6 +50,6 @@ class SpectraRequestPayload extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 }

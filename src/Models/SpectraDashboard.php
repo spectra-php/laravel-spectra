@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spectra\Database\Factories\SpectraDashboardFactory;
 use Spectra\Enums\DashboardPeriod;
 use Spectra\Enums\DashboardSection;
+use Spectra\Support\Value;
 
 /**
  * A read-only page an admin designs for someone outside the dashboard: the
@@ -26,11 +31,14 @@ use Spectra\Enums\DashboardSection;
  * @property CarbonInterface|null $created_at
  * @property CarbonInterface|null $updated_at
  */
+#[Guarded(['id'])]
+#[UseFactory(factoryClass: SpectraDashboardFactory::class)]
 class SpectraDashboard extends Model
 {
-    use HasUuids;
+    /** @use HasFactory<SpectraDashboardFactory> */
+    use HasFactory;
 
-    protected $guarded = [];
+    use HasUuids;
 
     protected $attributes = [
         'default_period' => DashboardPeriod::Month->value,
@@ -44,8 +52,8 @@ class SpectraDashboard extends Model
     protected function casts(): array
     {
         return [
-            'widgets' => 'json',
-            'sections' => 'json',
+            'widgets' => 'array',
+            'sections' => 'array',
             'show_messages' => 'boolean',
             'is_active' => 'boolean',
             'created_at' => 'datetime',
@@ -58,7 +66,7 @@ class SpectraDashboard extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection') ?? parent::getConnectionName();
+        return Value::stringOrNull(config('spectra.storage.connection')) ?? parent::getConnectionName();
     }
 
     /**
@@ -74,7 +82,7 @@ class SpectraDashboard extends Model
      */
     public function hasSection(DashboardSection $section): bool
     {
-        return in_array($section->value, $this->sections ?? [], true);
+        return in_array($section->value, $this->sections ?? [], strict: true);
     }
 
     /**
@@ -94,7 +102,7 @@ class SpectraDashboard extends Model
     public function enabledSections(): array
     {
         return array_values(array_map(
-            fn (DashboardSection $section) => $section->value,
+            fn (DashboardSection $section): string => $section->value,
             array_filter(DashboardSection::cases(), $this->hasSection(...)),
         ));
     }
@@ -105,6 +113,6 @@ class SpectraDashboard extends Model
     public function isFor(Model $trackable): bool
     {
         return $trackable->getMorphClass() === $this->trackable_type
-            && (string) $trackable->getKey() === $this->trackable_id;
+            && Value::string($trackable->getKey()) === $this->trackable_id;
     }
 }

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Spectra\Support\Redaction;
 
 use Closure;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Spectra\Support\Value;
 
 /**
  * Masks personal data and secrets in everything Spectra stores that can hold
@@ -18,6 +20,7 @@ use InvalidArgumentException;
  * Only string values are redacted, never array keys, so the payload keeps
  * its shape and the dashboard can still read it.
  */
+#[Singleton]
 class Redactor
 {
     /**
@@ -51,7 +54,7 @@ class Redactor
      */
     public function isEnabled(): bool
     {
-        return (bool) config('spectra.storage.redaction.enabled', false);
+        return (bool) config('spectra.storage.redaction.enabled', default: false);
     }
 
     /**
@@ -91,7 +94,7 @@ class Redactor
     protected function walk(mixed $value, array $patterns): mixed
     {
         if (is_array($value)) {
-            return Arr::map($value, fn (mixed $item) => $this->walk($item, $patterns));
+            return Arr::map($value, fn (mixed $item): mixed => $this->walk($item, $patterns));
         }
 
         if (! is_string($value) || $value === '') {
@@ -101,7 +104,7 @@ class Redactor
         foreach ($patterns as $name => $pattern) {
             // A pattern that fails on this input (bad UTF-8, backtracking limit) leaves it unchanged.
             if ($name === 'credit_card') {
-                $value = Str::replaceMatches($pattern, fn (array $match) => $this->isCardNumber($match[0]) ? '[REDACTED:credit_card]' : $match[0], $value) ?? $value;
+                $value = Str::replaceMatches($pattern, fn (array $match): string => $this->isCardNumber(Value::string($match[0])) ? '[REDACTED:credit_card]' : Value::string($match[0]), $value) ?? $value;
 
                 continue;
             }
@@ -109,7 +112,7 @@ class Redactor
             $value = Str::replaceMatches($pattern, "[REDACTED:{$name}]", $value) ?? $value;
         }
 
-        return $this->callback !== null ? (string) ($this->callback)($value) : $value;
+        return $this->callback instanceof Closure ? Value::string(($this->callback)($value)) : $value;
     }
 
     /**

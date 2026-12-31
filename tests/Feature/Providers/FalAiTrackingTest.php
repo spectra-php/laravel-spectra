@@ -15,7 +15,7 @@ use Spectra\Models\SpectraRequest;
  * recorded once, from the result, with the model from the path and images
  * and videos priced by count, size, resolution and length.
  */
-it('counts the images of a direct and of a payload-wrapped queue response', function (string $fixture) {
+it('counts the images of a direct and of a payload-wrapped queue response', function (string $fixture): void {
     $context = Spectra::startRequest('falai', 'fal-ai/fast-sdxl');
     $context->endpoint = '/fal-ai/fast-sdxl';
 
@@ -31,7 +31,7 @@ it('counts the images of a direct and of a payload-wrapped queue response', func
     'queue payload' => 'falai/queue-image.json',
 ]);
 
-it('records a queued job once, from its result, with the model and request id', function () {
+it('records a queued job once, from its result, with the model and request id', function (): void {
     $id = '764cabcf-b745-4b3e-ae38-1200304cf45b';
     $base = "https://queue.fal.run/fal-ai/flux/dev/requests/{$id}";
 
@@ -64,7 +64,7 @@ it('records a queued job once, from its result, with the model and request id', 
         ->and((int) SpectraDailyStat::query()->sum('request_count'))->toBe(1);
 });
 
-it('never records the status event stream', function () {
+it('never records the status event stream', function (): void {
     Http::fake(['queue.fal.run/*' => Http::response(
         "data: {\"status\": \"IN_PROGRESS\", \"request_id\": \"abc\"}\n\ndata: {\"status\": \"COMPLETED\", \"request_id\": \"abc\"}\n\n",
         200,
@@ -77,7 +77,7 @@ it('never records the status event stream', function () {
         ->and(SpectraRequest::query()->count())->toBe(0);
 });
 
-it('takes the model from the path when the result url drops the sub-path', function () {
+it('takes the model from the path when the result url drops the sub-path', function (): void {
     Http::fake(['queue.fal.run/*' => Http::response($this->loadMockResponse('falai/queue-result-flux-dev.json'))]);
 
     Http::get('https://queue.fal.run/fal-ai/flux/requests/764cabcf-b745-4b3e-ae38-1200304cf45b');
@@ -86,7 +86,7 @@ it('takes the model from the path when the result url drops the sub-path', funct
         ->and(SpectraRequest::query()->sole()->response_id)->toBe('764cabcf-b745-4b3e-ae38-1200304cf45b');
 });
 
-it('records video results as videos, not as zero images', function () {
+it('records video results as videos, not as zero images', function (): void {
     Http::fake(['queue.fal.run/*' => Http::response($this->loadMockResponse('falai/queue-result-video.json'))]);
 
     Http::get('https://queue.fal.run/fal-ai/kling-video/requests/9a1b2c3d-0000-4e5f-8a9b-123456789abc');
@@ -99,7 +99,7 @@ it('records video results as videos, not as zero images', function () {
         ->and($record->model)->toBe('fal-ai/kling-video');
 });
 
-it('records direct calls to fal.run per image', function () {
+it('records direct calls to fal.run per image', function (): void {
     Http::fake(['fal.run/*' => Http::response($this->loadMockResponse('falai/sync-nano-banana.json'))]);
 
     Http::post('https://fal.run/fal-ai/nano-banana/edit', ['prompt' => 'add a tiny wizard hat', 'image_urls' => ['https://example.com/cat.png']]);
@@ -114,7 +114,7 @@ it('records direct calls to fal.run per image', function () {
         ->and($record->total_cost_in_cents)->toEqualWithDelta(3.98, 0.000001);
 });
 
-it('doubles the recraft price for vector styles', function (string $style, float $expected) {
+it('doubles the recraft price for vector styles', function (string $style, float $expected): void {
     Http::fake(['fal.run/*' => Http::response($this->loadMockResponse('falai/sync-image.json'))]);
 
     Http::post('https://fal.run/fal-ai/recraft/v3/text-to-image', ['prompt' => 'a fox logo', 'style' => $style]);
@@ -126,7 +126,7 @@ it('doubles the recraft price for vector styles', function (string $style, float
     'vector' => ['vector_illustration/line_art', 8.0],
 ]);
 
-it('bills flux pro ultra per image whatever its size', function () {
+it('bills flux pro ultra per image whatever its size', function (): void {
     $body = $this->loadMockResponse('falai/sync-image.json');
     $body['images'][0]['width'] = 2752;
     $body['images'][0]['height'] = 1536;
@@ -168,7 +168,7 @@ function runQueuedFalVideo(string $model, array $input, array $result): void
     Http::get($base);
 }
 
-it('bills a queued video by the length its submit request asked for', function () {
+it('bills a queued video by the length its submit request asked for', function (): void {
     runQueuedFalVideo('fal-ai/kling-video/v3/pro/text-to-video', ['prompt' => 'a red fox in the snow', 'duration' => '5', 'aspect_ratio' => '16:9'], $this->loadMockResponse('falai/queue-result-video.json'));
 
     $record = SpectraRequest::query()->sole();
@@ -182,7 +182,7 @@ it('bills a queued video by the length its submit request asked for', function (
         ->and($record->request)->toMatchArray(['prompt' => 'a red fox in the snow', 'duration' => '5']);
 });
 
-it('prices fal video by resolution and audio', function (string $model, array $input, float $seconds, float $cents) {
+it('prices fal video by resolution and audio', function (string $model, array $input, float $seconds, float $cents): void {
     runQueuedFalVideo($model, ['prompt' => 'a lighthouse at dusk', ...$input], $this->loadMockResponse('falai/queue-result-video.json'));
 
     $record = SpectraRequest::query()->sole();
@@ -204,7 +204,7 @@ it('prices fal video by resolution and audio', function (string $model, array $i
     'wan 720p from frames' => ['fal-ai/wan/v2.2-a14b/text-to-video', ['num_frames' => 81, 'frames_per_second' => 16, 'resolution' => '720p'], 5.0625, 40.5],
 ]);
 
-it('bills a direct video call from its own request body', function () {
+it('bills a direct video call from its own request body', function (): void {
     Http::fake(['fal.run/*' => Http::response($this->loadMockResponse('falai/queue-result-video.json'))]);
 
     Http::post('https://fal.run/fal-ai/veo3.1/fast', ['prompt' => 'waves', 'duration' => '4s', 'generate_audio' => false]);
@@ -213,7 +213,7 @@ it('bills a direct video call from its own request body', function () {
     expect((float) SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(40.0, 1e-6);
 });
 
-it('keeps inline files out of the remembered submit body', function () {
+it('keeps inline files out of the remembered submit body', function (): void {
     $image = 'data:image/png;base64,'.Str::repeat('A', 4000);
 
     runQueuedFalVideo('fal-ai/kling-video/v3/pro/text-to-video', ['prompt' => 'animate this', 'duration' => '5', 'image_url' => $image, 'elements' => [['image_url' => $image, 'label' => 'cat']]], $this->loadMockResponse('falai/queue-result-video.json'));
@@ -226,7 +226,7 @@ it('keeps inline files out of the remembered submit body', function () {
         ->and((float) SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(84.0, 1e-6);
 });
 
-it('still reads a job model cached as a string by an earlier version', function () {
+it('still reads a job model cached as a string by an earlier version', function (): void {
     $id = '764cabcf-b745-4b3e-ae38-1200304cf45b';
     Cache::put('spectra:job-model:falai:'.sha1($id), 'fal-ai/flux/dev', now()->addDay());
 

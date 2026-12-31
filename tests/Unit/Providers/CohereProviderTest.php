@@ -8,7 +8,7 @@ use Spectra\Providers\Cohere\Handlers\ChatHandler;
  * The Cohere chat handler: the response text it keeps, and the stream
  * events it reads text, usage and the model from.
  */
-it('reads text, usage and the model from cohere stream events, skipping thinking deltas', function () {
+it('reads text, usage and the model from cohere stream events, skipping thinking deltas', function (): void {
     $stream = (new ChatHandler)->streamingHandler();
 
     expect($stream->text(['type' => 'content-delta', 'delta' => ['message' => ['content' => ['text' => 'Hi']]]]))->toBe('Hi')
@@ -17,7 +17,7 @@ it('reads text, usage and the model from cohere stream events, skipping thinking
         ->and($stream->model(['type' => 'message-start', 'id' => 'abc']))->toBe(['id' => 'abc']);
 });
 
-it('extracts response text from cohere response', function () {
+it('extracts response text from cohere response', function (): void {
     $response = $this->loadMockResponse('cohere/chat.json');
 
     $content = (new ChatHandler)->extractResponse($response);

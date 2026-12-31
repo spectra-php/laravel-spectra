@@ -13,6 +13,7 @@ use Spectra\Contracts\HasFinishReason;
 use Spectra\Contracts\MatchesResponseShape;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
+use Spectra\Support\Value;
 
 /**
  * Base class for an AI provider Spectra can track: built-in ones and custom
@@ -135,14 +136,14 @@ abstract class Provider
      * Get the handler whose response shape the body has. Specialists are
      * listed last (see handlers()), so the later entries are asked first.
      *
-     * @param  array<int, Handler>  $handlers
+     * @param  array<Handler>  $handlers
      * @param  array<string, mixed>  $responseData
      */
     private function matchByShape(array $handlers, array $responseData): ?Handler
     {
         return Arr::first(
             array_reverse($handlers),
-            fn (Handler $handler) => $handler instanceof MatchesResponseShape && $handler->matchesResponse($responseData),
+            fn (Handler $handler): bool => $handler instanceof MatchesResponseShape && $handler->matchesResponse($responseData),
         );
     }
 
@@ -167,7 +168,7 @@ abstract class Provider
     {
         $handler = $this->resolveHandlerFor($endpoint, $response);
 
-        if ($handler === null) {
+        if (! $handler instanceof Handler) {
             return new Metrics;
         }
 
@@ -181,7 +182,7 @@ abstract class Provider
     {
         $handler = $this->resolveHandlerFor($endpoint, $response);
 
-        if ($handler !== null) {
+        if ($handler instanceof Handler) {
             $result = $handler->extractResponse($this->toArray($response));
 
             if ($result !== null) {
@@ -235,7 +236,7 @@ abstract class Provider
      */
     public function extractResponseId(mixed $response, string $endpoint = ''): ?string
     {
-        $id = $this->toArray($response)['id'] ?? null;
+        $id = Value::stringOrNull($this->toArray($response)['id'] ?? null);
 
         return filled($id) ? $id : null;
     }
@@ -256,7 +257,9 @@ abstract class Provider
             return $handler->extractModelFromRequest($requestData, $endpoint);
         }
 
-        return filled($requestData['model'] ?? null) ? $requestData['model'] : null;
+        $model = Value::stringOrNull($requestData['model'] ?? null);
+
+        return filled($model) ? $model : null;
     }
 
     /**
@@ -277,21 +280,21 @@ abstract class Provider
     protected function toArray(mixed $response): array
     {
         if (is_array($response)) {
-            return $response;
+            return Value::map($response);
         }
 
         if (is_object($response)) {
             if (method_exists($response, 'toArray')) {
-                return $response->toArray();
+                return Value::map($response->toArray());
             }
 
             try {
-                $decoded = json_decode(json_encode($response, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+                $decoded = json_decode(json_encode($response, JSON_THROW_ON_ERROR), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
             } catch (JsonException) {
                 return [];
             }
 
-            return is_array($decoded) ? $decoded : [];
+            return Value::map($decoded);
         }
 
         return [];

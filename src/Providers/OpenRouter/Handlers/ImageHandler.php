@@ -10,6 +10,7 @@ use Spectra\Data\ImageMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Images generated through OpenRouter `chat/completions` (Gemini Flash Image
@@ -55,7 +56,7 @@ class ImageHandler extends ChatHandler implements HasMedia
     {
         $parts = [];
 
-        $content = data_get($response, 'choices.0.message.content');
+        $content = Value::stringOrNull(data_get($response, 'choices.0.message.content'));
         if (filled($content)) {
             $parts[] = $content;
         }
@@ -75,9 +76,9 @@ class ImageHandler extends ChatHandler implements HasMedia
      */
     public function matchesResponse(array $data): bool
     {
-        return isset($data['choices'][0]['message']['images'])
-            && is_array($data['choices'][0]['message']['images'])
-            && filled($data['choices'][0]['message']['images'] ?? null);
+        $images = Value::get($data, 'choices', 0, 'message', 'images');
+
+        return is_array($images) && filled($images);
     }
 
     /**
@@ -88,7 +89,7 @@ class ImageHandler extends ChatHandler implements HasMedia
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
         $index = 0;
 
@@ -109,14 +110,18 @@ class ImageHandler extends ChatHandler implements HasMedia
                 if (preg_match('#^data:image/([a-z]+);base64,(.+)$#i', $dataUrl, $matches)) {
                     $imageType = Str::lower($matches[1]);
                     $extension = $imageType === 'jpeg' ? 'jpg' : $imageType;
-                    $content = base64_decode($matches[2], true);
+                    $content = base64_decode($matches[2], strict: true);
 
                     if ($content === false) {
                         continue;
                     }
 
-                    $stored[] = $persister->store($requestId, $index, $content, $extension);
+                    $path = $persister->tryStore($requestId, $index, $content, $extension);
                     $index++;
+
+                    if ($path !== null) {
+                        $stored[] = $path;
+                    }
                 }
             }
         }
@@ -135,6 +140,6 @@ class ImageHandler extends ChatHandler implements HasMedia
 
         return collect(is_array($choices) ? $choices : [])
             ->map(fn (mixed $choice) => data_get($choice, 'message.images'))
-            ->sum(fn (mixed $images) => is_array($images) ? count($images) : 0);
+            ->sum(fn (mixed $images): int => is_array($images) ? count($images) : 0);
     }
 }

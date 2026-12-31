@@ -32,7 +32,7 @@ class Payload
             $value = method_exists($value, 'toArray') ? $value->toArray() : self::decodeObject($value);
         }
 
-        return is_array($value) ? $value : [];
+        return Value::map($value);
     }
 
     /**
@@ -48,12 +48,12 @@ class Payload
         return [
             'prompt_tokens' => self::int($usage['prompt_tokens'] ?? $usage['input_tokens'] ?? null),
             'completion_tokens' => self::int($usage['completion_tokens'] ?? $usage['output_tokens'] ?? null),
-            'cached_tokens' => self::int($usage['prompt_tokens_details']['cached_tokens']
-                ?? $usage['input_tokens_details']['cached_tokens']
+            'cached_tokens' => self::int(Value::get($usage, 'prompt_tokens_details', 'cached_tokens')
+                ?? Value::get($usage, 'input_tokens_details', 'cached_tokens')
                 ?? $usage['cached_tokens']
                 ?? null),
-            'reasoning_tokens' => self::int($usage['completion_tokens_details']['reasoning_tokens']
-                ?? $usage['output_tokens_details']['reasoning_tokens']
+            'reasoning_tokens' => self::int(Value::get($usage, 'completion_tokens_details', 'reasoning_tokens')
+                ?? Value::get($usage, 'output_tokens_details', 'reasoning_tokens')
                 ?? null),
         ];
     }
@@ -80,7 +80,7 @@ class Payload
     private static function decodeObject(object $value): mixed
     {
         try {
-            return json_decode(json_encode($value, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+            return json_decode(json_encode($value, JSON_THROW_ON_ERROR), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return [];
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Http\Controllers\Api\Dashboards;
 
+use Illuminate\Support\Collection;
 use Spectra\Actions\Dashboards\GetDashboards;
 use Spectra\Actions\Trackables\GetAvailableTrackableTypes;
 use Spectra\Data\Responses\DashboardsResponse;
@@ -31,7 +32,7 @@ class DashboardsController extends BaseApiController
             enabled: DashboardAccess::enabled(),
             allowed: $allowed,
             migrated: $migrated,
-            dashboards: $migrated ? $getDashboards() : collect(),
+            dashboards: $migrated ? $getDashboards() : new Collection,
             trackable_types: $allowed ? $getAvailableTrackableTypes() : [],
         );
     }

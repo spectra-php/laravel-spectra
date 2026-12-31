@@ -10,14 +10,14 @@ use Spectra\Models\SpectraRequest;
  * The overview's Performance card: per model, the error rate over every call
  * and latency percentiles (nearest rank) over the successful ones.
  */
-it('reports each model\'s error rate and latency percentiles over its successful calls', function () {
+it("reports each model's error rate and latency percentiles over its successful calls", function (): void {
     foreach (range(1, 20) as $i) {
         SpectraRequest::factory()->create(['provider' => 'openai', 'model' => 'gpt-4o', 'status_code' => 200, 'latency_ms' => $i * 100, 'is_streaming' => true, 'time_to_first_token_ms' => $i * 10]);
     }
     SpectraRequest::factory()->count(5)->create(['provider' => 'openai', 'model' => 'gpt-4o', 'status_code' => 503, 'latency_ms' => 99_000]);
     SpectraRequest::factory()->create(['provider' => 'anthropic', 'model' => 'claude-sonnet-4-6', 'status_code' => 200, 'latency_ms' => 700]);
 
-    $models = collect(app()->call([app(PerformanceController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray()['models'])
+    $models = collect(app()->call([resolve(PerformanceController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray()['models'])
         ->map(fn ($row) => is_array($row) ? $row : $row->toArray())
         ->keyBy('model');
 

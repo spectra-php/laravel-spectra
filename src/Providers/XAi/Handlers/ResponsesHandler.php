@@ -20,6 +20,7 @@ use Spectra\Providers\XAi\Streaming\ResponsesStreaming;
 use Spectra\Providers\XAi\XAiUsage;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * xAI Responses API (`POST /v1/responses`), xAI's main text endpoint.
@@ -61,7 +62,7 @@ class ResponsesHandler implements ExtractsModelFromResponse, Handler, HasFinishR
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : null;
+        $usage = is_array($responseData['usage'] ?? null) ? Value::map($responseData['usage']) : null;
 
         if ($usage === null) {
             return new Metrics(tokens: new TokenMetrics);
@@ -107,7 +108,7 @@ class ResponsesHandler implements ExtractsModelFromResponse, Handler, HasFinishR
      */
     public function shouldSkipResponse(array $responseData): bool
     {
-        return in_array($responseData['status'] ?? null, ['queued', 'in_progress'], true);
+        return in_array($responseData['status'] ?? null, ['queued', 'in_progress'], strict: true);
     }
 
     /**

@@ -6,7 +6,6 @@ namespace Spectra\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\Request as HttpRequest;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -14,6 +13,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Tool;
 use Spectra\Enums\DashboardPeriod;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 
 /**
  * What every Spectra MCP tool shares: the `viewSpectra` gate, the period
@@ -45,7 +45,7 @@ abstract class SpectraTool extends Tool
                 ->description('A preset period up to now. Ignored when start_date and end_date are given. Defaults to month (this calendar month).'),
             'start_date' => $schema->string()
                 ->format('date')
-                ->description('The first day, YYYY-MM-DD, in the app\'s timezone. Give it with end_date.'),
+                ->description("The first day, YYYY-MM-DD, in the app's timezone. Give it with end_date."),
             'end_date' => $schema->string()
                 ->format('date')
                 ->description('The last day, YYYY-MM-DD, included in full. Give it with start_date.'),
@@ -73,7 +73,7 @@ abstract class SpectraTool extends Tool
      */
     protected function periods(): array
     {
-        return [...Arr::pluck(DashboardPeriod::cases(), 'value'), 'all'];
+        return [...array_map(fn (DashboardPeriod $period): string => $period->value, DashboardPeriod::cases()), 'all'];
     }
 
     /**
@@ -91,7 +91,7 @@ abstract class SpectraTool extends Tool
      */
     protected function dashboardRequest(array $query): HttpRequest
     {
-        return new HttpRequest(array_filter($query, fn (mixed $value) => $value !== null && $value !== ''));
+        return new HttpRequest(array_filter($query, fn (mixed $value): bool => $value !== null && $value !== ''));
     }
 
     /**
@@ -104,7 +104,7 @@ abstract class SpectraTool extends Tool
         return [
             'start' => $dateRange->start?->toDateString(),
             'end' => ($dateRange->end ?? now())->toDateString(),
-            'timezone' => (string) config('app.timezone', 'UTC'),
+            'timezone' => Value::string(config('app.timezone', 'UTC')),
         ];
     }
 
@@ -123,7 +123,7 @@ abstract class SpectraTool extends Tool
      */
     protected function formatCost(float $cents): string
     {
-        $symbol = (string) config('spectra.costs.currency_symbol', '$');
+        $symbol = Value::string(config('spectra.costs.currency_symbol', '$'));
         $amount = $cents / 100;
 
         if ($amount > 0 && $amount < 0.0001) {
@@ -139,7 +139,7 @@ abstract class SpectraTool extends Tool
     protected function truncate(mixed $value, int $maxChars): mixed
     {
         if (is_array($value)) {
-            return array_map(fn (mixed $item) => $this->truncate($item, $maxChars), $value);
+            return array_map(fn (mixed $item): mixed => $this->truncate($item, $maxChars), $value);
         }
 
         if (! is_string($value) || Str::length($value) <= $maxChars) {

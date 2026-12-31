@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use JsonException;
 use RuntimeException;
 use Spectra\Pricing\ProviderPricing;
+use Spectra\Support\Value;
 
 /**
  * Reads and writes a pricing file (JSON): the catalog bundled with Spectra,
@@ -94,17 +95,39 @@ class PricingFile
             return ['providers' => []];
         }
 
+        return self::decode(File::get($this->path), $this->path);
+    }
+
+    /**
+     * Decode the contents of a pricing file.
+     *
+     * @param  string  $origin  Where the contents come from, for the error.
+     * @return array<string, mixed>
+     *
+     * @throws RuntimeException When the contents aren't a valid pricing file.
+     */
+    public static function decode(string $json, string $origin): array
+    {
         try {
-            $prices = json_decode(File::get($this->path), true, flags: JSON_THROW_ON_ERROR);
-        } catch (JsonException $e) {
-            throw new RuntimeException("{$this->path} is not valid JSON: {$e->getMessage()}", $e->getCode(), previous: $e);
+            $prices = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $jsonException) {
+            throw new RuntimeException("{$origin} is not valid JSON: {$jsonException->getMessage()}", $jsonException->getCode(), previous: $jsonException);
         }
 
-        if (! is_array($prices) || ! is_array($prices['providers'] ?? null)) {
-            throw new RuntimeException("{$this->path} has no \"providers\" object.");
-        }
+        throw_if(! is_array($prices) || ! is_array($prices['providers'] ?? null), RuntimeException::class, "{$origin} has no \"providers\" object.");
 
-        return $prices;
+        return Value::map($prices);
+    }
+
+    /**
+     * Count the models in a decoded pricing file.
+     *
+     * @param  array<string, mixed>  $prices
+     */
+    public static function countModels(array $prices): int
+    {
+        return collect((array) ($prices['providers'] ?? []))
+            ->sum(fn (mixed $section): int => is_array($section) && is_array($section['models'] ?? null) ? count($section['models']) : 0);
     }
 
     /**
@@ -203,35 +226,48 @@ class PricingFile
     public function catalogs(array $base = []): array
     {
         if (! $this->exists()) {
-            Log::warning("Spectra: the pricing file {$this->path} doesn't exist; the models it would price keep the bundled prices. Run `php artisan spectra:pricing-sync` to create it.");
+            Log::warning("Spectra: the pricing file {$this->path} doesn't exist; the models it would price keep the bundled prices.");
 
             return [];
         }
 
         try {
-            $providers = $this->read()['providers'];
-        } catch (RuntimeException $e) {
-            Log::warning("Spectra: {$e->getMessage()} The models it would price keep the bundled prices.");
+            $providers = Value::array($this->read()['providers']);
+        } catch (RuntimeException $runtimeException) {
+            Log::warning("Spectra: {$runtimeException->getMessage()} The models it would price keep the bundled prices.");
 
             return [];
         }
 
+        return self::catalogsFrom($providers, $this->path, $base);
+    }
+
+    /**
+     * Get one catalog per provider section, skipping the ones that can't be used with a warning.
+     *
+     * @param  array<array-key, mixed>  $providers  Provider slug => section of a pricing file.
+     * @param  string  $origin  Where the sections come from, for warnings.
+     * @param  array<string, ProviderPricing>  $base  Provider slug => bundled catalog.
+     * @return list<ProviderPricing>
+     */
+    public static function catalogsFrom(array $providers, string $origin, array $base = []): array
+    {
         $catalogs = [];
 
         foreach ($providers as $provider => $section) {
             $provider = (string) $provider;
 
             if (! is_array($section) || ! is_array($section['models'] ?? null)) {
-                Log::warning("Spectra: the pricing file {$this->path} has no models for {$provider}; skipped.");
+                Log::warning("Spectra: the pricing file {$origin} has no models for {$provider}; skipped.");
 
                 continue;
             }
 
-            $catalog = ProviderPricing::fromSection($provider, $section, $base[$provider] ?? null, $this->path);
+            $catalog = ProviderPricing::fromSection($provider, Value::map($section), $base[$provider] ?? null, $origin);
             $baseCurrency = isset($base[$provider]) ? Str::upper($base[$provider]->currency()) : null;
 
             if ($baseCurrency !== null && $catalog->currency() !== $baseCurrency) {
-                Log::warning("Spectra: the pricing file {$this->path} lists {$provider} prices in {$catalog->currency()}, but the bundled catalog is in {$baseCurrency}; using the bundled prices.");
+                Log::warning("Spectra: the pricing file {$origin} lists {$provider} prices in {$catalog->currency()}, but the bundled catalog is in {$baseCurrency}; using the bundled prices.");
 
                 continue;
             }

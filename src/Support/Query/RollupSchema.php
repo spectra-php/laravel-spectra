@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Query;
 
+use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Facades\Schema;
 use Spectra\Models\SpectraDailyStat;
 use Spectra\Support\DateRange;
@@ -17,6 +19,7 @@ use Spectra\Support\DateRange;
  * row holds one calendar day, so a range that starts or ends mid-day has to
  * read the requests themselves.
  */
+#[Singleton]
 class RollupSchema
 {
     /**
@@ -31,7 +34,7 @@ class RollupSchema
     {
         return $this->hasStatKey ??= rescue(
             fn () => Schema::connection((new SpectraDailyStat)->getConnectionName())->hasColumn('spectra_daily_stats', 'stat_key'),
-            false,
+            rescue: false,
             report: false,
         );
     }
@@ -41,7 +44,7 @@ class RollupSchema
      */
     public function isReadable(): bool
     {
-        return (bool) config('spectra.dashboard.read_from_rollups', true) && $this->hasStatKey();
+        return (bool) config('spectra.dashboard.read_from_rollups', default: true) && $this->hasStatKey();
     }
 
     /**
@@ -53,7 +56,7 @@ class RollupSchema
             return false;
         }
 
-        if ($dateRange === null || $dateRange->start === null) {
+        if (! $dateRange instanceof DateRange || ! $dateRange->start instanceof CarbonInterface) {
             return true;
         }
 
@@ -61,6 +64,6 @@ class RollupSchema
             return false;
         }
 
-        return $dateRange->end === null || $dateRange->end->format('H:i:s') === '23:59:59';
+        return ! $dateRange->end instanceof CarbonInterface || $dateRange->end->format('H:i:s') === '23:59:59';
     }
 }

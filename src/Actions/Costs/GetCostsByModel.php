@@ -11,6 +11,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 
 /**
  * Requests, usage and cost per model for the costs screen, with each model's
@@ -46,17 +47,17 @@ class GetCostsByModel
             ->orderBy('provider')
             ->limit($limit)
             ->get()
-            ->map(fn (SpectraRequest $item) => new CostByModel(
+            ->map(fn (SpectraRequest $item): CostByModel => new CostByModel(
                 model: $item->model,
                 provider: $item->provider,
                 model_type: $item->model_type ?? ModelType::Text->value,
-                requests: $item->requests,
-                tokens: $item->tokens_sum,
-                images: $item->images_sum,
-                videos: $item->videos_sum,
-                input_characters: $item->input_characters_sum,
-                duration_seconds: $item->duration_seconds_sum,
-                cost: $item->cost,
+                requests: Value::int($item->requests),
+                tokens: Value::int($item->tokens_sum),
+                images: Value::int($item->images_sum),
+                videos: Value::int($item->videos_sum),
+                input_characters: Value::int($item->input_characters_sum),
+                duration_seconds: Value::float($item->duration_seconds_sum),
+                cost: Value::float($item->cost),
                 capabilities: $this->pricingLookup->getCapabilities($item->provider ?? '', $item->model),
             ));
     }

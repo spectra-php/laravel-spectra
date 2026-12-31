@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Spectra\Events\AlertResolved;
 use Spectra\Events\AlertTriggered;
+use Spectra\Support\Value;
 
 /**
  * Checks the alert rules: measures each one, and when one starts firing (or
@@ -37,7 +38,7 @@ class AlertMonitor
         $rules = (array) config('spectra.alerts.rules', []);
 
         return collect($rules)
-            ->map(fn (array $rule) => AlertRule::fromConfig($rule))
+            ->map(fn (array $rule): AlertRule => AlertRule::fromConfig($rule))
             ->values()
             ->all();
     }
@@ -50,7 +51,7 @@ class AlertMonitor
     public function check(CarbonInterface $now): array
     {
         return collect($this->rules())
-            ->map(fn (AlertRule $rule) => $this->checkRule($rule, $now))
+            ->map(fn (AlertRule $rule): AlertStatus => $this->checkRule($rule, $now))
             ->all();
     }
 
@@ -81,7 +82,7 @@ class AlertMonitor
         ['firing' => $isFiring, 'since' => $since, 'notified_at' => $notifiedAt] = $this->state($rule);
 
         if ($isBreached) {
-            $cooldown = (int) config('spectra.alerts.cooldown', 60);
+            $cooldown = Value::int(config('spectra.alerts.cooldown', 60));
             $isDue = ! $isFiring || $notifiedAt === null || $notifiedAt->copy()->addMinutes($cooldown)->lessThanOrEqualTo($now);
 
             if ($isDue) {
@@ -90,9 +91,9 @@ class AlertMonitor
                 $notifiedAt = $now;
             }
 
-            $this->store($rule, true, $isFiring ? $since : $now, $notifiedAt);
+            $this->store($rule, firing: true, since: $isFiring ? $since : $now, notifiedAt: $notifiedAt);
 
-            return new AlertStatus($rule, $value, true, $isFiring ? $since : $now, $notifiedAt);
+            return new AlertStatus($rule, $value, firing: true, since: $isFiring ? $since : $now, notifiedAt: $notifiedAt);
         }
 
         if ($isFiring) {
@@ -100,9 +101,9 @@ class AlertMonitor
             $this->notifier->send($rule, $value, resolved: true);
         }
 
-        $this->store($rule, false, null, null);
+        $this->store($rule, firing: false, since: null, notifiedAt: null);
 
-        return new AlertStatus($rule, $value, false, null, null);
+        return new AlertStatus($rule, $value, firing: false, since: null, notifiedAt: null);
     }
 
     /**
@@ -114,10 +115,13 @@ class AlertMonitor
     {
         $state = Cache::get($rule->stateKey());
 
+        $since = Value::stringOrNull(Value::get($state, 'since'));
+        $notifiedAt = Value::stringOrNull(Value::get($state, 'notified_at'));
+
         return [
-            'firing' => (bool) ($state['firing'] ?? false),
-            'since' => isset($state['since']) ? Date::parse($state['since']) : null,
-            'notified_at' => isset($state['notified_at']) ? Date::parse($state['notified_at']) : null,
+            'firing' => (bool) Value::get($state, 'firing'),
+            'since' => $since !== null ? Date::parse($since) : null,
+            'notified_at' => $notifiedAt !== null ? Date::parse($notifiedAt) : null,
         ];
     }
 

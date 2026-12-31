@@ -6,15 +6,17 @@ namespace Spectra\Http\Controllers\Api\Evaluations;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Validation\Rule;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Models\SpectraDataset;
+use Spectra\Support\Value;
 
 /**
  * POST /api/datasets: create an empty dataset with a `name` and an optional
  * `description`. Needs the annotateSpectra gate.
  */
+#[Authorize(ability: 'annotateSpectra')]
 class StoreDatasetController extends BaseApiController
 {
     /**
@@ -22,8 +24,6 @@ class StoreDatasetController extends BaseApiController
      */
     public function __invoke(Request $request): JsonResponse
     {
-        abort_unless(Gate::allows('annotateSpectra'), 403);
-
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique(SpectraDataset::class, 'name')],
             'description' => ['nullable', 'string', 'max:1000'],
@@ -31,8 +31,8 @@ class StoreDatasetController extends BaseApiController
             'name.unique' => 'A dataset with this name already exists.',
         ]);
 
-        $dataset = SpectraDataset::query()->create($validated);
+        $dataset = SpectraDataset::query()->create(Value::map($validated));
 
-        return new JsonResponse(['id' => $dataset->id], 201);
+        return response()->json(['id' => $dataset->id], 201);
     }
 }

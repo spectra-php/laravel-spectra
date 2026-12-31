@@ -3,22 +3,23 @@
 declare(strict_types=1);
 
 use Spectra\Pricing\ProviderPricing;
-use Spectra\Support\Pricing\Feeds\FeedPriceMapper;
 use Spectra\Tests\Fixtures\FakeCatalogs;
+use Workbench\App\Pricing\Feeds\FeedPriceMapper;
+use Workbench\App\Pricing\Feeds\FeedPrices;
 
 /**
  * The checks that keep a price feed's mistakes out of the pricing file: a
  * feed is not the provider, so a row that can't be right is skipped and
  * reported instead of saved.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->catalog = FakeCatalogs::acme();
 
-    $this->map = fn (array $rows, ?ProviderPricing $catalog = null) => (new FeedPriceMapper)
+    $this->map = fn (array $rows, ?ProviderPricing $catalog = null): FeedPrices => (new FeedPriceMapper)
         ->map($catalog ?? $this->catalog, $rows, '2026-11-01');
 });
 
-it('maps a tier label to its synonym in the catalog', function () {
+it('maps a tier label to its synonym in the catalog', function (): void {
     // OpenAI renamed Priority processing to "Fast"; the catalog keeps `priority`.
     $result = ($this->map)([
         ['model_id' => 'realtime-x', 'tier' => 'fast', 'input' => 9, 'output' => 48],
@@ -28,7 +29,7 @@ it('maps a tier label to its synonym in the catalog', function () {
         ->and($result->models['realtime-x']['tiers'][1]['input_price'])->toEqual(900.0);
 });
 
-it('ignores tiers and price fields the catalog does not use', function () {
+it('ignores tiers and price fields the catalog does not use', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-y', 'tier' => 'ultrafast', 'input' => 1, 'output' => 4],
         // OpenAI's 12-hour cache write, read as the 1-hour write.
@@ -42,7 +43,7 @@ it('ignores tiers and price fields the catalog does not use', function () {
         ]);
 });
 
-it('reports a batch price instead of adding it to a model without one', function () {
+it('reports a batch price instead of adding it to a model without one', function (): void {
     $result = ($this->map)([
         // Half the standard price, as LiteLLM fills it in for every model.
         ['model_id' => 'gpt-y', 'tier' => 'batch', 'input' => 0.15, 'output' => 0.6],
@@ -54,7 +55,7 @@ it('reports a batch price instead of adding it to a model without one', function
         ->and($result->skipped[0])->toContain('Batch prices not added', 'gpt-y');
 });
 
-it('updates the batch price of a model that has one', function () {
+it('updates the batch price of a model that has one', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-x', 'tier' => 'batch', 'input' => 0.45, 'output' => 2],
     ], catalog: FakeCatalogs::openai());
@@ -63,7 +64,7 @@ it('updates the batch price of a model that has one', function () {
         ->and($result->skipped)->toBe([]);
 });
 
-it('skips a row whose prices come from another column', function () {
+it('skips a row whose prices come from another column', function (): void {
     // The audio prices given as the text prices.
     $result = ($this->map)([
         ['model_id' => 'realtime-x', 'tier' => 'standard', 'input' => 32, 'output' => 64],
@@ -73,7 +74,7 @@ it('skips a row whose prices come from another column', function () {
         ->and($result->skipped)->toBe(['realtime-x: standard prices look like they come from other columns (input 3200 is our audio input), kept ours.']);
 });
 
-it('skips rows with prices no provider charges', function (array $row, string $reason) {
+it('skips rows with prices no provider charges', function (array $row, string $reason): void {
     $result = ($this->map)([$row]);
 
     expect($result->models)->toBe([])
@@ -85,7 +86,7 @@ it('skips rows with prices no provider charges', function (array $row, string $r
     'new model' => [['model_id' => 'new-x', 'tier' => 'standard', 'input' => 4, 'output' => 1], 'has output below input, not added'],
 ]);
 
-it('converts prices with the quantity they are for', function () {
+it('converts prices with the quantity they are for', function (): void {
     // $13 per 1M characters is 1,300 cents per 1M characters.
     $result = ($this->map)([
         ['model_id' => 'tts-x', 'tier' => 'standard', 'unit' => 'characters', 'price_per_unit' => 13, 'priced_per' => 1000000],
@@ -94,7 +95,7 @@ it('converts prices with the quantity they are for', function () {
     expect($result->models['tts-x']['tiers'][0]['price_per_unit'])->toEqual(1300.0);
 });
 
-it('rejects a per-character price for a single character', function () {
+it('rejects a per-character price for a single character', function (): void {
     $result = ($this->map)([
         ['model_id' => 'mesh-x', 'tier' => 'standard', 'unit' => 'characters', 'price_per_unit' => 0.02, 'priced_per' => 1],
     ]);
@@ -103,7 +104,7 @@ it('rejects a per-character price for a single character', function () {
         ->and($result->skipped[0])->toBe("mesh-x: a per-character price of 0.02 per 1 characters can't be right, ignored.");
 });
 
-it('adds a new model only when the provider has a handler for its kind', function () {
+it('adds a new model only when the provider has a handler for its kind', function (): void {
     // A feed lists fal.ai's speech and 3D models, but Spectra's fal handlers bill images and video only.
     $catalog = ProviderPricing::fromSection('falai', ['currency' => 'USD', 'models' => [
         'fal-ai/flux/dev' => ['type' => 'image', 'pricing_unit' => 'megapixel', 'tiers' => [['tier' => 'standard', 'price_per_unit' => 2.5]]],
@@ -123,7 +124,7 @@ it('adds a new model only when the provider has a handler for its kind', functio
         ]);
 });
 
-it('adds a new per-unit model only when its price is on the scale of the catalog prices for that unit', function () {
+it('adds a new per-unit model only when its price is on the scale of the catalog prices for that unit', function (): void {
     // Mistral prices OCR "$2 per 1,000 pages"; a row that gives it as $2 a page is off the scale.
     $catalog = ProviderPricing::fromSection('acme', ['currency' => 'USD', 'models' => [
         'ocr-latest' => ['pricing_unit' => 'page', 'tiers' => [['tier' => 'standard', 'price_per_unit' => 0.4]]],
@@ -139,7 +140,7 @@ it('adds a new per-unit model only when its price is on the scale of the catalog
         ->and($result->skipped)->toBe(["ocr-3-25-12: per-page price 200 cents is far from the catalog's (0.2–0.4 cents), not added."]);
 });
 
-it('leaves models priced per option from their model pages to hand edits', function () {
+it('leaves models priced per option from their model pages to hand edits', function (): void {
     // A feed has Kling v3 at a flat $0.14 a second; the model page bills
     // $0.168 with audio and $0.112 without, as the variants say.
     $catalog = ProviderPricing::fromSection('falai', ['currency' => 'USD', 'models' => [

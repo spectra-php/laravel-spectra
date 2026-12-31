@@ -25,7 +25,7 @@ class FormatTrackablesList
      */
     public function __invoke(Collection $pageItems, array $topModels, array $metadata, array $budgeted = []): array
     {
-        return $pageItems->map(function (SpectraRequest $item) use ($topModels, $metadata, $budgeted) {
+        return $pageItems->map(function (SpectraRequest $item) use ($topModels, $metadata, $budgeted): array {
             $key = "{$item->trackable_type}:{$item->trackable_id}";
 
             return [
@@ -45,6 +45,6 @@ class FormatTrackablesList
                 'trackable_email' => $metadata[$key]['email'] ?? null,
                 'has_budget' => isset($budgeted[$key]),
             ];
-        })->toArray();
+        })->all();
     }
 }

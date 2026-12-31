@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Http\Controllers\Api\Playground;
 
+use Illuminate\Support\Collection;
 use Spectra\Actions\Playground\GetPlaygroundGroups;
 use Spectra\Data\Responses\PlaygroundResponse;
 use Spectra\Http\Controllers\Api\BaseApiController;
@@ -26,7 +27,7 @@ class PlaygroundController extends BaseApiController
         return new PlaygroundResponse(
             enabled: PlaygroundAccess::enabled(),
             allowed: $isAllowed,
-            groups: $isAllowed ? $getPlaygroundGroups() : collect(),
+            groups: $isAllowed ? $getPlaygroundGroups() : new Collection,
         );
     }
 }

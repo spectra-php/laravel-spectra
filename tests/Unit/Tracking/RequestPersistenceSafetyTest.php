@@ -26,36 +26,36 @@ function completedContext(): RequestContext
     return $context;
 }
 
-it('gives a queued request its row id before the job is dispatched', function () {
+it('gives a queued request its row id before the job is dispatched', function (): void {
     Queue::fake();
     config(['spectra.queue.enabled' => true]);
 
-    $returned = app(RequestPersister::class)->persist(completedContext());
+    $returned = resolve(RequestPersister::class)->persist(completedContext());
 
     Queue::assertPushed(
         PersistSpectraRequestJob::class,
-        fn (PersistSpectraRequestJob $job) => is_string($job->attributes['id'] ?? null)
+        fn (PersistSpectraRequestJob $job): bool => is_string($job->attributes['id'] ?? null)
             && $job->attributes['id'] === $returned->id
     );
 });
 
-it('keeps the saved row when a RequestTracked listener throws', function () {
+it('keeps the saved row when a RequestTracked listener throws', function (): void {
     Exceptions::fake();
-    Event::listen(RequestTracked::class, fn () => throw new RuntimeException('listener failed'));
+    Event::listen(RequestTracked::class, fn (): never => throw new RuntimeException('listener failed'));
 
-    $request = app(RequestPersister::class)->persist(completedContext());
+    $request = resolve(RequestPersister::class)->persist(completedContext());
 
     expect($request->exists)->toBeTrue()
         ->and(SpectraRequest::query()->count())->toBe(1);
-    Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'listener failed');
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'listener failed');
 });
 
-it('reports an after-response save failure and still runs later terminating callbacks', function () {
+it('reports an after-response save failure and still runs later terminating callbacks', function (): void {
     Exceptions::fake();
     $writer = Mockery::mock(RequestWriter::class);
     $writer->shouldReceive('write')->andThrow(new RuntimeException('database is down'));
     app()->instance(RequestWriter::class, $writer);
-    $persister = new class(app(RequestPersister::class)) extends RequestPersister
+    $persister = new class(resolve(RequestPersister::class)) extends RequestPersister
     {
         public function __construct(RequestPersister $persister)
         {
@@ -70,11 +70,11 @@ it('reports an after-response save failure and still runs later terminating call
     $laterCallbackRan = false;
 
     $persister->saveAfterResponse();
-    app()->terminating(function () use (&$laterCallbackRan) {
+    app()->terminating(function () use (&$laterCallbackRan): void {
         $laterCallbackRan = true;
     });
     app()->terminate();
 
     expect($laterCallbackRan)->toBeTrue();
-    Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'database is down');
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'database is down');
 });

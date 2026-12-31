@@ -16,7 +16,7 @@ A score is a named value attached to one AI call, to a [trace](/usage#traces) (a
 Scores come from four places, and each score records which one:
 
 - **Your users**, through a thumbs up button under the answer.
-- **A model**, usually a cheaper one, that reads the answer and rates it.
+- **A model**, usually a cheaper one, that reads the answer and rates it. A [judge](/judges) does this for you.
 - **A reviewer** on your team, grading answers in an [annotation queue](/annotations).
 - **Your code**, with any check you run, such as whether the answer parsed as JSON.
 
@@ -67,10 +67,14 @@ Without `request`, `traceId` or `conversationId`, the score goes to the trace of
 Feedback usually arrives in a later HTTP request than the answer it rates: the user reads the answer, then clicks a thumb. By then Spectra has no way to know which answer the click is about. Send the answer's trace id along with the answer, and pass it back with the feedback. Without it, the score would go to the feedback request's own trace.
 
 ```php
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Spectra\Enums\ScoreSource;
 use Spectra\Facades\Spectra;
 
 // When answering
-public function ask(Request $request)
+public function ask(Request $request): JsonResponse
 {
     $answer = $this->agent->answer($request->input('question'));
 
@@ -81,7 +85,7 @@ public function ask(Request $request)
 }
 
 // When the user rates the answer
-public function feedback(Request $request)
+public function feedback(Request $request): Response
 {
     Spectra::score(
         'helpful',
@@ -109,7 +113,7 @@ To score one AI call instead of the whole trace, use its id. Inside `Spectra::tr
 $answer = Spectra::track('openai', 'gpt-5.4', function ($context) use ($question) {
     $response = OpenAI::chat()->create([...]);
 
-    // For example, have a cheaper model judge the answer later.
+    // For example, have a job of yours check the answer later.
     JudgeAnswer::dispatch($context->id, $question, $response->choices[0]->message->content);
 
     return $response;
@@ -122,6 +126,8 @@ Spectra::score('answer_quality', $rating, request: $this->requestId, source: Sco
     'judge' => 'gpt-5.4-mini',
 ]);
 ```
+
+For a model that grades your answers, you may not need a job of your own: see [Judges](/judges).
 
 A call tracked on its own (through the HTTP client or the OpenAI SDK) reaches your code in the [`RequestTracked`](/opentelemetry#events) event, whose `$request['id']` is its id.
 

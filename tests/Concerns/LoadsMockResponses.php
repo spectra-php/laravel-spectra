@@ -25,12 +25,12 @@ trait LoadsMockResponses
 
         if (Str::endsWith($path, '.jsonl')) {
             return File::lines($fullPath)
-                ->reject(fn (string $line) => $line === '')
-                ->map(fn (string $line) => json_decode($line, true, 512, JSON_THROW_ON_ERROR))
+                ->reject(fn (string $line): bool => $line === '')
+                ->map(fn (string $line): mixed => json_decode($line, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR))
                 ->values()
                 ->all();
         }
 
-        return json_decode(File::get($fullPath), true, 512, JSON_THROW_ON_ERROR);
+        return json_decode(File::get($fullPath), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
     }
 }

@@ -8,10 +8,11 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Spectra\Enums\AlertMetric;
 use Spectra\Models\SpectraRequest;
+use Spectra\Models\SpectraScore;
 use Spectra\Support\Query\Percentiles;
 
 /**
- * Measures an alert rule's metric over its window, from the stored calls.
+ * Measures an alert rule's metric over its window, from the stored calls or scores.
  */
 class AlertEvaluator
 {
@@ -24,10 +25,14 @@ class AlertEvaluator
 
     /**
      * Get the metric's value over the window ending now, or null when the
-     * window has too few calls for the metric to mean anything.
+     * window has too few calls, or scores, for the metric to mean anything.
      */
     public function measure(AlertRule $rule, CarbonInterface $now): ?float
     {
+        if ($rule->metric === AlertMetric::Score) {
+            return $this->measureScore($rule, $now);
+        }
+
         $calls = $this->buildWindowQuery($rule, $now);
         $count = $calls->clone()->count();
 
@@ -44,6 +49,21 @@ class AlertEvaluator
             AlertMetric::Cost => (float) $successful->sum('total_cost_in_cents'),
             AlertMetric::Requests => (float) $count,
         };
+    }
+
+    /**
+     * Measure the average of the rule's score, whoever gave it. A yes counts
+     * as 1 and a no as 0; a category has no value, so it is left out.
+     */
+    private function measureScore(AlertRule $rule, CarbonInterface $now): ?float
+    {
+        $scores = SpectraScore::query()
+            ->where('name', $rule->score)
+            ->whereNotNull('value')
+            ->where('created_at', '>', $now->copy()->subMinutes($rule->windowMinutes))
+            ->where('created_at', '<=', $now);
+
+        return $scores->clone()->count() < $rule->minRequests ? null : $this->castToFloat($scores->avg('value'));
     }
 
     /**

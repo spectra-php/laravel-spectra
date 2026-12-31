@@ -6,6 +6,7 @@ namespace Spectra\Providers\Cohere\Streaming;
 
 use Spectra\Providers\Cohere\Handlers\ChatHandler;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Cohere v2 chat stream.
@@ -28,7 +29,7 @@ class ChatStreaming extends StreamHandler
             return null;
         }
 
-        $text = $data['delta']['message']['content']['text'] ?? null;
+        $text = Value::get($data, 'delta', 'message', 'content', 'text');
 
         return is_string($text) ? $text : null;
     }
@@ -42,13 +43,13 @@ class ChatStreaming extends StreamHandler
      */
     public function usage(array $data, array $currentUsage): array
     {
-        $usage = $data['delta']['usage'] ?? null;
+        $usage = Value::get($data, 'delta', 'usage');
 
         if (($data['type'] ?? null) !== 'message-end' || ! is_array($usage)) {
             return $currentUsage;
         }
 
-        return array_merge($currentUsage, ChatHandler::tokensFromUsage($usage)->toUsageArray());
+        return array_merge($currentUsage, ChatHandler::tokensFromUsage(Value::map($usage))->toUsageArray());
     }
 
     /**
@@ -62,7 +63,7 @@ class ChatStreaming extends StreamHandler
             return null;
         }
 
-        $reason = $data['delta']['finish_reason'] ?? null;
+        $reason = Value::get($data, 'delta', 'finish_reason');
 
         return is_string($reason) ? $reason : null;
     }

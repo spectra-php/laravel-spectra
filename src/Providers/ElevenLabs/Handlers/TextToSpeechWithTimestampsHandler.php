@@ -52,14 +52,14 @@ class TextToSpeechWithTimestampsHandler extends TextToSpeechHandler
         $body = trim((string) $rawBody);
         $whole = $this->decodeJson($body);
         $chunks = is_array($whole) ? [$whole] : Str::of($body)->split('/\r?\n/')
-            ->map(fn (string $line) => $this->decodeJson($line))
+            ->map(fn (string $line): mixed => $this->decodeJson($line))
             ->all();
 
         $audio = '';
 
         foreach ($chunks as $chunk) {
             if (is_array($chunk) && is_string($chunk['audio_base64'] ?? null)) {
-                $audio .= (string) base64_decode($chunk['audio_base64'], true);
+                $audio .= (string) base64_decode($chunk['audio_base64'], strict: true);
             }
         }
 
@@ -67,7 +67,7 @@ class TextToSpeechWithTimestampsHandler extends TextToSpeechHandler
             return [];
         }
 
-        return [app(MediaPersister::class)->store($requestId, 0, $audio, $this->audioExtension($responseData))];
+        return [resolve(MediaPersister::class)->store($requestId, 0, $audio, $this->audioExtension($responseData))];
     }
 
     /**
@@ -76,7 +76,7 @@ class TextToSpeechWithTimestampsHandler extends TextToSpeechHandler
     private function decodeJson(string $json): mixed
     {
         try {
-            return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            return json_decode($json, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return null;
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\Ollama;
 
+use Spectra\Contracts\Handler;
 use Spectra\Providers\Ollama\Handlers\ChatHandler;
 use Spectra\Providers\Ollama\Handlers\EmbeddingHandler;
 use Spectra\Providers\Provider;
@@ -32,12 +33,14 @@ class Ollama extends Provider
 
     /**
      * Get the handlers for Ollama's native embed and chat endpoints.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(EmbeddingHandler::class),
-            app(ChatHandler::class),
+            resolve(EmbeddingHandler::class),
+            resolve(ChatHandler::class),
         ];
     }
 }

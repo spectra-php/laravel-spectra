@@ -6,12 +6,12 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Spectra</title>
 
-    {!! \Spectra\Support\DashboardAssets::favicons() !!}
-    {!! \Spectra\Support\DashboardAssets::css() !!}
+    {{ \Spectra\Support\DashboardAssets::favicons() }}
+    {{ \Spectra\Support\DashboardAssets::css() }}
 </head>
 <body>
     <div id="spectra"></div>
 
-    {!! \Spectra\Support\DashboardAssets::js() !!}
+    {{ \Spectra\Support\DashboardAssets::js() }}
 </body>
 </html>

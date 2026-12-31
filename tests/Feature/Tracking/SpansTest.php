@@ -36,19 +36,19 @@ function callOpenAi(): void
     Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o']);
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     config()->set('queue.default', 'sync');
     $completion = $this->loadMockResponse('openai/completion.json');
     // Each call its own response id: a repeated one is read as a poll of the same call.
     Http::fake(['api.openai.com/*' => fn () => Http::response([...$completion, 'id' => 'chatcmpl-'.bin2hex(random_bytes(6))])]);
 });
 
-afterEach(function () {
-    servingHttp(false);
+afterEach(function (): void {
+    servingHttp(http: false);
 });
 
-it('records a span with its name, attributes and timing, and returns the result', function () {
-    $result = Spectra::span('retrieve-docs', fn () => 'three documents', ['top_k' => 3]);
+it('records a span with its name, attributes and timing, and returns the result', function (): void {
+    $result = Spectra::span('retrieve-docs', fn (): string => 'three documents', ['top_k' => 3]);
 
     $span = SpectraSpan::query()->sole();
 
@@ -61,8 +61,8 @@ it('records a span with its name, attributes and timing, and returns the result'
         ->and($span->ended_at->greaterThanOrEqualTo($span->started_at))->toBeTrue();
 });
 
-it('makes the AI calls and spans inside a span its children', function () {
-    Spectra::span('answer-question', function () {
+it('makes the AI calls and spans inside a span its children', function (): void {
+    Spectra::span('answer-question', function (): void {
         Spectra::span('retrieve-docs', fn () => callOpenAi());
         callOpenAi();
     });
@@ -78,8 +78,8 @@ it('makes the AI calls and spans inside a span its children', function () {
         ->and($first->span_id)->not->toBe($second->span_id);
 });
 
-it('marks a span that threw as failed and re-throws the exception', function () {
-    expect(fn () => Spectra::span('charge-card', fn () => throw new RuntimeException('Card declined')))
+it('marks a span that threw as failed and re-throws the exception', function (): void {
+    expect(fn () => Spectra::span('charge-card', fn (): never => throw new RuntimeException('Card declined')))
         ->toThrow(RuntimeException::class, 'Card declined');
 
     $span = SpectraSpan::query()->sole();
@@ -89,8 +89,8 @@ it('marks a span that threw as failed and re-throws the exception', function () 
         ->and($span->error_message)->toBe('Card declined');
 });
 
-it('starts a trace for a span outside one and ends it with the span', function () {
-    config()->set('spectra.tracking.trace_per_request', false);
+it('starts a trace for a span outside one and ends it with the span', function (): void {
+    config()->set('spectra.tracking.trace_per_request', value: false);
 
     Spectra::span('nightly-digest', fn () => callOpenAi());
 
@@ -100,7 +100,7 @@ it('starts a trace for a span outside one and ends it with the span', function (
         ->and(Spectra::currentTraceId())->toBeNull();
 });
 
-it('gives a queued job that makes AI calls a span with its calls inside', function () {
+it('gives a queued job that makes AI calls a span with its calls inside', function (): void {
     dispatch(new CallsAiJob);
 
     $job = SpectraSpan::query()->sole();
@@ -110,16 +110,16 @@ it('gives a queued job that makes AI calls a span with its calls inside', functi
         ->and(SpectraRequest::query()->sole()->parent_span_id)->toBe($job->span_id);
 });
 
-it('stores no span for a job that makes no AI call', function () {
+it('stores no span for a job that makes no AI call', function (): void {
     dispatch(new CallsAiJob(callsAi: false));
 
     expect(SpectraSpan::query()->count())->toBe(0);
 });
 
-it('puts a job dispatched inside a span under that span', function () {
+it('puts a job dispatched inside a span under that span', function (): void {
     // A block body: an arrow function would return the PendingDispatch, which
     // dispatches only once it is destroyed, after the span has closed.
-    Spectra::span('import-catalog', function () {
+    Spectra::span('import-catalog', function (): void {
         dispatch(new CallsAiJob);
     });
 
@@ -130,8 +130,8 @@ it('puts a job dispatched inside a span under that span', function () {
         ->and($job->trace_id)->toBe($span->trace_id);
 });
 
-it('gives an Artisan command that makes AI calls a span', function () {
-    app(ConsoleKernel::class)->rerouteSymfonyCommandEvents();
+it('gives an Artisan command that makes AI calls a span', function (): void {
+    resolve(ConsoleKernel::class)->rerouteSymfonyCommandEvents();
     Artisan::command('spectra:digest', fn () => callOpenAi());
 
     Artisan::call('spectra:digest');
@@ -143,9 +143,9 @@ it('gives an Artisan command that makes AI calls a span', function () {
         ->and(SpectraRequest::query()->sole()->parent_span_id)->toBe($command->span_id);
 });
 
-it('gives an HTTP request that makes AI calls a span under its traceparent', function () {
-    servingHttp(true);
-    Route::post('/chats/{chat}', function () {
+it('gives an HTTP request that makes AI calls a span under its traceparent', function (): void {
+    servingHttp(http: true);
+    Route::post('/chats/{chat}', function (): string {
         callOpenAi();
 
         return 'ok';
@@ -161,9 +161,9 @@ it('gives an HTTP request that makes AI calls a span under its traceparent', fun
         ->and(SpectraRequest::query()->sole()->parent_span_id)->toBe($request->span_id);
 });
 
-it('saves the request span too when a synchronous job inside it made the only call', function () {
-    servingHttp(true);
-    Route::post('/imports', function () {
+it('saves the request span too when a synchronous job inside it made the only call', function (): void {
+    servingHttp(http: true);
+    Route::post('/imports', function (): string {
         dispatch(new CallsAiJob);
 
         return 'ok';
@@ -183,7 +183,7 @@ it('saves the request span too when a synchronous job inside it made the only ca
  */
 function useDatabaseQueue(): void
 {
-    Schema::create('jobs', function ($table) {
+    Schema::create('jobs', function ($table): void {
         $table->id();
         $table->string('queue')->index();
         $table->longText('payload');
@@ -198,16 +198,16 @@ function useDatabaseQueue(): void
 
 function workQueue(): void
 {
-    servingHttp(false);
+    servingHttp(http: false);
     // The worker quits before its first job once the process passes --memory
     // (128 MB by default), which the whole suite does.
     Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
 }
 
-it('saves the request and job a queued job came from when they made no AI call', function () {
+it('saves the request and job a queued job came from when they made no AI call', function (): void {
     useDatabaseQueue();
-    servingHttp(true);
-    Route::post('/conversations', function () {
+    servingHttp(http: true);
+    Route::post('/conversations', function (): string {
         dispatch(new QueuesAiJob);
 
         return 'ok';
@@ -234,10 +234,10 @@ it('saves the request and job a queued job came from when they made no AI call',
         ->and(SpectraRequest::query()->sole()->parent_span_id)->toBe($job->span_id);
 });
 
-it('keeps the request its own span when it made AI calls after queuing the job', function () {
+it('keeps the request its own span when it made AI calls after queuing the job', function (): void {
     useDatabaseQueue();
-    servingHttp(true);
-    Route::post('/chat', function () {
+    servingHttp(http: true);
+    Route::post('/chat', function (): string {
         dispatch(new QueuesAiJob);
         callOpenAi();
 
@@ -253,8 +253,8 @@ it('keeps the request its own span when it made AI calls after queuing the job',
         ->and(SpectraSpan::query()->where('name', QueuesAiJob::class)->sole()->parent_span_id)->toBe($request->span_id);
 });
 
-it('replaces a stand-in span with the span itself when that arrives later', function () {
-    $writer = app(SpanWriter::class);
+it('replaces a stand-in span with the span itself when that arrives later', function (): void {
+    $writer = resolve(SpanWriter::class);
     $row = [
         'trace_id' => (string) Str::uuid(),
         'span_id' => 'a1b2c3d4e5f60718',
@@ -282,8 +282,8 @@ it('replaces a stand-in span with the span itself when that arrives later', func
         ->and($span->attributes)->toBeNull();
 });
 
-it('stores no root spans when root_spans is off', function () {
-    config()->set('spectra.tracking.root_spans', false);
+it('stores no root spans when root_spans is off', function (): void {
+    config()->set('spectra.tracking.root_spans', value: false);
 
     dispatch(new CallsAiJob);
 
@@ -291,20 +291,20 @@ it('stores no root spans when root_spans is off', function () {
         ->and(SpectraRequest::query()->sole()->parent_span_id)->toBeNull();
 });
 
-it('keeps recording calls when the spans table does not exist yet', function () {
+it('keeps recording calls when the spans table does not exist yet', function (): void {
     Log::spy();
     Schema::connection(config('spectra.storage.connection'))->drop('spectra_spans');
 
     Spectra::span('first', fn () => callOpenAi());
-    Spectra::span('second', fn () => null);
+    Spectra::span('second', fn (): null => null);
 
     expect(SpectraRequest::query()->count())->toBe(1);
 
     Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message) => Str::contains($message, 'spectra_spans'));
 });
 
-it('exports a call under its stored span id', function () {
-    config()->set('spectra.integrations.opentelemetry.enabled', true);
+it('exports a call under its stored span id', function (): void {
+    config()->set('spectra.integrations.opentelemetry.enabled', value: true);
     Http::fake([
         'api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json')),
         'localhost:4318/*' => Http::response([], 200),
@@ -314,11 +314,11 @@ it('exports a call under its stored span id', function () {
 
     $call = SpectraRequest::query()->sole();
 
-    expect((new DefaultSpanBuilder)->build(app(RequestTransformer::class)->transform($call))['spanId'])->toBe($call->span_id);
+    expect((new DefaultSpanBuilder)->build(resolve(RequestTransformer::class)->transform($call))['spanId'])->toBe($call->span_id);
 });
 
-it('exports a Spectra::span() block with its kind and attributes', function () {
-    config()->set('spectra.integrations.opentelemetry.enabled', true);
+it('exports a Spectra::span() block with its kind and attributes', function (): void {
+    config()->set('spectra.integrations.opentelemetry.enabled', value: true);
     Http::fake([
         'api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json')),
         'localhost:4318/*' => Http::response([], 200),
@@ -336,24 +336,24 @@ it('exports a Spectra::span() block with its kind and attributes', function () {
         ->and($exported['answer-question']['attributes'])->toContain(['key' => 'tenant', 'value' => ['stringValue' => 'acme']]);
 });
 
-it('prunes spans older than the cutoff', function () {
+it('prunes spans older than the cutoff', function (): void {
     $this->travelTo(now()->subDays(3));
-    Spectra::span('old', fn () => null);
+    Spectra::span('old', fn (): null => null);
     $this->travelBack();
-    Spectra::span('recent', fn () => null);
+    Spectra::span('recent', fn (): null => null);
 
     $this->artisan('spectra:prune', ['--hours' => 24])->assertSuccessful();
 
     expect(SpectraSpan::query()->pluck('name')->all())->toBe(['recent']);
 });
 
-it('records spans in memory with the fake', function () {
+it('records spans in memory with the fake', function (): void {
     Spectra::fake();
 
-    $result = Spectra::span('retrieve-docs', fn () => 'docs', ['top_k' => 3]);
+    $result = Spectra::span('retrieve-docs', fn (): string => 'docs', ['top_k' => 3]);
 
     expect($result)->toBe('docs')
         ->and(SpectraSpan::query()->count())->toBe(0);
 
-    Spectra::assertSpanRecorded('retrieve-docs', fn (array $span) => $span['attributes'] === ['top_k' => 3]);
+    Spectra::assertSpanRecorded('retrieve-docs', fn (array $span): bool => $span['attributes'] === ['top_k' => 3]);
 });

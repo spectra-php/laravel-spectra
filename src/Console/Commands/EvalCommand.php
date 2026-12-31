@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
@@ -19,14 +21,12 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * Evals screen.
  */
 #[AsCommand(name: 'spectra:eval')]
+#[Description(description: 'Run an evaluation over its dataset')]
+#[Signature(signature: 'spectra:eval
+                            {evaluation : The evaluation class, or its name in App\\Evals}
+                            {--limit= : Run only the first N examples}')]
 class EvalCommand extends Command
 {
-    protected $signature = 'spectra:eval
-                            {evaluation : The evaluation class, or its name in App\\Evals}
-                            {--limit= : Run only the first N examples}';
-
-    protected $description = 'Run an evaluation over its dataset';
-
     /**
      * Run the evaluation and print its summary.
      */
@@ -57,9 +57,9 @@ class EvalCommand extends Command
 
         try {
             $run = $runner->run($evaluation, $limit, fn (SpectraEvalResult $result) => $bar->advance());
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $invalidArgumentException) {
             $this->newLine();
-            $this->components->error($e->getMessage());
+            $this->components->error($invalidArgumentException->getMessage());
 
             return self::FAILURE;
         }
@@ -67,12 +67,12 @@ class EvalCommand extends Command
         $bar->finish();
         $this->newLine(2);
 
-        $this->table(['Score', 'Result', 'Examples'], collect($run->summary ?? [])->map(fn (array $score, string $name) => [
+        $this->table(['Score', 'Result', 'Examples'], collect($run->summary ?? [])->map(fn (array $score, string $name): array => [
             $name,
             match (ScoreType::from($score['type'])) {
                 ScoreType::Boolean => round(($score['average'] ?? 0) * 100, 1).'% yes',
                 ScoreType::Numeric => (string) $score['average'],
-                ScoreType::Categorical => collect($score['labels'] ?? [])->map(fn (int $count, string $label) => "{$label} {$count}")->implode(', '),
+                ScoreType::Categorical => collect($score['labels'] ?? [])->map(fn (int $count, string $label): string => "{$label} {$count}")->implode(', '),
             },
             $score['count'],
         ])->values()->all());

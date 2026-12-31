@@ -21,10 +21,10 @@ use Spectra\Models\SpectraTag;
 
 function trackedChat(array $options = []): void
 {
-    Spectra::track('openai', 'gpt-4o', fn () => ['choices' => [['message' => ['content' => 'Hi']]]], $options);
+    Spectra::track('openai', 'gpt-4o', fn (): array => ['choices' => [['message' => ['content' => 'Hi']]]], $options);
 }
 
-it('cuts a long X-Request-ID header to the column length', function () {
+it('cuts a long X-Request-ID header to the column length', function (): void {
     $this->app->instance('request', Request::create('/ai', 'POST', server: ['HTTP_X_REQUEST_ID' => str_repeat('r', 300)]));
 
     trackedChat();
@@ -32,7 +32,7 @@ it('cuts a long X-Request-ID header to the column length', function () {
     expect(SpectraRequest::query()->sole()->laravel_request_id)->toBe(str_repeat('r', 255));
 });
 
-it('cuts a long conversation id, prompt name and version to their column lengths', function () {
+it('cuts a long conversation id, prompt name and version to their column lengths', function (): void {
     trackedChat([
         'conversation_id' => str_repeat('c', 300),
         'prompt_name' => str_repeat('p', 120),
@@ -46,31 +46,31 @@ it('cuts a long conversation id, prompt name and version to their column lengths
         ->and($request->prompt_version)->toBe(str_repeat('v', 50));
 });
 
-it('cuts a score\'s conversation id the same way, so it still matches the call', function () {
+it("cuts a score's conversation id the same way, so it still matches the call", function (): void {
     trackedChat(['conversation_id' => str_repeat('c', 300)]);
-    Spectra::score('helpful', true, conversationId: str_repeat('c', 300));
+    Spectra::score('helpful', value: true, conversationId: str_repeat('c', 300));
 
     expect(SpectraScore::query()->sole()->conversation_id)->toBe(SpectraRequest::query()->sole()->conversation_id);
 });
 
-it('cuts a long trace id to the column length for the call and its scores', function () {
+it('cuts a long trace id to the column length for the call and its scores', function (): void {
     Spectra::withTraceId(str_repeat('x', 80));
 
     trackedChat();
-    Spectra::score('helpful', true);
+    Spectra::score('helpful', value: true);
 
     expect(Spectra::currentTraceId())->toBe(str_repeat('x', 64))
         ->and(SpectraRequest::query()->sole()->trace_id)->toBe(str_repeat('x', 64))
         ->and(SpectraScore::query()->sole()->trace_id)->toBe(str_repeat('x', 64));
 });
 
-it('cuts a long tag to the column length', function () {
+it('cuts a long tag to the column length', function (): void {
     trackedChat(['tags' => [str_repeat('t', 300)]]);
 
     expect(SpectraTag::query()->sole()->name)->toBe(str_repeat('t', 255));
 });
 
-it('keeps the call in the daily stats when its tags cannot be saved', function () {
+it('keeps the call in the daily stats when its tags cannot be saved', function (): void {
     Exceptions::fake();
     Schema::drop('spectra_requests_tags');
 

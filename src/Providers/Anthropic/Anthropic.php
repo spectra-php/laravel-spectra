@@ -7,9 +7,11 @@ namespace Spectra\Providers\Anthropic;
 use Spectra\Contracts\ExtractsCostMultiplier;
 use Spectra\Contracts\ExtractsPricingTierFromRequest;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\Anthropic\Handlers\MessageHandler;
 use Spectra\Providers\Provider;
+use Spectra\Support\Value;
 
 /**
  * Anthropic's Claude API (api.anthropic.com).
@@ -41,11 +43,13 @@ class Anthropic extends Provider implements ExtractsCostMultiplier, ExtractsPric
 
     /**
      * Get the handlers for Anthropic's endpoints.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(MessageHandler::class),
+            resolve(MessageHandler::class),
         ];
     }
 
@@ -151,10 +155,9 @@ class Anthropic extends Provider implements ExtractsCostMultiplier, ExtractsPric
     protected static function usageFrom(array $responseData): array
     {
         $usage = $responseData['usage']
-            ?? $responseData['message']['usage']
-            ?? $responseData['result']['message']['usage']
-            ?? null;
+            ?? Value::get($responseData, 'message', 'usage')
+            ?? Value::get($responseData, 'result', 'message', 'usage');
 
-        return is_array($usage) ? $usage : [];
+        return Value::map($usage);
     }
 }

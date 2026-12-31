@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Str;
 use Spectra\Contracts\RequestExporter;
 use Spectra\Enums\ModelType;
@@ -14,10 +15,12 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Support\Annotations\AnnotationQueues;
 use Spectra\Support\Concerns\DispatchesOnSpectraQueue;
 use Spectra\Support\Errors\ErrorFingerprint;
+use Spectra\Support\Judges\Judges;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Pricing\RequestCostCalculator;
 use Spectra\Support\Redaction\Redactor;
 use Spectra\Support\RequestTransformer;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -27,6 +30,7 @@ use Throwable;
  * Tracking must never break the host application: any failure while saving
  * is reported through the exception handler and an unsaved model is returned.
  */
+#[Singleton]
 class RequestPersister
 {
     use DispatchesOnSpectraQueue;
@@ -46,19 +50,19 @@ class RequestPersister
      */
     public function persist(RequestContext $context): SpectraRequest
     {
-        if (! config('spectra.enabled', true) || RecordingSwitch::isPaused()) {
+        if (! config('spectra.enabled', default: true) || RecordingSwitch::isPaused()) {
             return new SpectraRequest;
         }
 
         // The tools the model asked for before this call, when tool spans are on.
-        rescue(fn () => app(ToolSpanRecorder::class)->callFinished($context));
+        rescue(fn () => resolve(ToolSpanRecorder::class)->callFinished($context));
 
         try {
             return $this->store($context);
-        } catch (Throwable $e) {
-            report($e);
+        } catch (Throwable $throwable) {
+            report($throwable);
 
-            return new SpectraRequest($this->safeAttributes($context));
+            return (new SpectraRequest)->forceFill($this->safeAttributes($context));
         }
     }
 
@@ -69,8 +73,8 @@ class RequestPersister
     {
         $attributes = $this->buildAttributes($context);
 
-        if (! config('spectra.storage.store_requests', true)) {
-            $request = new SpectraRequest($attributes);
+        if (! config('spectra.storage.store_requests', default: true)) {
+            $request = (new SpectraRequest)->forceFill($attributes);
             $this->exportToIntegrations($request);
 
             return $request;
@@ -81,23 +85,25 @@ class RequestPersister
         // The review queues that sample this call's trace, picked now from
         // config and written with the row, so the queue setting keeps that
         // write off the request too.
-        $reviewQueues = rescue(fn () => app(AnnotationQueues::class)->sampling($context, $this->isFailed($context)), []);
+        $reviewQueues = rescue(fn () => resolve(AnnotationQueues::class)->sampling($context, $this->isFailed($context)), []);
+        // The judges that grade this call, picked the same way.
+        $judges = rescue(fn () => resolve(Judges::class)->sampling($context, $this->isFailed($context)), []);
 
         if (config('spectra.queue.enabled')) {
             // A retried job must update the row an earlier attempt saved,
             // not insert a second one and count the spend twice.
             $attributes['id'] ??= (new SpectraRequest)->newUniqueId();
 
-            return $this->persistViaQueue($attributes, $tags, $reviewQueues);
+            return $this->persistViaQueue($attributes, $tags, $reviewQueues, $judges);
         }
 
         if (config('spectra.queue.after_response') && ! app()->runningInConsole()) {
             $attributes['id'] ??= (new SpectraRequest)->newUniqueId();
 
-            return $this->persistAfterResponse($attributes, $tags, $reviewQueues);
+            return $this->persistAfterResponse($attributes, $tags, $reviewQueues, $judges);
         }
 
-        return $this->persistSync($attributes, $tags, $reviewQueues);
+        return $this->persistSync($attributes, $tags, $reviewQueues, $judges);
     }
 
     /**
@@ -110,9 +116,9 @@ class RequestPersister
         $columns = $context->toArray();
 
         $pricingTier = $context->pricingTier
-            ?? app(PricingLookup::class)->defaultTier($context->provider)->value;
+            ?? resolve(PricingLookup::class)->defaultTier($context->provider)->value;
 
-        $cost = config('spectra.costs.enabled', true)
+        $cost = config('spectra.costs.enabled', default: true)
             ? $this->costCalculator->forContext($context, $pricingTier)
             : ['total_cost_in_cents' => 0.0];
 
@@ -164,7 +170,7 @@ class RequestPersister
             'prompt_cost' => $cost['prompt_cost'] ?? 0,
             'completion_cost' => $cost['completion_cost'] ?? 0,
             'total_cost_in_cents' => $cost['total_cost_in_cents'],
-            'currency' => Str::upper((string) config('spectra.costs.currency', 'USD')),
+            'currency' => Str::upper(Value::string(config('spectra.costs.currency', 'USD'))),
             // Async jobs report their own generation time; the HTTP call that
             // fetched the result only measured a status poll.
             'latency_ms' => $context->providerLatencyMs ?? $context->latencyMs,
@@ -175,8 +181,8 @@ class RequestPersister
             'is_streaming' => $context->isStreaming,
             'status_code' => $context->httpStatus,
             'error_type' => $context->errorType,
-            'error_message' => $this->redact($this->truncate(app(Redactor::class)->scrubSecrets($context->errorMessage), 10_000)),
-            'error_fingerprint' => $this->isFailed($context) ? app(ErrorFingerprint::class)->for($context->provider, $context->httpStatus, $context->errorType, $context->errorMessage, [$context->model, $context->snapshot]) : null,
+            'error_message' => $this->redact($this->truncate(resolve(Redactor::class)->scrubSecrets($context->errorMessage), 10_000)),
+            'error_fingerprint' => $this->isFailed($context) ? resolve(ErrorFingerprint::class)->for($context->provider, $context->httpStatus, $context->errorType, $context->errorMessage, [$context->model, $context->snapshot]) : null,
             'media_storage_path' => $context->mediaStoragePath ?: null,
             'metadata' => $this->sanitizeForJson($context->metadata) ?: null,
             'request_source' => $context->requestSource,
@@ -201,7 +207,7 @@ class RequestPersister
      */
     protected function keepsPayload(RequestContext $context): bool
     {
-        return app(PayloadSampler::class)->keeps($context->traceId, $this->isFailed($context));
+        return resolve(PayloadSampler::class)->keeps($context->traceId, $this->isFailed($context));
     }
 
     /**
@@ -218,7 +224,7 @@ class RequestPersister
      */
     protected function redact(mixed $value): mixed
     {
-        return app(Redactor::class)->redact($value);
+        return resolve(Redactor::class)->redact($value);
     }
 
     /**
@@ -226,7 +232,7 @@ class RequestPersister
      */
     protected function resolveDisplayName(string $provider, string $model): string
     {
-        return app(PricingLookup::class)->getDisplayName($provider, $model) ?? $model;
+        return resolve(PricingLookup::class)->getDisplayName($provider, $model) ?? $model;
     }
 
     /**
@@ -235,12 +241,13 @@ class RequestPersister
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues  Review queues to put the call's trace in
+     * @param  list<string>  $judges  Judges that grade the call
      */
-    protected function persistSync(array $attributes, array $tags, array $reviewQueues = []): SpectraRequest
+    protected function persistSync(array $attributes, array $tags, array $reviewQueues = [], array $judges = []): SpectraRequest
     {
         // A synchronous write is never retried, so only a polled job (named by
         // its response id) can already have a row.
-        return $this->writer->write($attributes, $tags, reviewQueues: $reviewQueues, mayExist: filled($attributes['response_id'] ?? null));
+        return $this->writer->write($attributes, $tags, reviewQueues: $reviewQueues, mayExist: filled($attributes['response_id'] ?? null), judges: $judges);
     }
 
     /**
@@ -249,14 +256,15 @@ class RequestPersister
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues  Review queues to put the call's trace in
+     * @param  list<string>  $judges  Judges that grade the call
      */
-    protected function persistViaQueue(array $attributes, array $tags, array $reviewQueues = []): SpectraRequest
+    protected function persistViaQueue(array $attributes, array $tags, array $reviewQueues = [], array $judges = []): SpectraRequest
     {
-        $job = new PersistSpectraRequestJob($attributes, $tags, $reviewQueues);
+        $job = new PersistSpectraRequestJob($attributes, $tags, $reviewQueues, $judges);
 
         $this->dispatchOnSpectraQueue($job);
 
-        return new SpectraRequest($attributes);
+        return (new SpectraRequest)->forceFill($attributes);
     }
 
     /**
@@ -265,12 +273,13 @@ class RequestPersister
      * @param  array<string, mixed>  $attributes
      * @param  array<int, string>  $tags
      * @param  list<string>  $reviewQueues  Review queues to put the call's trace in
+     * @param  list<string>  $judges  Judges that grade the call
      */
-    protected function persistAfterResponse(array $attributes, array $tags, array $reviewQueues = []): SpectraRequest
+    protected function persistAfterResponse(array $attributes, array $tags, array $reviewQueues = [], array $judges = []): SpectraRequest
     {
-        $this->afterResponse(new PersistSpectraRequestJob($attributes, $tags, $reviewQueues));
+        $this->afterResponse(new PersistSpectraRequestJob($attributes, $tags, $reviewQueues, $judges));
 
-        return new SpectraRequest($attributes);
+        return (new SpectraRequest)->forceFill($attributes);
     }
 
     /**
@@ -292,7 +301,7 @@ class RequestPersister
         $payload = $this->transformer->transform($request);
 
         // A listener of the app's that throws must not cost it the export.
-        rescue(fn () => RequestTracked::dispatch($payload));
+        rescue(fn () => event(new RequestTracked($payload)));
 
         if (! config('spectra.integrations.opentelemetry.enabled')) {
             return;
@@ -355,35 +364,44 @@ class RequestPersister
             return $response;
         }
 
-        $filter = app(RequestDataFilter::class);
+        $filter = resolve(RequestDataFilter::class);
+        $response = Value::map($response);
 
-        if (! config('spectra.storage.store_system_prompts', true)) {
+        if (! config('spectra.storage.store_system_prompts', default: true)) {
             $response = $filter->withoutSystemPrompts($response);
         }
 
-        if (! config('spectra.storage.store_tools', true)) {
+        if (! config('spectra.storage.store_tools', default: true)) {
             $response = $filter->withoutTools($response);
         }
 
-        if ($context->modelType === ModelType::Embedding->value && ! config('spectra.storage.store_embeddings', false)) {
+        if ($context->modelType === ModelType::Embedding->value && ! config('spectra.storage.store_embeddings', default: false)) {
             // OpenAI / Mistral: data[].embedding
             if (is_array($response['data'] ?? null)) {
                 foreach ($response['data'] as $i => $item) {
+                    if (! is_array($item)) {
+                        continue;
+                    }
+
                     if (isset($item['embedding'])) {
-                        $response['data'][$i]['embedding'] = RequestDataFilter::STRIPPED;
+                        $item['embedding'] = RequestDataFilter::STRIPPED;
                     }
 
                     // Perplexity contextualized: data[].data[].embedding
                     if (is_array($item['data'] ?? null)) {
-                        foreach (array_keys($item['data']) as $chunk) {
-                            $response['data'][$i]['data'][$chunk]['embedding'] = RequestDataFilter::STRIPPED;
+                        foreach ($item['data'] as $chunk => $chunkData) {
+                            $chunkData = Value::array($chunkData);
+                            $chunkData['embedding'] = RequestDataFilter::STRIPPED;
+                            $item['data'][$chunk] = $chunkData;
                         }
                     }
+
+                    $response['data'][$i] = $item;
                 }
             }
 
             // Google single: embedding.values
-            if (isset($response['embedding']['values'])) {
+            if (is_array($response['embedding'] ?? null) && isset($response['embedding']['values'])) {
                 $response['embedding']['values'] = RequestDataFilter::STRIPPED;
             }
 
@@ -392,7 +410,8 @@ class RequestPersister
                 foreach ($response['embeddings'] as $i => $item) {
                     if (is_array($item) && isset($item['values'])) {
                         // Google batch: embeddings[].values
-                        $response['embeddings'][$i]['values'] = RequestDataFilter::STRIPPED;
+                        $item['values'] = RequestDataFilter::STRIPPED;
+                        $response['embeddings'][$i] = $item;
                     } elseif (is_array($item)) {
                         // Ollama: embeddings[] (direct float arrays)
                         $response['embeddings'][$i] = RequestDataFilter::STRIPPED;
@@ -409,6 +428,6 @@ class RequestPersister
      */
     protected function sanitizeForJson(mixed $data): mixed
     {
-        return app(RequestDataFilter::class)->withoutBinary($data);
+        return resolve(RequestDataFilter::class)->withoutBinary($data);
     }
 }

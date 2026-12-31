@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
@@ -14,6 +15,7 @@ use Spectra\Models\SpectraSpan;
 use Spectra\Support\Concerns\DetectsMissingTable;
 use Spectra\Support\Concerns\DispatchesOnSpectraQueue;
 use Spectra\Support\Redaction\Redactor;
+use Spectra\Support\Value;
 
 /**
  * Stores finished spans the way requests are stored: now, after the
@@ -25,6 +27,7 @@ use Spectra\Support\Redaction\Redactor;
  * app runs the migration that adds the spans table, spans are skipped with
  * one warning; a failure never reaches the app.
  */
+#[Singleton]
 class SpanWriter
 {
     use DetectsMissingTable;
@@ -49,15 +52,15 @@ class SpanWriter
      */
     public function record(array $attributes, bool $deferrable = true): void
     {
-        if (! config('spectra.enabled', true) || RecordingSwitch::isPaused()) {
+        if (! config('spectra.enabled', default: true) || RecordingSwitch::isPaused()) {
             return;
         }
 
         rescue(function () use ($attributes, $deferrable): void {
             // Masked before it is queued, so personal data never reaches the queue either.
-            $redactor = app(Redactor::class);
-            $attributes['attributes'] = $redactor->redact(app(RequestDataFilter::class)->withoutBinary($attributes['attributes'] ?? null));
-            $attributes['error_message'] = $redactor->redact($redactor->scrubSecrets($attributes['error_message'] ?? null));
+            $redactor = resolve(Redactor::class);
+            $attributes['attributes'] = $redactor->redact(resolve(RequestDataFilter::class)->withoutBinary($attributes['attributes'] ?? null));
+            $attributes['error_message'] = $redactor->redact($redactor->scrubSecrets(Value::stringOrNull($attributes['error_message'] ?? null)));
 
             if (config('spectra.queue.enabled')) {
                 $this->dispatch(new PersistSpectraSpanJob($attributes));
@@ -84,11 +87,11 @@ class SpanWriter
     {
         $inferred = $this->isInferred($attributes['attributes'] ?? null);
 
-        if (config('spectra.storage.store_requests', true)) {
+        if (config('spectra.storage.store_requests', default: true)) {
             try {
                 // Behind a savepoint inside the app's own transaction, which
                 // PostgreSQL would otherwise refuse to continue after a failure.
-                SpectraSpan::query()->withSavepointIfNeeded(fn () => SpectraSpan::query()->create($attributes));
+                SpectraSpan::query()->withSavepointIfNeeded(fn () => SpectraSpan::query()->forceCreate($attributes));
             } catch (UniqueConstraintViolationException) {
                 // An earlier attempt saved this span already, or a job it
                 // dispatched saved a stand-in for it, which the span replaces.
@@ -106,7 +109,7 @@ class SpanWriter
 
         // A stand-in stays out of OpenTelemetry: the span may still arrive itself.
         if (! $inferred && config('spectra.integrations.opentelemetry.enabled') && $this->exporter instanceof ExportsSpans) {
-            rescue(fn () => $this->exporter->exportSpan($this->exportData(new SpectraSpan($attributes))));
+            rescue(fn () => $this->exporter->exportSpan($this->exportData((new SpectraSpan)->forceFill($attributes))));
         }
     }
 
@@ -118,13 +121,14 @@ class SpanWriter
      */
     protected function replaceInferred(array $attributes): bool
     {
-        $existing = SpectraSpan::query()->where('span_id', $attributes['span_id'] ?? null)->first();
+        // From the primary: a read replica may not have the stand-in yet.
+        $existing = SpectraSpan::query()->useWritePdo()->where('span_id', $attributes['span_id'] ?? null)->first();
 
         if ($existing === null || ! $this->isInferred($existing->attributes)) {
             return false;
         }
 
-        $existing->fill($attributes)->save();
+        $existing->forceFill($attributes)->save();
 
         return true;
     }

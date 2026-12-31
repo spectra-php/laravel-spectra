@@ -9,7 +9,7 @@ use Spectra\Models\SpectraRequest;
  * Anthropic responses recorded through Spectra::track(), where the handler
  * is picked by the response shape.
  */
-it('records a tracked anthropic message with its model, tokens and cost', function () {
+it('records a tracked anthropic message with its model, tokens and cost', function (): void {
     $response = $this->loadMockResponse('claude/message.json');
 
     Spectra::track('anthropic', 'claude-sonnet-4-5-20250929', fn () => $response);

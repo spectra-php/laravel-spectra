@@ -17,7 +17,7 @@ use Spectra\Spectra;
  */
 function trackSampledCall(string $traceId, bool $failed = false): SpectraRequest
 {
-    $manager = app(Spectra::class);
+    $manager = resolve(Spectra::class);
     $context = $manager->startRequest('openai', 'gpt-4o', [
         'trace_id' => $traceId,
         'request_data' => ['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => 'Hi']]],
@@ -28,14 +28,14 @@ function trackSampledCall(string $traceId, bool $failed = false): SpectraRequest
         : $manager->recordSuccess($context, ['choices' => [['message' => ['content' => 'Hello']]]], ['prompt_tokens' => 12, 'completion_tokens' => 3]);
 }
 
-it('keeps every body at the default rate of 1', function () {
+it('keeps every body at the default rate of 1', function (): void {
     $call = trackSampledCall('trace-a');
 
     expect($call->request)->not->toBeNull()
         ->and($call->response)->not->toBeNull();
 });
 
-it('drops the bodies at rate 0 but still records the usage and cost', function () {
+it('drops the bodies at rate 0 but still records the usage and cost', function (): void {
     config()->set('spectra.storage.sampling.rate', 0.0);
 
     $call = trackSampledCall('trace-a')->refresh();
@@ -46,21 +46,21 @@ it('drops the bodies at rate 0 but still records the usage and cost', function (
         ->and($call->total_cost_in_cents)->toBeGreaterThan(0.0);
 });
 
-it('keeps a failed call\'s bodies unless keep_failures is off', function () {
+it("keeps a failed call's bodies unless keep_failures is off", function (): void {
     config()->set('spectra.storage.sampling.rate', 0.0);
 
     expect(trackSampledCall('trace-a', failed: true)->refresh()->request)->not->toBeNull();
 
-    config()->set('spectra.storage.sampling.keep_failures', false);
+    config()->set('spectra.storage.sampling.keep_failures', value: false);
 
     expect(trackSampledCall('trace-b', failed: true)->refresh()->request)->toBeNull();
 });
 
-it('keeps or drops all calls of a trace together, near the configured share', function () {
+it('keeps or drops all calls of a trace together, near the configured share', function (): void {
     config()->set('spectra.storage.sampling.rate', 0.25);
 
-    $traces = collect(range(1, 400))->map(fn () => (string) Str::uuid());
-    $kept = $traces->filter(function (string $traceId) {
+    $traces = collect(range(1, 400))->map(fn (): string => (string) Str::uuid());
+    $kept = $traces->filter(function (string $traceId): bool {
         $first = trackSampledCall($traceId)->refresh()->request !== null;
         $second = trackSampledCall($traceId)->refresh()->request !== null;
 

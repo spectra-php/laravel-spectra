@@ -20,10 +20,10 @@ use Spectra\Models\SpectraSpan;
 class PreviewPrune
 {
     /** Where a preview stops counting. */
-    private const COUNT_LIMIT = 1000000;
+    private const int COUNT_LIMIT = 1000000;
 
     /** How many of the requests are checked for media. */
-    private const MEDIA_SAMPLE = 20000;
+    private const int MEDIA_SAMPLE = 20000;
 
     /**
      * Count the requests, spans, scores and daily stats older than the retention.

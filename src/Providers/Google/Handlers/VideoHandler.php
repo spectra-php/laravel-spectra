@@ -23,6 +23,7 @@ use Spectra\Providers\Google\ExtractsModelFromGoogleEndpoint;
 use Spectra\Support\ApiKeyResolver;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Veo video generation: the `predictLongRunning` job and the polls of its
@@ -87,9 +88,8 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
         $videoCount = count($samples);
 
         $durationSeconds = null;
-        $requestedDuration = $requestData['parameters']['durationSeconds']
-            ?? $requestData['instances'][0]['parameters']['durationSeconds']
-            ?? null;
+        $requestedDuration = Value::get($requestData, 'parameters', 'durationSeconds')
+            ?? Value::get($requestData, 'instances', 0, 'parameters', 'durationSeconds');
 
         if (is_numeric($requestedDuration) && $videoCount > 0) {
             $durationSeconds = Payload::float($requestedDuration) * $videoCount;
@@ -110,7 +110,9 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function extractModelFromResponse(array $response): ?string
     {
-        return filled($response['modelVersion'] ?? null) ? $response['modelVersion'] : null;
+        $model = Value::stringOrNull($response['modelVersion'] ?? null);
+
+        return filled($model) ? $model : null;
     }
 
     /**
@@ -184,11 +186,11 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function matchesResponse(array $data): bool
     {
-        if (isset($data['response']['generateVideoResponse'])) {
+        if (Value::get($data, 'response', 'generateVideoResponse') !== null) {
             return true;
         }
 
-        if (isset($data['response']['videos'])) {
+        if (Value::get($data, 'response', 'videos') !== null) {
             return true;
         }
 
@@ -236,11 +238,11 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
                     ->timeout(self::MEDIA_DOWNLOAD_TIMEOUT_SECONDS)
                     // Google's own host refuses a download without the key; no other host may see it.
                     ->when(parse_url($uri, PHP_URL_HOST) === self::GEMINI_API_HOST, fn (PendingRequest $request) => $request
-                        ->withHeaders(['x-goog-api-key' => (string) app(ApiKeyResolver::class)->resolve('google')]))
+                        ->withHeaders(['x-goog-api-key' => (string) resolve(ApiKeyResolver::class)->resolve('google')]))
                     ->get($uri);
 
                 return $response->successful()
-                    ? app(MediaPersister::class)->store($requestId, $index, $response->body(), 'mp4')
+                    ? resolve(MediaPersister::class)->store($requestId, $index, $response->body(), 'mp4')
                     : null;
             });
 
@@ -288,14 +290,15 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
     protected function videoSamples(array $items, string $uriKey, string $fallbackUriKey, string $mimeTypeKey): array
     {
         return collect($items)
-            ->filter(fn (mixed $item) => is_array($item))
+            ->filter(fn (mixed $item): bool => is_array($item))
             ->values()
-            ->map(function (array $item) use ($uriKey, $fallbackUriKey, $mimeTypeKey) {
-                $uri = data_get($item, $uriKey) ?? data_get($item, $fallbackUriKey);
+            ->map(function (array $item) use ($uriKey, $fallbackUriKey, $mimeTypeKey): array {
+                $uri = data_get($item, $uriKey);
+                $uri = Value::stringOrNull($uri ?? data_get($item, $fallbackUriKey));
 
                 return [
                     'uri' => filled($uri) ? $uri : null,
-                    'mimeType' => data_get($item, $mimeTypeKey) ?? 'video/mp4',
+                    'mimeType' => Value::string(data_get($item, $mimeTypeKey), 'video/mp4'),
                 ];
             })
             ->all();

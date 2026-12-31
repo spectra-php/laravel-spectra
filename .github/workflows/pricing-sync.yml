@@ -6,8 +6,9 @@ name: pricing-sync
 # by hand, and OpenRouter has no catalog: it reports each request's cost.
 #
 # The branch is rebuilt from main on each run, so the PR always shows the
-# latest check against main. Merging the PR releases the next patch version
-# (pricing-release.yml).
+# latest check against main. Merging the PR publishes the prices: apps read the
+# catalog from the main branch (spectra.costs.catalog.url), so no release is
+# needed. The next release carries them as its bundled catalog.
 #
 # Needs "Allow GitHub Actions to create and approve pull requests"
 # (Settings → Actions → General).
@@ -49,7 +50,7 @@ jobs:
       - name: Sync the price feed
         run: |
           set -o pipefail
-          vendor/bin/testbench spectra:pricing-sync --path="$CATALOG" --no-ansi | tee sync.log
+          vendor/bin/testbench spectra:pricing-sync --no-ansi | tee sync.log
 
       - name: Check for price changes
         id: changes
@@ -96,7 +97,7 @@ jobs:
             echo
             echo "A feed is not the provider's word: check each change against the provider's page before merging."
             echo "To decline a change for good, restore our price on this branch, run \`composer pricing-sync -- --decline\` and commit \`resources/pricing/declined.json\`."
-            echo "Merging releases the next patch version."
+            echo "Merging publishes these prices: apps that read the catalog from main bill with them within about a day."
             echo
             echo '```text'
             head -c 55000 sync.log

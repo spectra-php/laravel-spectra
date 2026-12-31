@@ -105,7 +105,7 @@ A redacted request in the dashboard, with the card number and email masked:
 <a name="media-persistence"></a>
 ### Media Persistence
 
-Some AI endpoints return media with expiring URLs. For example, DALL-E images expire after about one hour, and Sora videos include an `expires_at` timestamp. When media persistence is enabled, Spectra downloads the generated media and stores it on a Laravel filesystem disk before the URLs expire.
+Some AI endpoints return media with expiring URLs. When media persistence is enabled, Spectra downloads the generated media and stores it on a Laravel filesystem disk before the URLs expire.
 
 ```php
 'storage' => [
@@ -240,13 +240,15 @@ Configure the built-in dashboard.
         'timeout' => env('SPECTRA_PLAYGROUND_TIMEOUT', 120),
     ],
     'layout'      => env('SPECTRA_DASHBOARD_LAYOUT', 'full'),
+    'read_from_rollups' => env('SPECTRA_DASHBOARD_READ_FROM_ROLLUPS', true),
+    'exact_row_limit'   => (int) env('SPECTRA_DASHBOARD_EXACT_ROW_LIMIT', 50000),
     'date_format' => env('SPECTRA_DATE_FORMAT', 'M j, Y g:i:s A'),
 ],
 ```
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `domain` | `string\|null` | `null` | Optional subdomain for the dashboard (for example, `spectra` serves it at `spectra.yourdomain.com`). |
+| `domain` | `string\|null` | `null` | Optional host to serve the dashboard on, in full (for example, `spectra.yourdomain.com`). |
 | `enabled` | `bool` | `true` | Enable or disable the web dashboard. Set to `false` for headless (API tracking only) mode. |
 | `path` | `string` | `spectra` | URI path where the dashboard is served. |
 | `middleware` | `array` | `['web']` | Middleware applied to dashboard routes. Add `'auth'` to require authentication. |
@@ -324,17 +326,13 @@ Configure cost calculation and pricing tiers.
         ],
     ],
 
-    'pricing_path' => env('SPECTRA_PRICING_PATH'),
-
-    'cache' => [
-        'enabled' => (bool) env('SPECTRA_PRICING_CACHE', true),
+    'catalog' => [
+        'url'     => env('SPECTRA_PRICING_URL', 'https://raw.githubusercontent.com/spectra-php/laravel-spectra/main/resources/pricing/catalog.json'),
+        'ttl'     => (int) env('SPECTRA_PRICING_URL_TTL', 86400),
+        'timeout' => (int) env('SPECTRA_PRICING_URL_TIMEOUT', 5),
         'store'   => env('SPECTRA_PRICING_CACHE_STORE'),
-        'ttl'     => (int) env('SPECTRA_PRICING_CACHE_TTL', 86400),
-    ],
-
-    'feeds' => [
-        'litellm'    => env('SPECTRA_PRICING_FEED_LITELLM', 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json'),
-        'models_dev' => env('SPECTRA_PRICING_FEED_MODELS_DEV', 'https://models.dev/api.json'),
+        'index_cache' => (bool) env('SPECTRA_PRICING_CACHE', true),
+        'path'    => env('SPECTRA_PRICING_PATH'),
     ],
 ],
 ```
@@ -346,11 +344,12 @@ Configure cost calculation and pricing tiers.
 | `exchange_rates` | `array` | `[]` | How many units of `currency` one unit of another currency is worth. For example, `['EUR' => 1.17]` when you report in USD, or `['USD' => 0.86]` when you report in EUR. A missing rate counts as 1:1, and Spectra logs a warning once per process. Spectra does not fetch rates, so update them from time to time. |
 | `currency_symbol` | `string` | `$` | Symbol shown before cost values in the dashboard and in alerts. Display only. |
 | `provider_settings.*.default_tier` | `string` | `standard` | The tier used when you did not set one (with `Spectra::withPricingTier()` or the `pricing_tier` option), and neither the request nor the response says which tier was used. Tiers: `standard`, `batch`, `flex`, `priority`, `fast`, `ultrafast`, `hd`. Any provider slug may be listed. See [Which Tier Is Used](/costs#tier-order). |
-| `pricing_path` | `string\|null` | `null` | Your own pricing file (JSON), in the format of the [bundled catalog](/pricing#the-pricing-file). Each model in it replaces the bundled model with the same id; every other model keeps its bundled price. A relative path is relative to the app's root. `spectra:pricing-sync` writes it. See [Your Own Prices](/pricing#your-own-prices). |
-| `cache.enabled` | `bool` | `true` | Keep the pricing index in the cache instead of parsing the pricing files once per process. It is rebuilt when a file changes. See [Caching](/pricing#caching). |
-| `cache.store` | `string\|null` | `null` | The cache store to keep it in, from `config/cache.php`. `null` is your default store. |
-| `cache.ttl` | `int` | `86400` | Seconds to keep the index. `0` keeps it until a file changes. |
-| `feeds.*` | `array` | See above | The URLs [`spectra:pricing-sync`](/pricing#syncing-prices) reads: LiteLLM's cost map, and models.dev, which confirms a new model's price before it is added. No key is needed. Change one to read a mirror, or a fixed commit of LiteLLM's file. Tracking never calls them. |
+| `catalog.url` | `string\|null` | Spectra's catalog on GitHub | Where the [latest prices](/pricing#latest-prices) are read from. Point it at a copy of your own, or leave it empty to bill with the catalog bundled with the package. If the URL can't be reached, Spectra uses the last copy, or the bundled catalog. |
+| `catalog.ttl` | `int` | `86400` | Seconds a copy is kept before a newer one is asked for, after a response is sent. A value from 1 to 59 counts as 60. With `0` no copy is kept: the URL is asked each time the prices are loaded, once per request or job, and that request waits for the answer. |
+| `catalog.timeout` | `int` | `5` | Seconds to wait for the URL. |
+| `catalog.store` | `string\|null` | `null` | The cache store the copy of the latest prices is kept in, from `config/cache.php`. `null` is your default store. It has to outlive a request, so not `array`. |
+| `catalog.index_cache` | `bool` | `true` | Keep the pricing index in `catalog.store` too, instead of building it once per process. It is rebuilt when the prices change. Turning it off doesn't make Spectra download anything more often. See [Caching](/pricing#caching). |
+| `catalog.path` | `string\|null` | `null` | Your own pricing file (JSON), in the format of the [bundled catalog](/pricing#the-pricing-file). Each model in it replaces the catalog's model with the same id; every other model keeps its catalog price. A relative path is relative to the app's root. See [Your Own Prices](/pricing#your-own-prices). |
 
 <a name="budget"></a>
 ## Budget
@@ -392,11 +391,59 @@ Rules `spectra:check-alerts` checks, and where it sends notifications. See [Aler
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `rules` | `array` | `[]` | The alert rules: `name`, `metric`, `above` or `below`, and optionally `window`, `min_requests`, `provider` and `model`. |
+| `rules` | `array` | `[]` | The alert rules: `name`, `metric`, `above` or `below`, and optionally `window`, `min_requests`, `provider` and `model`, or `score` for the score metric. |
 | `cooldown` | `int` | `60` | Minutes before a rule that keeps firing notifies again. |
 | `notify.mail` | `string` | `null` | Comma-separated email addresses. |
 | `notify.slack_webhook_url` | `string` | `null` | A Slack incoming webhook. |
 | `notify.webhook_url` | `string` | `null` | A URL that receives a JSON POST per firing and recovery. |
+
+<a name="annotations"></a>
+## Annotation Queues
+
+Queues of traces for people to review on the dashboard. See [Annotations](/annotations).
+
+```php
+'annotations' => [
+    'queues' => [
+        'support-review' => [
+            'description' => 'Check the support agent\'s answers',
+            'scores' => [
+                'helpful' => 'boolean',
+                'accuracy' => ['type' => 'numeric', 'min' => 1, 'max' => 5],
+            ],
+            'sample' => 0.05,
+            'filter' => ['prompt_name' => 'support-answer'],
+        ],
+    ],
+],
+```
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `queues` | `array` | `[]` | The review queues, by name. Each has the `scores` a reviewer gives and optionally a `description`, a `sample` (the share of matching traces added as they are recorded) and a `filter`. |
+
+<a name="judges"></a>
+## Judges
+
+Models that grade the answers your app gives. See [Judges](/judges).
+
+```php
+'judges' => [
+    'support-quality' => [
+        'provider' => 'openai',
+        'model' => 'gpt-5.4-mini',
+        'question' => 'Does the reply answer the question politely?',
+        'score' => ['name' => 'helpful', 'type' => 'boolean'],
+        'sample' => 0.05,
+        'filter' => ['prompt_name' => 'support-answer'],
+        'daily_limit' => 100,
+    ],
+],
+```
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `judges` | `array` | `[]` | The judges, by name. Each has a `provider`, a `model`, a `question` and the `score` it gives, and optionally a `sample` (the share of matching traces it grades as they are recorded), a `filter` and a `daily_limit` in cents. Each grade is a paid call that sends the message and reply to the provider. |
 
 <a name="watcher"></a>
 ## Watcher
@@ -454,7 +501,7 @@ Override the base URL for any provider, for example when you route requests thro
 
 ```php
 'endpoint_urls' => [
-    'openai' => env('OPENAI_BASE_URL', 'https://api.openai.com'),
+    'openai' => env('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
     'anthropic' => env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'),
 ],
 ```
@@ -570,9 +617,12 @@ SPECTRA_DOMAIN=
 SPECTRA_DASHBOARD_ENABLED=true
 SPECTRA_PATH=spectra
 SPECTRA_DASHBOARD_MAINTENANCE=true
+SPECTRA_DASHBOARD_BUDGETS=true
 SPECTRA_PLAYGROUND_ENABLED=false
 SPECTRA_PLAYGROUND_TIMEOUT=120
 SPECTRA_DASHBOARD_LAYOUT=full
+SPECTRA_DASHBOARD_READ_FROM_ROLLUPS=true
+SPECTRA_DASHBOARD_EXACT_ROW_LIMIT=50000
 SPECTRA_DATE_FORMAT="M j, Y g:i:s A"
 
 # Shared dashboards
@@ -590,12 +640,12 @@ SPECTRA_WATCHER_ENABLED=true
 # Costs
 SPECTRA_OPENAI_PRICING_TIER=standard
 SPECTRA_ANTHROPIC_PRICING_TIER=standard
-SPECTRA_PRICING_PATH=
-SPECTRA_PRICING_CACHE=true
+SPECTRA_PRICING_URL=https://raw.githubusercontent.com/spectra-php/laravel-spectra/main/resources/pricing/catalog.json
+SPECTRA_PRICING_URL_TTL=86400
+SPECTRA_PRICING_URL_TIMEOUT=5
 SPECTRA_PRICING_CACHE_STORE=
-SPECTRA_PRICING_CACHE_TTL=86400
-SPECTRA_PRICING_FEED_LITELLM=https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json
-SPECTRA_PRICING_FEED_MODELS_DEV=https://models.dev/api.json
+SPECTRA_PRICING_CACHE=true
+SPECTRA_PRICING_PATH=
 
 # Budget
 SPECTRA_BUDGET_ENABLED=true

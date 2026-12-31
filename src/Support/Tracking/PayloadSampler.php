@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Spectra\Support\Value;
+
 /**
  * Decides whether a trace's payloads are stored, by `spectra.storage.sampling`:
  * request and response bodies, and the arguments and results of its tools.
@@ -18,13 +20,13 @@ class PayloadSampler
      */
     public function keeps(?string $traceId, bool $failed = false): bool
     {
-        $rate = (float) config('spectra.storage.sampling.rate', 1.0);
+        $rate = Value::float(config('spectra.storage.sampling.rate', 1.0));
 
         if ($rate >= 1.0) {
             return true;
         }
 
-        if ($failed && config('spectra.storage.sampling.keep_failures', true)) {
+        if ($failed && config('spectra.storage.sampling.keep_failures', default: true)) {
             return true;
         }
 

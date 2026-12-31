@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Annotations;
 
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Date;
@@ -14,9 +15,11 @@ use Spectra\Enums\AnnotationStatus;
 use Spectra\Enums\ScoreSource;
 use Spectra\Models\SpectraAnnotationItem;
 use Spectra\Support\Concerns\DetectsMissingTable;
+use Spectra\Support\Judges\Judge;
 use Spectra\Support\Scoring\ScoreRecorder;
 use Spectra\Support\Tracking\RecordingSwitch;
 use Spectra\Support\Tracking\RequestContext;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -27,6 +30,7 @@ use Throwable;
  * Until the app runs the annotation migration, nothing is queued and a
  * warning is logged once; tracking is never affected.
  */
+#[Singleton]
 class AnnotationQueues
 {
     use DetectsMissingTable;
@@ -59,10 +63,15 @@ class AnnotationQueues
      */
     public function all(): array
     {
-        return collect((array) config('spectra.annotations.queues', []))
-            ->filter(fn (mixed $config, int|string $name) => is_string($name) && is_array($config))
-            ->map(fn (array $config, string $name) => AnnotationQueue::fromConfig($name, $config))
-            ->all();
+        $queues = [];
+
+        foreach (Value::array(config('spectra.annotations.queues', [])) as $name => $config) {
+            if (is_string($name) && is_array($config)) {
+                $queues[$name] = AnnotationQueue::fromConfig($name, Value::map($config));
+            }
+        }
+
+        return $queues;
     }
 
     /**
@@ -86,7 +95,8 @@ class AnnotationQueues
      */
     public function sampling(RequestContext $context, bool $failed): array
     {
-        if (blank($context->traceId) || config('spectra.annotations.queues', []) === []) {
+        // People review the app's answers, not what a judge said about them.
+        if (blank($context->traceId) || config('spectra.annotations.queues', []) === [] || Judge::isJudgeCall($context)) {
             return [];
         }
 
@@ -95,7 +105,7 @@ class AnnotationQueues
         foreach ($this->all() as $queue) {
             $key = "{$queue->name}|{$context->traceId}";
 
-            if (! isset($this->sampled[$key]) && $queue->samples($context, $failed)) {
+            if (! isset($this->sampled[$key]) && $queue->calls->samples($context, $failed)) {
                 $this->sampled[$key] = true;
                 $names[] = $queue->name;
             }
@@ -113,7 +123,7 @@ class AnnotationQueues
      */
     public function add(string $queue, string $traceId, ?string $requestId = null): bool
     {
-        if (! config('spectra.enabled', true) || RecordingSwitch::isPaused()) {
+        if (! config('spectra.enabled', default: true) || RecordingSwitch::isPaused()) {
             return false;
         }
 
@@ -194,7 +204,7 @@ class AnnotationQueues
             'status' => $status->value,
             'comment' => filled($comment) ? $comment : null,
             'reviewer_type' => $reviewer?->getMorphClass(),
-            'reviewer_id' => $reviewer !== null ? (string) $reviewer->getKey() : null,
+            'reviewer_id' => $reviewer instanceof Model ? Value::string($reviewer->getKey()) : null,
             'reviewed_at' => Date::now(),
         ];
 

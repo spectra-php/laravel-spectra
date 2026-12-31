@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Cache;
  * process reads it again after REFRESH_SECONDS. Bound as scoped, so queue
  * workers and Octane start each job and request with a fresh read.
  */
+#[Scoped]
 class RecordingSwitch
 {
     public const CACHE_KEY = 'spectra:recording-paused';
@@ -38,9 +40,9 @@ class RecordingSwitch
      */
     public static function pause(): void
     {
-        Cache::forever(self::CACHE_KEY, true);
+        Cache::forever(self::CACHE_KEY, value: true);
 
-        static::current()->remember(true);
+        static::current()->remember(paused: true);
     }
 
     /**
@@ -50,7 +52,7 @@ class RecordingSwitch
     {
         Cache::forget(self::CACHE_KEY);
 
-        static::current()->remember(false);
+        static::current()->remember(paused: false);
     }
 
     /**
@@ -67,7 +69,7 @@ class RecordingSwitch
      */
     protected static function current(): self
     {
-        return app(self::class);
+        return resolve(self::class);
     }
 
     /**
@@ -75,8 +77,8 @@ class RecordingSwitch
      */
     protected function read(bool $fresh): bool
     {
-        if ($fresh || $this->paused === null || microtime(true) - $this->readAt >= self::REFRESH_SECONDS) {
-            $this->remember((bool) rescue(fn () => Cache::get(self::CACHE_KEY, false), false, report: false));
+        if ($fresh || $this->paused === null || microtime(as_float: true) - $this->readAt >= self::REFRESH_SECONDS) {
+            $this->remember((bool) rescue(fn () => Cache::get(self::CACHE_KEY, default: false), rescue: false, report: false));
         }
 
         return (bool) $this->paused;
@@ -88,6 +90,6 @@ class RecordingSwitch
     protected function remember(bool $paused): void
     {
         $this->paused = $paused;
-        $this->readAt = microtime(true);
+        $this->readAt = microtime(as_float: true);
     }
 }

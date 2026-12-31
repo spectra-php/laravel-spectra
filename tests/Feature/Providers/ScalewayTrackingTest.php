@@ -12,7 +12,7 @@ use Spectra\Models\SpectraRequest;
  * embeddings, rerank and streamed calls on the default-project and project
  * addresses, with euro prices converted at the configured exchange rate.
  */
-it('records a tracked scaleway chat response with its model, tokens and cost', function () {
+it('records a tracked scaleway chat response with its model, tokens and cost', function (): void {
     $response = $this->loadMockResponse('scaleway/chat.json');
 
     Spectra::track('scaleway', 'llama-3.3-70b-instruct', fn () => $response);
@@ -29,7 +29,7 @@ it('records a tracked scaleway chat response with its model, tokens and cost', f
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.00432, 1e-9);
 });
 
-it('records an embedding sent to the default-project address', function () {
+it('records an embedding sent to the default-project address', function (): void {
     Http::fake(['api.scaleway.ai/*' => Http::response($this->loadMockResponse('scaleway/embedding.json'))]);
 
     Http::post('https://api.scaleway.ai/v1/embeddings', ['model' => 'bge-multilingual-gemma2', 'input' => 'Bonjour']);
@@ -45,7 +45,7 @@ it('records an embedding sent to the default-project address', function () {
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.00008, 1e-12);
 });
 
-it('converts euro prices with the configured exchange rate', function () {
+it('converts euro prices with the configured exchange rate', function (): void {
     config(['spectra.costs.exchange_rates.EUR' => 1.17]);
 
     Http::fake(['api.scaleway.ai/*' => Http::response($this->loadMockResponse('scaleway/chat-cached.json'))]);
@@ -68,7 +68,7 @@ it('converts euro prices with the configured exchange rate', function () {
         ->and($record->total_cost_in_cents)->toEqualWithDelta(0.68094, 0.000001);
 });
 
-it('counts euro prices one to one when no exchange rate is set', function () {
+it('counts euro prices one to one when no exchange rate is set', function (): void {
     Http::fake(['api.scaleway.ai/*' => Http::response($this->loadMockResponse('scaleway/chat-cached.json'))]);
 
     Http::post('https://api.scaleway.ai/v1/chat/completions', ['model' => 'deepseek-v4.1-flash', 'messages' => []]);
@@ -77,7 +77,7 @@ it('counts euro prices one to one when no exchange rate is set', function () {
     expect(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(0.582, 0.000001);
 });
 
-it('records a streamed chat completion with cached tokens', function () {
+it('records a streamed chat completion with cached tokens', function (): void {
     $sse = File::get(__DIR__.'/../../responses/scaleway/chat-stream.txt');
 
     Http::fake(['api.scaleway.ai/*' => Http::response($sse, 200, ['Content-Type' => 'text/event-stream'])]);
@@ -103,7 +103,7 @@ it('records a streamed chat completion with cached tokens', function () {
         ->and($record->total_cost_in_cents)->toEqualWithDelta(0.105, 0.000001);
 });
 
-it('records a streamed responses api call from its completed event', function () {
+it('records a streamed responses api call from its completed event', function (): void {
     $sse = File::get(__DIR__.'/../../responses/scaleway/responses-stream.txt');
 
     Http::fake(['api.scaleway.ai/*' => Http::response($sse, 200, ['Content-Type' => 'text/event-stream'])]);
@@ -121,7 +121,7 @@ it('records a streamed responses api call from its completed event', function ()
         ->and($record->total_cost_in_cents)->toEqualWithDelta(0.0132, 0.000001);
 });
 
-it('prices rerank calls as embedding tokens', function () {
+it('prices rerank calls as embedding tokens', function (): void {
     Http::fake(['api.scaleway.ai/*' => Http::response($this->loadMockResponse('scaleway/rerank-results.json'))]);
 
     Http::post('https://api.scaleway.ai/v1/rerank', ['model' => 'qwen3-embedding-8b', 'query' => 'Biggest ocean?', 'documents' => ['a', 'b', 'c']]);

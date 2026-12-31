@@ -32,7 +32,7 @@ class GetDashboardCalls
         $calls = $paginated->items();
 
         return new DashboardPageResponse(
-            data: array_map(fn (SpectraRequest $call) => DashboardRequest::fromModel($call, $showMessages), $calls),
+            data: array_map(fn (SpectraRequest $call): DashboardRequest => DashboardRequest::fromModel($call, $showMessages), $calls),
             current_page: $paginated->currentPage(),
             last_page: $paginated->lastPage(),
             total: $paginated->total(),

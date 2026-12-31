@@ -7,6 +7,7 @@ namespace Spectra\Providers\Concerns;
 use Spectra\Data\Metrics;
 use Spectra\Data\TokenMetrics;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Reads an OpenAI-style embedding list: `data[].embedding` and a `usage` with
@@ -23,12 +24,12 @@ trait OpenAiCompatibleEmbeddings
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $promptTokens = Payload::int($responseData['usage']['prompt_tokens'] ?? null);
+        $promptTokens = Payload::int(Value::get($responseData, 'usage', 'prompt_tokens'));
 
         return new Metrics(
             tokens: new TokenMetrics(
                 promptTokens: $promptTokens,
-                completionTokens: max(0, Payload::int($responseData['usage']['total_tokens'] ?? null) - $promptTokens),
+                completionTokens: max(0, Payload::int(Value::get($responseData, 'usage', 'total_tokens')) - $promptTokens),
             ),
         );
     }
@@ -59,6 +60,6 @@ trait OpenAiCompatibleEmbeddings
      */
     public function matchesResponse(array $data): bool
     {
-        return ($data['object'] ?? null) === 'list' && isset($data['data'][0]['embedding']);
+        return ($data['object'] ?? null) === 'list' && Value::get($data, 'data', 0, 'embedding') !== null;
     }
 }

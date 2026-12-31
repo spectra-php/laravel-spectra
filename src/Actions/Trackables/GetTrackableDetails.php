@@ -48,7 +48,7 @@ class GetTrackableDetails
 
         $trackable = $this->findTrackable($type, $id);
 
-        if ($trackable !== null) {
+        if ($trackable instanceof Model) {
             $trackableData['name'] = $trackable->name ?? null;
             $trackableData['email'] = $trackable->email ?? null;
         }

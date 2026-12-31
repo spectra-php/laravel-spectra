@@ -10,6 +10,8 @@ use Spectra\Enums\AnnotationStatus;
 use Spectra\Models\SpectraAnnotationItem;
 use Spectra\Support\Annotations\AnnotationQueue;
 use Spectra\Support\Annotations\AnnotationQueues;
+use Spectra\Support\Scoring\ScoreDefinition;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -35,7 +37,7 @@ class GetAnnotationQueues
         $counts = $this->counts();
 
         return collect($this->queues->all())
-            ->map(fn (AnnotationQueue $queue) => $this->summary($queue, $counts))
+            ->map(fn (AnnotationQueue $queue): AnnotationQueueSummary => $this->summary($queue, $counts))
             ->values()
             ->all();
     }
@@ -58,7 +60,7 @@ class GetAnnotationQueues
             ->selectRaw('COUNT(*) as item_count')
             ->groupBy('queue', 'status')
             ->get()
-            ->mapWithKeys(fn (stdClass $row) => ["{$row->queue}|{$row->status}" => (int) $row->item_count])
+            ->mapWithKeys(fn (stdClass $row): array => [Value::string($row->queue).'|'.Value::string($row->status) => Value::int($row->item_count)])
             ->all();
     }
 
@@ -72,9 +74,9 @@ class GetAnnotationQueues
         return new AnnotationQueueSummary(
             name: $queue->name,
             description: $queue->description,
-            scores: $queue->scores,
-            sample: $queue->sample,
-            filter: $queue->filter,
+            scores: array_map(fn (ScoreDefinition $score): array => $score->toArray(), $queue->scores),
+            sample: $queue->calls->sample,
+            filter: $queue->calls->criteria,
             pending_count: $counts[$queue->name.'|'.AnnotationStatus::Pending->value] ?? 0,
             completed_count: $counts[$queue->name.'|'.AnnotationStatus::Completed->value] ?? 0,
             skipped_count: $counts[$queue->name.'|'.AnnotationStatus::Skipped->value] ?? 0,
@@ -88,6 +90,6 @@ class GetAnnotationQueues
     {
         $item = new SpectraAnnotationItem;
 
-        return rescue(fn () => Schema::connection($item->getConnectionName())->hasTable($item->getTable()), false, report: false);
+        return rescue(fn () => Schema::connection($item->getConnectionName())->hasTable($item->getTable()), rescue: false, report: false);
     }
 }

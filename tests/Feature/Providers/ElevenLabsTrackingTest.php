@@ -12,7 +12,7 @@ use Spectra\Models\SpectraRequest;
  * character, speech to text per minute of audio, and sound effects and music
  * per minute of requested audio.
  */
-it('bills text to speech per character of the request text', function () {
+it('bills text to speech per character of the request text', function (): void {
     Http::fake(['api.elevenlabs.io/*' => Http::response("\xFF\xFB\x90\x00fake-mp3-bytes", 200, ['Content-Type' => 'audio/mpeg'])]);
 
     Http::post('https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb?output_format=mp3_44100_128', [
@@ -30,7 +30,7 @@ it('bills text to speech per character of the request text', function () {
         ->and($record->total_cost_in_cents)->toEqualWithDelta(10.0, 0.000001);
 });
 
-it('stores speech under the extension of the output format in the query', function (string $format, string $extension) {
+it('stores speech under the extension of the output format in the query', function (string $format, string $extension): void {
     Storage::fake('local');
     config(['spectra.storage.media.enabled' => true, 'spectra.storage.media.disk' => 'local']);
     Http::fake(['api.elevenlabs.io/*' => Http::response('fake-audio-bytes', 200, ['Content-Type' => 'application/octet-stream'])]);
@@ -46,7 +46,7 @@ it('stores speech under the extension of the output format in the query', functi
     ['ulaw_8000', 'ulaw'],
 ]);
 
-it('uses eleven_multilingual_v2 when the request names no model', function () {
+it('uses eleven_multilingual_v2 when the request names no model', function (): void {
     Http::fake(['api.elevenlabs.io/*' => Http::response('fake-mp3-bytes', 200, ['Content-Type' => 'audio/mpeg'])]);
 
     Http::post('https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb/stream', ['text' => Str::repeat('b', 1000)]);
@@ -56,7 +56,7 @@ it('uses eleven_multilingual_v2 when the request names no model', function () {
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(8.0, 0.000001);
 });
 
-it('bills text to speech with timestamps without storing the base64 audio', function () {
+it('bills text to speech with timestamps without storing the base64 audio', function (): void {
     Http::fake(['api.elevenlabs.io/*' => Http::response($this->loadMockResponse('elevenlabs/text-to-speech-with-timestamps.json'))]);
 
     Http::post('https://api.elevenlabs.io/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb/with-timestamps', [
@@ -73,7 +73,7 @@ it('bills text to speech with timestamps without storing the base64 audio', func
         ->and(json_encode($record->response, JSON_THROW_ON_ERROR))->not->toContain('SUQzBAAAAAAAI1RTU0');
 });
 
-it('bills speech to text per minute of audio', function () {
+it('bills speech to text per minute of audio', function (): void {
     Http::fake(['api.elevenlabs.io/*' => Http::response($this->loadMockResponse('elevenlabs/speech-to-text.json'))]);
 
     Http::asMultipart()->post('https://api.elevenlabs.io/v1/speech-to-text', [
@@ -90,7 +90,7 @@ it('bills speech to text per minute of audio', function () {
         ->and($record->total_cost_in_cents)->toEqualWithDelta(0.55, 0.000001);
 });
 
-it('falls back to the last word end when the transcript has no audio length', function () {
+it('falls back to the last word end when the transcript has no audio length', function (): void {
     $body = $this->loadMockResponse('elevenlabs/speech-to-text.json');
     unset($body['audio_duration_secs']);
 
@@ -106,7 +106,7 @@ it('falls back to the last word end when the transcript has no audio length', fu
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(1.2 / 60 * 22 / 60, 0.000001);
 });
 
-it('does not record a speech to text webhook receipt', function () {
+it('does not record a speech to text webhook receipt', function (): void {
     Http::fake(['api.elevenlabs.io/*' => Http::response([
         'message' => 'Request accepted. Results will be sent to your webhook.',
         'request_id' => 'req_123',
@@ -122,7 +122,7 @@ it('does not record a speech to text webhook receipt', function () {
     expect(SpectraRequest::query()->count())->toBe(0);
 });
 
-it('bills sound effects per minute of requested audio', function () {
+it('bills sound effects per minute of requested audio', function (): void {
     Http::fake(['api.elevenlabs.io/*' => Http::response('fake-mp3-bytes', 200, ['Content-Type' => 'audio/mpeg'])]);
 
     Http::post('https://api.elevenlabs.io/v1/sound-generation', ['text' => 'Thunder rolling in', 'duration_seconds' => 5]);
@@ -134,7 +134,7 @@ it('bills sound effects per minute of requested audio', function () {
         ->and($record->total_cost_in_cents)->toEqualWithDelta(1.0, 0.000001);
 });
 
-it('bills music per minute of requested audio', function () {
+it('bills music per minute of requested audio', function (): void {
     Http::fake(['api.elevenlabs.io/*' => Http::response('fake-mp3-bytes', 200, ['Content-Type' => 'audio/mpeg'])]);
 
     Http::post('https://api.elevenlabs.io/v1/music', ['prompt' => 'Calm piano', 'music_length_ms' => 30000]);

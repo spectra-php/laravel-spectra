@@ -31,14 +31,14 @@ function seedDashboardDataset(): void
     }
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->travelTo('2026-07-04 12:00:00');
 });
 
-it('reports the stats endpoint numbers', function () {
+it('reports the stats endpoint numbers', function (): void {
     seedDashboardDataset();
 
-    $json = app()->call([app(StatsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
+    $json = app()->call([resolve(StatsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
 
     $providers = collect($json['requests_by_provider'])->keyBy('provider');
     $topModels = collect($json['top_models'])->keyBy('model');
@@ -63,11 +63,11 @@ it('reports the stats endpoint numbers', function () {
         ->and((float) $types['image']['avg_latency'])->toBe(200.0);
 });
 
-it('reports the trackable detail numbers', function () {
+it('reports the trackable detail numbers', function (): void {
     seedDashboardDataset();
 
     $trackable = app()->call(
-        [app(ShowTrackableController::class), '__invoke'],
+        [resolve(ShowTrackableController::class), '__invoke'],
         ['request' => new Request(['period' => 'month', 'type' => 'App\\Models\\User']), 'id' => '1']
     )->toArray()['trackable'];
 

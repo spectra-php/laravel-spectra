@@ -9,7 +9,7 @@ paths:
 
 # Laravel first
 
-When Laravel has a helper for the job, use it instead of the plain PHP function. The framework helpers are null-safe, read left to right, and tests can fake the facades. Convert a plain call whenever the helper gives the same result for every input the code can see. Where it doesn't (the cases listed under each heading), keep the plain call; that is not a violation. Every helper must exist in Laravel 12.0 (`.ai/rules/src.md`).
+When Laravel has a helper for the job, use it instead of the plain PHP function. The framework helpers are null-safe, read left to right, and tests can fake the facades. Convert a plain call whenever the helper gives the same result for every input the code can see. Where it doesn't (the cases listed under each heading), keep the plain call; that is not a violation. Every helper must exist in Laravel 13.5, the oldest version the package supports (`.ai/rules/src.md`).
 
 ## Strings: Str
 Use `Str::` for one call and `Str::of($text)` / `str($text)` for a chain: `Str::contains()`, `Str::startsWith()`, `Str::endsWith()`, `Str::lower()`, `Str::limit()`, `Str::before()` / `after()`, `Str::replace()`, `Str::substr()`, `Str::length()`. For patterns use `Str::match()`, `Str::matchAll()`, `Str::isMatch()` and `Str::replaceMatches()`, not `preg_*`. Not `str_contains`, `strtolower`, `substr`, `mb_substr`, `str_replace`, `explode` + `implode` round trips.
@@ -46,4 +46,4 @@ Let Laravel encode and decode: model casts (`'json'`), `$response->json()`, `res
 Reach for these before writing the same thing by hand: `filled()` / `blank()`, `optional()` / `?->`, `value()`, `tap()`, `rescue()` instead of an empty catch-all `try`/`catch` (a `catch` for one exception type stays, because `rescue()` swallows and reports everything), `retry()` instead of a retry loop, `once()` instead of a static cache property, `throw_if()` / `throw_unless()`, `Cache::remember()` and `Cache::lock()`, `report()` and `Log::` instead of `error_log()`, `Context::` for values that follow the request onto the queue (trace ids).
 
 ## Check the docs first
-Before writing a helper, search the Laravel docs (`search-docs` in Laravel Boost) for one that already exists, and check it exists in Laravel 12. A new helper goes in a class under `src/Support/`, never in a global helpers file.
+Before writing a helper, search the Laravel docs (`search-docs` in Laravel Boost) for one that already exists, and check it exists in Laravel 13.5. A new helper goes in a class under `src/Support/`, never in a global helpers file.

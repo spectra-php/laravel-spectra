@@ -31,7 +31,7 @@ readonly class Tag extends DataTransferObject
      */
     public static function fromCollection(Collection $tags): Collection
     {
-        return $tags->map(fn (SpectraTag $tag) => new self(
+        return $tags->map(fn (SpectraTag $tag): Tag => new self(
             id: $tag->id,
             name: $tag->name,
             slug: $tag->slug,

@@ -21,6 +21,7 @@ use Spectra\Providers\Perplexity\Concerns\ReadsReportedCost;
 use Spectra\Providers\Perplexity\Streaming\AgentStreaming;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Perplexity's Agent API (`POST /v1/agent`, which the SDKs call as
@@ -66,7 +67,7 @@ class AgentHandler implements ExtractsModelFromResponse, Handler, HasFinishReaso
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         return new Metrics(
             tokens: $this->tokensFromUsage($usage),
@@ -88,7 +89,7 @@ class AgentHandler implements ExtractsModelFromResponse, Handler, HasFinishReaso
             promptTokens: Payload::int($usage['input_tokens'] ?? null),
             completionTokens: Payload::int($usage['output_tokens'] ?? null),
             cachedTokens: Payload::int($input['cache_read_input_tokens'] ?? $input['cached_tokens'] ?? null),
-            reasoningTokens: Payload::int($usage['output_tokens_details']['reasoning_tokens'] ?? null),
+            reasoningTokens: Payload::int(Value::get($usage, 'output_tokens_details', 'reasoning_tokens')),
             cacheWriteTokens: Payload::int($input['cache_creation_input_tokens'] ?? null),
         );
     }
@@ -102,7 +103,7 @@ class AgentHandler implements ExtractsModelFromResponse, Handler, HasFinishReaso
      */
     public function toolCallsFromUsage(array $usage): array
     {
-        $details = is_array($usage['tool_calls_details'] ?? null) ? $usage['tool_calls_details'] : [];
+        $details = Value::map($usage['tool_calls_details'] ?? null);
         $counts = [];
 
         foreach ($details as $tool => $detail) {
@@ -123,7 +124,7 @@ class AgentHandler implements ExtractsModelFromResponse, Handler, HasFinishReaso
      */
     public function shouldSkipResponse(array $responseData): bool
     {
-        return in_array($responseData['status'] ?? null, self::PENDING_STATUSES, true);
+        return in_array($responseData['status'] ?? null, self::PENDING_STATUSES, strict: true);
     }
 
     /**
@@ -137,7 +138,7 @@ class AgentHandler implements ExtractsModelFromResponse, Handler, HasFinishReaso
             return null;
         }
 
-        $message = $responseData['error']['message'] ?? null;
+        $message = Value::stringOrNull(Value::get($responseData, 'error', 'message'));
 
         return filled($message) ? $message : 'Response failed';
     }

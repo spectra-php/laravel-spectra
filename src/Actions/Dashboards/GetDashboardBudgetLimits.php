@@ -7,6 +7,7 @@ namespace Spectra\Actions\Dashboards;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Spectra\Data\DashboardBudgetLimit;
+use Spectra\Models\SpectraBudget;
 use Spectra\Support\Budget\BudgetEnforcer;
 
 /**
@@ -33,8 +34,8 @@ class GetDashboardBudgetLimits
     {
         $budget = $this->budgets->getBudget($trackable);
 
-        if ($budget === null) {
-            return collect();
+        if (! $budget instanceof SpectraBudget) {
+            return new Collection;
         }
 
         $usage = $this->budgets->getUsage($trackable);
@@ -60,8 +61,8 @@ class GetDashboardBudgetLimits
         }
 
         return collect($rows)
-            ->filter(fn (array $row) => $row[3] > 0)
-            ->map(fn (array $row) => new DashboardBudgetLimit(metric: $row[0], period: $row[1], used: $row[2], limit: $row[3]))
+            ->filter(fn (array $row): bool => $row[3] > 0)
+            ->map(fn (array $row): DashboardBudgetLimit => new DashboardBudgetLimit(metric: $row[0], period: $row[1], used: $row[2], limit: $row[3]))
             ->values();
     }
 }

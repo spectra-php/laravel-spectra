@@ -93,7 +93,7 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
 
         foreach ($this->outputUrls($responseData) as $index => $url) {

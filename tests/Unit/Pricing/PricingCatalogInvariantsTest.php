@@ -35,19 +35,19 @@ function spectraCatalogRows(): array
     return $rows;
 }
 
-it('bundles a catalog for every built-in provider it prices itself', function () {
+it('bundles a catalog for every built-in provider it prices itself', function (): void {
     expect(array_keys(PricingCatalog::bundled()))->toBe([
         'anthropic', 'cerebras', 'cohere', 'deepinfra', 'elevenlabs', 'falai', 'fireworks', 'google', 'groq', 'mistral', 'openai', 'replicate', 'scaleway', 'together', 'xai',
     ]);
 });
 
-it('lists a pricing page for every provider, to check its prices on', function () {
+it('lists a pricing page for every provider, to check its prices on', function (): void {
     foreach (PricingCatalog::bundled() as $provider => $pricing) {
         expect($pricing->sources())->not->toBeEmpty("{$provider} lists no pricing page to check its prices on");
     }
 });
 
-it('prices the separately billed tool calls of OpenAI, Anthropic and xAI', function () {
+it('prices the separately billed tool calls of OpenAI, Anthropic and xAI', function (): void {
     $bundled = PricingCatalog::bundled();
 
     expect($bundled['openai']->toolCallPricing())->toHaveKeys(['web_search_call', 'file_search_call', 'code_interpreter_call'])
@@ -55,19 +55,19 @@ it('prices the separately billed tool calls of OpenAI, Anthropic and xAI', funct
         ->and($bundled['xai']->toolCallPricing())->toHaveKey('x_search_post');
 });
 
-it('parses every model in the bundled file', function () {
+it('parses every model in the bundled file', function (): void {
     $bundled = PricingCatalog::bundled();
 
     // A model with an unknown unit or tier, or without a standard tier, is left out with only a warning.
     foreach (PricingCatalog::bundledFile()->read()['providers'] as $provider => $section) {
-        $ids = Arr::map(array_keys($section['models']), fn (int|string $id) => (string) $id);
+        $ids = Arr::map(array_keys($section['models']), fn (int|string $id): string => (string) $id);
 
         expect($ids)->not->toBeEmpty("{$provider} has no models")
-            ->and(Arr::map($bundled[$provider]->models(), fn (ModelDefinition $model) => $model->getInternalName()))->toBe($ids, "{$provider} has a model that doesn't parse");
+            ->and(Arr::map($bundled[$provider]->models(), fn (ModelDefinition $model): string => $model->getInternalName()))->toBe($ids, "{$provider} has a model that doesn't parse");
     }
 });
 
-it('gives per-unit models a billable price on the standard tier', function () {
+it('gives per-unit models a billable price on the standard tier', function (): void {
     foreach (spectraCatalogRows() as [$provider, $name, $model, $tiers]) {
         if ($model['pricing_unit'] === PricingUnit::Tokens->value) {
             continue;
@@ -79,7 +79,7 @@ it('gives per-unit models a billable price on the standard tier', function () {
     }
 });
 
-it('states an input and an output price for every token model', function () {
+it('states an input and an output price for every token model', function (): void {
     // Read from the file: parsing turns a missing price into 0.
     foreach (PricingCatalog::bundledFile()->read()['providers'] as $provider => $section) {
         foreach ($section['models'] as $id => $model) {
@@ -87,14 +87,14 @@ it('states an input and an output price for every token model', function () {
                 continue;
             }
 
-            $standard = collect($model['tiers'])->first(fn (array $tier) => ($tier['tier'] ?? PricingTier::Standard->value) === PricingTier::Standard->value);
+            $standard = collect($model['tiers'])->first(fn (array $tier): bool => ($tier['tier'] ?? PricingTier::Standard->value) === PricingTier::Standard->value);
 
             expect($standard)->toHaveKeys(['input_price', 'output_price'], "{$provider}/{$id}");
         }
     }
 });
 
-it('uses only catalog types the model type resolution knows', function () {
+it('uses only catalog types the model type resolution knows', function (): void {
     $valid = ['text', 'embedding', 'image', 'audio', 'video'];
 
     foreach (spectraCatalogRows() as [$provider, $name, $model, $tiers]) {
@@ -102,7 +102,7 @@ it('uses only catalog types the model type resolution knows', function () {
     }
 });
 
-it('never lists the same model id or alias twice within a provider', function () {
+it('never lists the same model id or alias twice within a provider', function (): void {
     $seen = [];
 
     foreach (spectraCatalogRows() as [$provider, $name, $model, $tiers]) {
@@ -114,7 +114,7 @@ it('never lists the same model id or alias twice within a provider', function ()
     }
 });
 
-it('prices every fal.ai video model with variants at its first resolution with audio', function () {
+it('prices every fal.ai video model with variants at its first resolution with audio', function (): void {
     $checked = 0;
 
     foreach (PricingCatalog::bundled()['falai']->models() as $definition) {
@@ -141,7 +141,7 @@ it('prices every fal.ai video model with variants at its first resolution with a
     expect($checked)->toBeGreaterThan(0);
 });
 
-it('lists variants for every per-second fal.ai video model', function () {
+it('lists variants for every per-second fal.ai video model', function (): void {
     foreach (PricingCatalog::bundled()['falai']->models() as $definition) {
         $model = $definition->toModelArray();
 

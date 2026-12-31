@@ -7,6 +7,7 @@ namespace Spectra\Support\Dashboards;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
+use Spectra\Support\Value;
 
 /**
  * The Eloquent models behind a shared dashboard's stored trackable type and id.
@@ -53,6 +54,6 @@ class DashboardTrackables
 
         return $class === null
             ? new Collection
-            : $class::query()->findMany($ids)->toBase()->mapWithKeys(fn (Model $trackable) => [(string) $trackable->getKey() => $trackable]);
+            : $class::query()->findMany($ids)->toBase()->mapWithKeys(fn (Model $trackable): array => [Value::string($trackable->getKey()) => $trackable]);
     }
 }

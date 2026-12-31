@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Pricing\PricingLookup;
+use Spectra\Support\Value;
 
 /**
  * The filters the requests screen sends (provider, model, status, tags,
@@ -44,7 +45,7 @@ trait FiltersRequests
         }
 
         if ($request->filled('model')) {
-            $query->where('model', 'like', "%{$request->input('model')}%");
+            $query->where('model', 'like', "%{$request->string('model')}%");
         }
 
         if ($request->filled('status')) {
@@ -88,7 +89,7 @@ trait FiltersRequests
         }
 
         if ($request->filled('trace_id')) {
-            $query->forTrace((string) $request->input('trace_id'));
+            $query->forTrace($request->string('trace_id')->toString());
         }
 
         if ($request->filled('conversation_id')) {
@@ -116,13 +117,13 @@ trait FiltersRequests
         }
 
         if ($request->filled('tag')) {
-            $query->withTag($request->input('tag'));
+            $query->withTag($request->string('tag')->toString());
         }
 
         if ($request->filled('tags')) {
             $tags = is_array($request->input('tags'))
-                ? $request->input('tags')
-                : explode(',', $request->input('tags'));
+                ? array_values(array_map(Value::string(...), $request->input('tags')))
+                : explode(',', $request->string('tags')->toString());
             $query->withAnyTags($tags);
         }
     }

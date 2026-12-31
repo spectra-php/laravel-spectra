@@ -58,7 +58,7 @@ class ToolCallParser
         $calls = [];
 
         foreach ((array) ($response['output'] ?? []) as $item) {
-            if (is_array($item) && in_array($item['type'] ?? null, ['function_call', 'custom_tool_call'], true) && is_string($item['call_id'] ?? null)) {
+            if (is_array($item) && in_array($item['type'] ?? null, ['function_call', 'custom_tool_call'], strict: true) && is_string($item['call_id'] ?? null)) {
                 $calls[$item['call_id']] = ['name' => $this->string($item['name'] ?? null), 'arguments' => $this->decode($item['arguments'] ?? $item['input'] ?? null)];
             }
         }
@@ -159,7 +159,7 @@ class ToolCallParser
         $results = [];
         $index = count($input) - 1;
 
-        while ($index >= 0 && is_array($input[$index]) && in_array($input[$index]['type'] ?? null, ['function_call_output', 'custom_tool_call_output'], true)) {
+        while ($index >= 0 && is_array($input[$index]) && in_array($input[$index]['type'] ?? null, ['function_call_output', 'custom_tool_call_output'], strict: true)) {
             array_unshift($results, $input[$index]);
             $index--;
         }
@@ -169,7 +169,7 @@ class ToolCallParser
         }
 
         $calls = collect($input)
-            ->filter(fn (mixed $item): bool => is_array($item) && in_array($item['type'] ?? null, ['function_call', 'custom_tool_call'], true))
+            ->filter(fn (mixed $item): bool => is_array($item) && in_array($item['type'] ?? null, ['function_call', 'custom_tool_call'], strict: true))
             ->map(fn (array $item): array => [
                 'id' => $this->string($item['call_id'] ?? null),
                 'name' => $this->string($item['name'] ?? null),
@@ -312,7 +312,7 @@ class ToolCallParser
             return $value;
         }
 
-        return json_decode($value, true, 512, JSON_THROW_ON_ERROR);
+        return json_decode($value, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
     }
 
     /**

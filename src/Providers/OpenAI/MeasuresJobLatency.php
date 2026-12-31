@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Date;
 use Spectra\Support\Payload;
 
 /**
- * Generation time of an async OpenAI job (background response, video) from
- * its `created_at` / `completed_at` timestamps.
+ * Generation time of an async OpenAI job (a background response) from its
+ * `created_at` / `completed_at` timestamps.
  *
  * The HTTP call that fetched the finished job only measured a status poll,
  * so the job's own timestamps are the better latency.
@@ -42,10 +42,10 @@ trait MeasuresJobLatency
             return (int) round(Payload::float($value) * 1000);
         }
 
-        if (blank($value)) {
+        if (! is_string($value) || blank($value)) {
             return null;
         }
 
-        return rescue(fn () => Date::parse($value)->getTimestampMs(), null, false);
+        return rescue(fn () => Date::parse($value)->getTimestampMs(), report: false);
     }
 }

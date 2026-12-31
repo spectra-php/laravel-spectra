@@ -2,6 +2,10 @@ providers:
   - Spectra\SpectraServiceProvider
   - Workbench\App\Providers\WorkbenchServiceProvider
 
+# The maintainer commands (pricing-sync, pricing-drift) work on the local catalog, not the published one.
+env:
+  - SPECTRA_PRICING_URL=(empty)
+
 migrations:
   - database/migrations
 

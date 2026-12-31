@@ -14,7 +14,7 @@ use Spectra\Models\SpectraEvalRun;
 class GetDataset
 {
     /** Examples shown on the screen. */
-    private const EXAMPLES = 500;
+    private const int EXAMPLES = 500;
 
     /**
      * Get the dataset, its examples and its latest runs.
@@ -32,7 +32,7 @@ class GetDataset
                 'description' => $dataset->description,
                 'example_count' => $dataset->examples()->count(),
             ],
-            'examples' => $examples->map(fn (SpectraDatasetExample $example) => [
+            'examples' => $examples->map(fn (SpectraDatasetExample $example): array => [
                 'id' => $example->id,
                 'input' => $example->input,
                 'expected' => $example->expected,
@@ -41,7 +41,7 @@ class GetDataset
                 'created_at' => $example->created_at?->toIso8601String(),
             ])->all(),
             'runs' => SpectraEvalRun::query()->where('dataset', $dataset->name)->latest('started_at')->limit(10)->get()
-                ->map(fn (SpectraEvalRun $run) => GetEvaluations::run($run))->all(),
+                ->map(fn (SpectraEvalRun $run): array => GetEvaluations::run($run))->all(),
             'latest_input' => $dataset->examples()->latest('created_at')->first()?->input,
         ];
     }

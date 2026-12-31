@@ -13,6 +13,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\MessageTextExtractor;
 use Spectra\Support\Tracking\PayloadStore;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -23,10 +24,10 @@ use stdClass;
 class GetDashboardConversation
 {
     /** Calls read; a longer conversation is cut. */
-    private const LIMIT = 200;
+    private const int LIMIT = 200;
 
     /** ISO 8601 with milliseconds, as the screen reads it. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Create a new get dashboard conversation action instance.
@@ -75,21 +76,21 @@ class GetDashboardConversation
         }
 
         $turns = $calls
-            ->groupBy(fn (SpectraRequest $call) => $call->conversation_turn === null ? "call:{$call->id}" : "turn:{$call->conversation_turn}")
-            ->map(fn (Collection $turnCalls) => $this->turn($turnCalls, $showCosts, $showMessages))
+            ->groupBy(fn (SpectraRequest $call): string => $call->conversation_turn === null ? "call:{$call->id}" : "turn:{$call->conversation_turn}")
+            ->map(fn (Collection $turnCalls): array => $this->turn($turnCalls, $showCosts, $showMessages))
             ->values()
             ->all();
 
         return new DashboardConversationResponse(
             conversation_id: $conversationId,
-            request_count: (int) $totals->requests,
-            turn_count: (int) $totals->turns,
-            failed_count: (int) $totals->failed,
-            total_cost_in_cents: $showCosts ? (float) $totals->cost : null,
-            total_tokens: (int) $totals->tokens,
-            started_at: Date::parse((string) $totals->first_started_at)->format(self::ISO_MILLISECONDS),
-            last_activity_at: Date::parse((string) $totals->last_started_at)->format(self::ISO_MILLISECONDS),
-            truncated: (int) $totals->requests > $calls->count(),
+            request_count: Value::int($totals->requests),
+            turn_count: Value::int($totals->turns),
+            failed_count: Value::int($totals->failed),
+            total_cost_in_cents: $showCosts ? Value::float($totals->cost) : null,
+            total_tokens: Value::int($totals->tokens),
+            started_at: Date::parse(Value::string($totals->first_started_at))->format(self::ISO_MILLISECONDS),
+            last_activity_at: Date::parse(Value::string($totals->last_started_at))->format(self::ISO_MILLISECONDS),
+            truncated: Value::int($totals->requests) > $calls->count(),
             turns: $turns,
         );
     }
@@ -105,18 +106,18 @@ class GetDashboardConversation
         /** @var SpectraRequest $first */
         $first = $calls->first();
         $start = $this->startOf($first);
-        $end = $calls->max(fn (SpectraRequest $call) => $this->startOf($call)->getPreciseTimestamp(3) + ($call->latency_ms ?? 0));
-        $transcript = $showMessages ? $this->transcriptCalls($calls->filter(fn (SpectraRequest $call) => in_array($call->model_type, [ModelType::Text->value, null], true))) : collect();
+        $end = $calls->max(fn (SpectraRequest $call): float => $this->startOf($call)->getPreciseTimestamp(3) + ($call->latency_ms ?? 0));
+        $transcript = $showMessages ? $this->transcriptCalls($calls->filter(fn (SpectraRequest $call): bool => in_array($call->model_type, [ModelType::Text->value, null], strict: true))) : new Collection;
 
         return [
             'turn' => $first->conversation_turn,
             'started_at' => $start->format(self::ISO_MILLISECONDS),
-            'prompt' => $this->firstFilled($transcript, fn (SpectraRequest $call) => $this->messageTextExtractor->prompt($call->request)),
-            'reply' => $this->firstFilled($transcript->reverse(), fn (SpectraRequest $call) => $this->messageTextExtractor->reply($call)),
+            'prompt' => $this->firstFilled($transcript, fn (SpectraRequest $call): ?string => $this->messageTextExtractor->prompt($call->request)),
+            'reply' => $this->firstFilled($transcript->reverse(), fn (SpectraRequest $call): ?string => $this->messageTextExtractor->reply($call)),
             'request_count' => $calls->count(),
-            'failed_count' => $calls->filter(fn (SpectraRequest $call) => $call->isFailed())->count(),
-            'total_cost_in_cents' => $showCosts ? (float) $calls->filter(fn (SpectraRequest $call) => $call->isSuccessful())->sum('total_cost_in_cents') : null,
-            'total_tokens' => $calls->sum(fn (SpectraRequest $call) => $call->prompt_tokens + $call->completion_tokens),
+            'failed_count' => $calls->filter(fn (SpectraRequest $call): bool => $call->isFailed())->count(),
+            'total_cost_in_cents' => $showCosts ? Value::float($calls->filter(fn (SpectraRequest $call): bool => $call->isSuccessful())->sum('total_cost_in_cents')) : null,
+            'total_tokens' => $calls->sum(fn (SpectraRequest $call): int => $call->prompt_tokens + $call->completion_tokens),
             'duration_ms' => max(0, (int) round($end - $start->getPreciseTimestamp(3))),
         ];
     }
@@ -146,7 +147,7 @@ class GetDashboardConversation
         });
         $best = $ranks->max();
 
-        return $calls->filter(fn (SpectraRequest $call, int $key) => $ranks[$key] === $best);
+        return $calls->filter(fn (SpectraRequest $call, int $key): bool => $ranks[$key] === $best);
     }
 
     /**
@@ -157,14 +158,14 @@ class GetDashboardConversation
     private function asksForStructuredOutput(array $request): bool
     {
         $formats = [
-            $request['response_format']['type'] ?? null,
-            $request['text']['format']['type'] ?? null,
-            $request['output_format']['type'] ?? null,
-            $request['output_config']['format']['type'] ?? null,
+            Value::get($request, 'response_format', 'type'),
+            Value::get($request, 'text', 'format', 'type'),
+            Value::get($request, 'output_format', 'type'),
+            Value::get($request, 'output_config', 'format', 'type'),
         ];
 
         foreach ($formats as $format) {
-            if (in_array($format, ['json_schema', 'json_object'], true)) {
+            if (in_array($format, ['json_schema', 'json_object'], strict: true)) {
                 return true;
             }
         }

@@ -9,21 +9,22 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Spectra\Actions\Errors\GetErrorGroups;
+use Spectra\Support\Value;
 
 /**
  * The period's failed AI calls, grouped by what went wrong, as the
  * dashboard's errors screen shows them.
  */
-#[Description('Get the failed AI calls of a period, grouped by what went wrong: each group\'s error, how often it happened, and the calls to look at. Use get-request on one of them for the details.')]
+#[Name(value: 'get-errors')]
+#[Description(value: "Get the failed AI calls of a period, grouped by what went wrong: each group's error, how often it happened, and the calls to look at. Use get-request on one of them for the details.")]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetErrorsTool extends SpectraTool
 {
-    protected string $name = 'get-errors';
-
     /**
      * Get the tool's inputs.
      *
@@ -49,9 +50,9 @@ class GetErrorsTool extends SpectraTool
 
         $dateRange = $this->dateRange($request);
 
-        return Response::structured($this->truncate([
+        return Response::structured(Value::map($this->truncate([
             'range' => $this->describeRange($dateRange),
             ...$getErrorGroups($dateRange)->toArray(),
-        ], (int) ($request->get('max_chars') ?? self::MAX_CHARS)));
+        ], Value::int($request->get('max_chars') ?? self::MAX_CHARS))));
     }
 }

@@ -7,7 +7,7 @@ declare(strict_types=1);
  * video count and billed seconds it reads from both finished-operation
  * formats (the feature tests cover the Gemini API job end to end).
  */
-it('matches a completed veo response in the videos format', function () {
+it('matches a completed veo response in the videos format', function (): void {
     $response = [
         'name' => 'operations/123',
         'done' => true,
@@ -21,7 +21,7 @@ it('matches a completed veo response in the videos format', function () {
     expect($this->googleVideoHandler()->matchesResponse($response))->toBeTrue();
 });
 
-it('matches an in-progress veo operation', function () {
+it('matches an in-progress veo operation', function (): void {
     $response = [
         'name' => 'projects/123/locations/us-central1/publishers/google/models/veo-3.1-generate-001/operations/456',
         'done' => false,
@@ -30,7 +30,7 @@ it('matches an in-progress veo operation', function () {
     expect($this->googleVideoHandler()->matchesResponse($response))->toBeTrue();
 });
 
-it('leaves a text generation response to another handler', function () {
+it('leaves a text generation response to another handler', function (): void {
     $response = [
         'candidates' => [[
             'content' => ['parts' => [['text' => 'Hello']]],
@@ -42,7 +42,7 @@ it('leaves a text generation response to another handler', function () {
     expect($this->googleVideoHandler()->matchesResponse($response))->toBeFalse();
 });
 
-it('extracts video count from completed veo response with generateVideoResponse', function () {
+it('extracts video count from completed veo response with generateVideoResponse', function (): void {
     $response = [
         'response' => [
             'generateVideoResponse' => [
@@ -63,7 +63,7 @@ it('extracts video count from completed veo response with generateVideoResponse'
         ->and($metrics->video->durationSeconds)->toBe(16.0);
 });
 
-it('extracts video count from completed veo response with videos format', function () {
+it('extracts video count from completed veo response with videos format', function (): void {
     $response = [
         'done' => true,
         'response' => [
@@ -82,7 +82,7 @@ it('extracts video count from completed veo response with videos format', functi
         ->and($metrics->video->durationSeconds)->toBe(6.0);
 });
 
-it('returns null duration when not in request', function () {
+it('returns null duration when not in request', function (): void {
     $response = [
         'response' => [
             'generateVideoResponse' => [

@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
  * safe to run again after upgrading (vendor:publish would re-copy them with
  * new dates).
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->databasePath = sys_get_temp_dir().'/spectra-install-'.uniqid();
     File::ensureDirectoryExists($this->databasePath.'/migrations');
     app()->useDatabasePath($this->databasePath);
@@ -18,7 +18,7 @@ beforeEach(function () {
 
 afterEach(fn () => File::deleteDirectory($this->databasePath));
 
-it('publishes every migration on a fresh install', function () {
+it('publishes every migration on a fresh install', function (): void {
     $this->artisan('spectra:install')
         ->expectsConfirmation('Would you like to run migrations now?', 'no')
         ->assertSuccessful();
@@ -28,7 +28,7 @@ it('publishes every migration on a fresh install', function () {
     expect(File::files($this->databasePath.'/migrations'))->toHaveCount($packaged);
 });
 
-it('publishes only the missing migrations when run again', function () {
+it('publishes only the missing migrations when run again', function (): void {
     // An app that installed 1.x: the first two migrations, with their own dates.
     File::put($this->databasePath.'/migrations/2026_04_01_101010_create_spectra_entries.php', '<?php');
     File::put($this->databasePath.'/migrations/2026_06_10_101010_change_trackable_id_to_string_on_spectra_tables.php', '<?php');
@@ -66,7 +66,7 @@ it('publishes only the missing migrations when run again', function () {
     $this->artisan('spectra:install')->expectsOutputToContain('already published')->assertSuccessful();
 });
 
-it('publishes without running the migrations when not interactive, as from a Composer script', function () {
+it('publishes without running the migrations when not interactive, as from a Composer script', function (): void {
     $this->artisan('spectra:install', ['--no-interaction' => true])
         ->doesntExpectOutputToContain('Running Migrations')
         ->expectsOutputToContain('php artisan migrate')

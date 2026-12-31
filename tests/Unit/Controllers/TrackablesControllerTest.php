@@ -20,7 +20,7 @@ use Workbench\App\Models\User;
  * The trackables list endpoint: filters, sorting, input limits, success-only
  * cost and latency, and how trackable ids, types and names are resolved.
  */
-it('counts only the requests matching every request filter per trackable', function () {
+it('counts only the requests matching every request filter per trackable', function (): void {
     [$included] = SpectraRequest::factory()
         ->count(3)
         ->state(new Sequence(
@@ -32,7 +32,7 @@ it('counts only the requests matching every request filter per trackable', funct
 
     $included->attachTags(['priority']);
 
-    $controller = app(TrackablesController::class);
+    $controller = resolve(TrackablesController::class);
     $response = app()->call($controller->__invoke(...), ['request' => new Request([
         'period' => 'all',
         'provider' => 'openai',
@@ -54,7 +54,7 @@ it('counts only the requests matching every request filter per trackable', funct
         ->and($json['available_tags'])->toContain('priority');
 });
 
-it('lists only the trackables with requests inside a custom date range', function () {
+it('lists only the trackables with requests inside a custom date range', function (): void {
     $this->travelTo('2026-02-12 12:00:00');
 
     SpectraRequest::factory()
@@ -65,7 +65,7 @@ it('lists only the trackables with requests inside a custom date range', functio
         ))
         ->create();
 
-    $controller = app(TrackablesController::class);
+    $controller = resolve(TrackablesController::class);
     $response = app()->call($controller->__invoke(...), ['request' => new Request([
         'period' => 'custom',
         'start_date' => '2026-02-10',
@@ -82,11 +82,11 @@ it('lists only the trackables with requests inside a custom date range', functio
 
 function callTrackables(array $query): array
 {
-    return app()->call([app(TrackablesController::class), '__invoke'], ['request' => new Request(['period' => 'all', ...$query])])->toArray();
+    return app()->call([resolve(TrackablesController::class), '__invoke'], ['request' => new Request(['period' => 'all', ...$query])])->toArray();
 }
 
-it('names the most used model of the period, not of all time', function (bool $onRollups) {
-    Gate::define('viewSpectra', fn ($user = null) => true);
+it('names the most used model of the period, not of all time', function (bool $onRollups): void {
+    Gate::define('viewSpectra', fn ($user = null): true => true);
     config(['spectra.dashboard.read_from_rollups' => $onRollups]);
     $this->travelTo('2026-02-12 12:00:00');
     foreach ([['gpt-4o', '2026-01-10 08:00:00'], ['gpt-4o', '2026-01-11 08:00:00'], ['gpt-5.4', '2026-02-10 08:00:00']] as [$model, $at]) {
@@ -99,7 +99,7 @@ it('names the most used model of the period, not of all time', function (bool $o
     expect($json['data'][0]['top_model'])->toBe('gpt-5.4');
 })->with(['from the daily stats' => true, 'from the calls' => false]);
 
-it('sorts trackables by token usage', function () {
+it('sorts trackables by token usage', function (): void {
     SpectraRequest::factory()->create(['prompt_tokens' => 10, 'completion_tokens' => 0, 'total_cost_in_cents' => 500, 'trackable_type' => 'App\\Models\\User', 'trackable_id' => 'few-tokens']);
     SpectraRequest::factory()->create(['prompt_tokens' => 900, 'completion_tokens' => 0, 'total_cost_in_cents' => 1, 'trackable_type' => 'App\\Models\\User', 'trackable_id' => 'many-tokens']);
 
@@ -108,7 +108,7 @@ it('sorts trackables by token usage', function () {
     expect(collect($json['data'])->pluck('trackable_id')->all())->toBe(['many-tokens', 'few-tokens']);
 });
 
-it('falls back to a descending cost sort for an unknown sort column or direction', function () {
+it('falls back to a descending cost sort for an unknown sort column or direction', function (): void {
     SpectraRequest::factory()->create(['total_cost_in_cents' => 1, 'trackable_type' => 'App\\Models\\User', 'trackable_id' => 'cheap']);
     SpectraRequest::factory()->create(['total_cost_in_cents' => 9, 'trackable_type' => 'App\\Models\\User', 'trackable_id' => 'pricey']);
 
@@ -117,13 +117,13 @@ it('falls back to a descending cost sort for an unknown sort column or direction
     expect(collect($json['data'])->pluck('trackable_id')->all())->toBe(['pricey', 'cheap']);
 });
 
-it('caps the page size at 100', function () {
-    $paginated = app(GetFilteredTrackables::class)(new Request(['per_page' => 100000]), new DateRange(null, null));
+it('caps the page size at 100', function (): void {
+    $paginated = resolve(GetFilteredTrackables::class)(new Request(['per_page' => 100000]), new DateRange(start: null, end: null));
 
     expect($paginated->perPage())->toBe(100);
 });
 
-it('counts failed requests but leaves their cost and latency out of each trackable row', function () {
+it('counts failed requests but leaves their cost and latency out of each trackable row', function (): void {
     SpectraRequest::factory()->create(['status_code' => 200, 'total_cost_in_cents' => 100, 'latency_ms' => 100, 'trackable_type' => 'App\\Models\\User', 'trackable_id' => '1']);
     SpectraRequest::factory()->create(['status_code' => 500, 'total_cost_in_cents' => 900, 'latency_ms' => 9000, 'trackable_type' => 'App\\Models\\User', 'trackable_id' => '1']);
 
@@ -134,13 +134,13 @@ it('counts failed requests but leaves their cost and latency out of each trackab
         ->and($row['avg_latency'])->toBe(100.0);
 });
 
-it('keeps ULID trackable ids intact', function () {
+it('keeps ULID trackable ids intact', function (): void {
     SpectraRequest::factory()->create(['trackable_type' => 'App\\Models\\Team', 'trackable_id' => '01JBXQ7Z9V8K3M4N5P6Q7R8S9T']);
 
     expect(callTrackables([])['data'][0]['trackable_id'])->toBe('01JBXQ7Z9V8K3M4N5P6Q7R8S9T');
 });
 
-it('counts trackables by type and id together', function () {
+it('counts trackables by type and id together', function (): void {
     SpectraRequest::factory()->create(['trackable_type' => 'App\\Models\\User', 'trackable_id' => '1']);
     SpectraRequest::factory()->create(['trackable_type' => 'App\\Models\\User', 'trackable_id' => '1']);
     SpectraRequest::factory()->create(['trackable_type' => 'App\\Models\\Team', 'trackable_id' => '1']);
@@ -148,54 +148,54 @@ it('counts trackables by type and id together', function () {
     expect(callTrackables([])['summary']['total_trackables'])->toBe(2);
 });
 
-it('limits the list, summary and type filter to users when asked', function () {
+it('limits the list, summary and type filter to users when asked', function (): void {
     Relation::morphMap(['member' => User::class, 'conversation' => SpectraRequest::class]);
 
     SpectraRequest::factory()->create(['total_cost_in_cents' => 10, 'trackable_type' => 'member', 'trackable_id' => '1']);
     SpectraRequest::factory()->create(['total_cost_in_cents' => 20, 'trackable_type' => 'conversation', 'trackable_id' => '01a1b04c-d820-7140-bea1-3e85e8d94cfb']);
     SpectraRequest::factory()->create(['total_cost_in_cents' => 40, 'trackable_type' => 'App\\Models\\Gone', 'trackable_id' => '3']);
 
-    $users = app()->call([app(TrackablesController::class), '__invoke'], ['request' => new Request(['period' => 'all', 'users_only' => '1'])])->toArray();
-    $all = app()->call([app(TrackablesController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
+    $users = app()->call([resolve(TrackablesController::class), '__invoke'], ['request' => new Request(['period' => 'all', 'users_only' => '1'])])->toArray();
+    $all = app()->call([resolve(TrackablesController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
 
-    expect(collect($users['data'])->map(fn ($row) => "{$row['trackable_type']}#{$row['trackable_id']}")->all())->toBe(['member#1'])
+    expect(collect($users['data'])->map(fn ($row): string => "{$row['trackable_type']}#{$row['trackable_id']}")->all())->toBe(['member#1'])
         ->and($users['total'])->toBe(1)
         ->and($users['summary']['total_trackables'])->toBe(1)
         ->and((float) $users['summary']['total_cost'])->toEqualWithDelta(10.0, 0.0001)
         ->and($users['available_trackable_types'])->toBe(['member'])
         ->and($all['total'])->toBe(3)
         ->and($all['available_trackable_types'])->toHaveCount(3);
-})->after(fn () => Relation::morphMap([], false));
+})->after(fn () => Relation::morphMap([], merge: false));
 
-it('lists nobody as a user when no call was attributed to one', function () {
+it('lists nobody as a user when no call was attributed to one', function (): void {
     SpectraRequest::factory()->create(['total_cost_in_cents' => 20, 'trackable_type' => 'conversation', 'trackable_id' => '48']);
 
-    $json = app()->call([app(TrackablesController::class), '__invoke'], ['request' => new Request(['period' => 'all', 'users_only' => '1'])])->toArray();
+    $json = app()->call([resolve(TrackablesController::class), '__invoke'], ['request' => new Request(['period' => 'all', 'users_only' => '1'])])->toArray();
 
     expect($json['data'])->toHaveCount(0)
         ->and($json['summary']['total_trackables'])->toBe(0)
         ->and($json['available_trackable_types'])->toBe([]);
 });
 
-it('resolves trackable names through the morph map', function () {
+it('resolves trackable names through the morph map', function (): void {
     Relation::morphMap(['member' => User::class]);
     $user = User::query()->create(['name' => 'Ada', 'email' => 'ada@example.com', 'password' => 'secret']);
     SpectraRequest::factory()->create(['trackable_type' => 'member', 'trackable_id' => (string) $user->getKey()]);
 
     $json = callTrackables([]);
-    $details = app()->call([app(ShowTrackableController::class), '__invoke'], [
+    $details = app()->call([resolve(ShowTrackableController::class), '__invoke'], [
         'request' => new Request(['period' => 'all', 'type' => 'member']),
         'id' => (string) $user->getKey(),
     ])->toArray();
 
     expect($json['data'][0]['trackable_name'])->toBe('Ada')
         ->and($details['trackable']['name'])->toBe('Ada');
-})->after(fn () => Relation::morphMap([], false));
+})->after(fn () => Relation::morphMap([], merge: false));
 
-it('never instantiates a trackable type that is not an Eloquent model', function () {
+it('never instantiates a trackable type that is not an Eloquent model', function (): void {
     SpectraRequest::factory()->create(['trackable_type' => Request::class, 'trackable_id' => '1']);
 
-    $details = app()->call([app(ShowTrackableController::class), '__invoke'], [
+    $details = app()->call([resolve(ShowTrackableController::class), '__invoke'], [
         'request' => new Request(['period' => 'all', 'type' => Request::class]),
         'id' => '1',
     ])->toArray();
@@ -204,7 +204,7 @@ it('never instantiates a trackable type that is not an Eloquent model', function
         ->and($details['trackable'])->not->toHaveKey('name');
 });
 
-it('lists only the trackables of the type asked for and offers every stored type', function () {
+it('lists only the trackables of the type asked for and offers every stored type', function (): void {
     SpectraRequest::factory()->create(['trackable_type' => 'App\\Models\\User', 'trackable_id' => '1']);
     SpectraRequest::factory()->create(['trackable_type' => 'App\\Models\\Team', 'trackable_id' => '1']);
     SpectraRequest::factory()->create();
@@ -217,12 +217,12 @@ it('lists only the trackables of the type asked for and offers every stored type
         ->and($json['available_trackable_types'])->toBe(['App\\Models\\Team', 'App\\Models\\User']);
 });
 
-it('reports a trackable model per provider so the same model on two providers stays apart', function () {
+it('reports a trackable model per provider so the same model on two providers stays apart', function (): void {
     $rows = ['trackable_type' => 'App\\Models\\User', 'trackable_id' => '1', 'model' => 'gpt-4o', 'status_code' => 200, 'total_cost_in_cents' => 10, 'created_at' => now()];
     SpectraRequest::factory()->count(2)->create($rows + ['provider' => 'openai']);
     SpectraRequest::factory()->create($rows + ['provider' => 'openrouter']);
 
-    $details = app()->call([app(ShowTrackableController::class), '__invoke'], [
+    $details = app()->call([resolve(ShowTrackableController::class), '__invoke'], [
         'request' => new Request(['period' => 'all', 'type' => 'App\\Models\\User']),
         'id' => '1',
     ])->toArray();

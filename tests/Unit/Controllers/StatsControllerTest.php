@@ -12,7 +12,7 @@ use Spectra\Models\SpectraRequest;
  * The stats dashboard endpoint: latency by model type, the calls recorded at
  * $0 for want of a price, and the date range filters.
  */
-it('averages latency and sums cost per model type', function () {
+it('averages latency and sums cost per model type', function (): void {
     config()->set('spectra.dashboard.layout', 'full');
 
     SpectraRequest::factory()
@@ -24,7 +24,7 @@ it('averages latency and sums cost per model type', function () {
         ))
         ->create();
 
-    $json = app()->call([app(StatsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
+    $json = app()->call([resolve(StatsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
 
     $rows = collect($json['latency_by_model_type'])->keyBy('model_type');
 
@@ -37,7 +37,7 @@ it('averages latency and sums cost per model type', function () {
         ->and((float) $json['cost_by_model_type']['image'])->toEqualWithDelta(0.0, 0.0001);
 });
 
-it('counts the successful calls of models without a price and names the models', function () {
+it('counts the successful calls of models without a price and names the models', function (): void {
     config()->set('spectra.dashboard.layout', 'full');
 
     SpectraRequest::factory()
@@ -56,13 +56,13 @@ it('counts the successful calls of models without a price and names the models',
         ))
         ->create();
 
-    $json = app()->call([app(StatsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
+    $json = app()->call([resolve(StatsController::class), '__invoke'], ['request' => new Request(['period' => 'month'])])->toArray();
 
     expect($json['unpriced']['request_count'])->toBe(2)
         ->and($json['unpriced']['models'])->toBe(['ft:gpt-4o-mini:acme']);
 });
 
-it('counts only the requests inside a custom date range', function () {
+it('counts only the requests inside a custom date range', function (): void {
     config()->set('spectra.dashboard.layout', 'full');
     $this->travelTo('2026-02-12 12:00:00');
 
@@ -74,7 +74,7 @@ it('counts only the requests inside a custom date range', function () {
         ))
         ->create();
 
-    $controller = app(StatsController::class);
+    $controller = resolve(StatsController::class);
     $response = app()->call($controller->__invoke(...), ['request' => new Request([
         'period' => 'custom',
         'start_date' => '2026-02-10',
@@ -90,7 +90,7 @@ it('counts only the requests inside a custom date range', function () {
         ->and($json['recent_requests'][0]['model'])->toBe('gpt-4o');
 });
 
-it('counts requests of every date when the period is all', function () {
+it('counts requests of every date when the period is all', function (): void {
     config()->set('spectra.dashboard.layout', 'full');
     $this->travelTo('2026-02-12 12:00:00');
 
@@ -102,7 +102,7 @@ it('counts requests of every date when the period is all', function () {
         ))
         ->create();
 
-    $controller = app(StatsController::class);
+    $controller = resolve(StatsController::class);
     $response = app()->call($controller->__invoke(...), ['request' => new Request([
         'period' => 'all',
     ])]);

@@ -19,7 +19,7 @@ class BudgetAccess
      */
     public static function enabled(): bool
     {
-        return (bool) config('spectra.dashboard.budgets', true);
+        return (bool) config('spectra.dashboard.budgets', default: true);
     }
 
     /**

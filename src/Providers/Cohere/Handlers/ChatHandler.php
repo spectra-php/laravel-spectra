@@ -17,6 +17,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Providers\Cohere\Streaming\ChatStreaming;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Cohere v2 Chat (`POST /v2/chat`), streamed or not.
@@ -53,7 +54,7 @@ class ChatHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         return new Metrics(tokens: self::tokensFromUsage($usage));
     }
@@ -85,15 +86,19 @@ class ChatHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public function extractResponse(array $response): ?string
     {
-        if (! isset($response['message']['content']) || ! is_array($response['message']['content'])) {
+        $content = Value::get($response, 'message', 'content');
+
+        if (! is_array($content)) {
             return null;
         }
 
         $texts = [];
 
-        foreach ($response['message']['content'] as $block) {
-            if (($block['type'] ?? null) === 'text' && filled($block['text'] ?? null)) {
-                $texts[] = $block['text'];
+        foreach ($content as $block) {
+            $text = Value::stringOrNull(Value::get($block, 'text'));
+
+            if (Value::get($block, 'type') === 'text' && filled($text)) {
+                $texts[] = $text;
             }
         }
 
@@ -107,7 +112,7 @@ class ChatHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public function extractFinishReason(array $response): ?string
     {
-        return $response['finish_reason'] ?? null;
+        return Value::stringOrNull($response['finish_reason'] ?? null);
     }
 
     /**

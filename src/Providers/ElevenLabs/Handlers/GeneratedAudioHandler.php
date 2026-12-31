@@ -13,6 +13,7 @@ use Spectra\Data\AudioMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Base for ElevenLabs endpoints that generate audio from a prompt (sound
@@ -79,7 +80,7 @@ abstract class GeneratedAudioHandler implements ExtractsModelFromRequest, Handle
     {
         $model = $requestData['model_id'] ?? null;
 
-        return filled($model) ? $model : $this->defaultModel();
+        return filled($model) ? Value::stringOrNull($model) : $this->defaultModel();
     }
 
     /**
@@ -94,6 +95,6 @@ abstract class GeneratedAudioHandler implements ExtractsModelFromRequest, Handle
             return [];
         }
 
-        return [app(MediaPersister::class)->store($requestId, 0, $rawBody, 'mp3')];
+        return [resolve(MediaPersister::class)->store($requestId, 0, $rawBody, 'mp3')];
     }
 }

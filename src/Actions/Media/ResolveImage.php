@@ -12,6 +12,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Exceptions\MediaUnavailableException;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Tracking\RequestDataFilter;
+use Spectra\Support\Value;
 
 /**
  * One generated image of a request: from the media disk when it was
@@ -35,7 +36,7 @@ class ResolveImage
 
         if (isset($media[$index])) {
             $path = $media[$index];
-            $disk = config('spectra.storage.media.disk', 'local');
+            $disk = Value::stringOrNull(config('spectra.storage.media.disk', 'local'));
             $content = Storage::disk($disk)->get($path);
 
             throw_unless(filled($content), MediaUnavailableException::class);
@@ -67,19 +68,19 @@ class ResolveImage
     {
         // Responses API: output[].result where type === 'image_generation_call'
         $imageItems = collect(Arr::wrap($response['output'] ?? []))
-            ->filter(fn (mixed $item) => is_array($item) && ($item['type'] ?? '') === 'image_generation_call')
+            ->filter(fn (mixed $item): bool => is_array($item) && ($item['type'] ?? '') === 'image_generation_call')
             ->values();
 
         if ($imageItems->isNotEmpty()) {
-            $value = $imageItems[$index]['result'] ?? null;
+            $value = Value::get($imageItems[$index] ?? null, 'result');
 
-            return $value !== RequestDataFilter::STRIPPED ? $value : null;
+            return is_string($value) && $value !== RequestDataFilter::STRIPPED ? $value : null;
         }
 
         // DALL-E format: data[].b64_json
-        $value = $response['data'][$index]['b64_json'] ?? null;
+        $value = Value::get($response, 'data', $index, 'b64_json');
 
-        return $value !== RequestDataFilter::STRIPPED ? $value : null;
+        return is_string($value) && $value !== RequestDataFilter::STRIPPED ? $value : null;
     }
 
     /**

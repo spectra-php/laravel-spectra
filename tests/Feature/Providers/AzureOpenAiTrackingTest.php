@@ -13,7 +13,7 @@ use Spectra\Support\ProviderRegistry;
  * normalized to the OpenAI /v1 endpoint. Costs are worked out by hand from
  * the catalog's openai prices (cents per 1M tokens).
  */
-it('records azure chat completions as openai on the v1 endpoint', function (string $url) {
+it('records azure chat completions as openai on the v1 endpoint', function (string $url): void {
     Http::fake(['*' => Http::response($this->loadMockResponse('openai/azure_chat_completion.json'))]);
 
     // Deployment requests name no model; it comes from the response.
@@ -34,7 +34,7 @@ it('records azure chat completions as openai on the v1 endpoint', function (stri
     'v1 api on services.ai.azure.com' => ['https://mspa-portal-resource.services.ai.azure.com/openai/v1/chat/completions'],
 ]);
 
-it('records azure embeddings as openai embeddings with their cost', function () {
+it('records azure embeddings as openai embeddings with their cost', function (): void {
     Http::fake(['*' => Http::response($this->loadMockResponse('openai/embedding.json'))]);
 
     Http::post('https://contoso.openai.azure.com/openai/deployments/embeddings/embeddings?api-version=2024-10-21', ['input' => 'hello']);
@@ -50,7 +50,7 @@ it('records azure embeddings as openai embeddings with their cost', function () 
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.00001, 1e-12);
 });
 
-it('maps the azure responses preview api to the v1 responses endpoint', function () {
+it('maps the azure responses preview api to the v1 responses endpoint', function (): void {
     Http::fake(['*' => Http::response($this->loadMockResponse('openai/response.json'))]);
 
     Http::post('https://contoso.openai.azure.com/openai/responses?api-version=2025-04-01-preview', ['model' => 'gpt-4.1', 'input' => 'Hi']);
@@ -67,7 +67,7 @@ it('maps the azure responses preview api to the v1 responses endpoint', function
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0768, 1e-9);
 });
 
-it('names an image or speech call after its deployment when the response names no model', function () {
+it('names an image or speech call after its deployment when the response names no model', function (): void {
     Http::fake([
         'contoso.openai.azure.com/openai/deployments/dall-e-3/*' => Http::response($this->loadMockResponse('openai/image_generation.json')),
         'contoso.openai.azure.com/openai/deployments/tts-1/*' => Http::response('ID3fake-mp3-bytes', 200, ['Content-Type' => 'audio/mpeg']),
@@ -89,7 +89,7 @@ it('names an image or speech call after its deployment when the response names n
         ->and((float) $speech->total_cost_in_cents)->toEqualWithDelta(0.0165, 1e-9);
 });
 
-it('does not track non-usage azure endpoints', function () {
+it('does not track non-usage azure endpoints', function (): void {
     Http::fake(['*' => Http::response(['object' => 'list', 'data' => []])]);
 
     Http::get('https://contoso.openai.azure.com/openai/models?api-version=2024-10-21');
@@ -98,7 +98,7 @@ it('does not track non-usage azure endpoints', function () {
     expect(SpectraRequest::query()->count())->toBe(0);
 });
 
-it('records requests to a custom azure domain configured through laravel-ai', function () {
+it('records requests to a custom azure domain configured through laravel-ai', function (): void {
     config([
         'ai.providers.openai.url' => 'https://api.openai.com/v1',
         'ai.providers.azure.url' => 'https://ai-gateway.contoso.com',

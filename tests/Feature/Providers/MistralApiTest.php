@@ -13,11 +13,11 @@ use Spectra\Models\SpectraRequest;
 function mistralSse(array ...$events): string
 {
     return collect($events)
-        ->map(fn (array $event) => 'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n")
+        ->map(fn (array $event): string => 'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n")
         ->implode('')."data: [DONE]\n\n";
 }
 
-it('bills a reasoning response with its cache hits and thinking inside the output', function () {
+it('bills a reasoning response with its cache hits and thinking inside the output', function (): void {
     Http::fake(['api.mistral.ai/*' => Http::response($this->loadMockResponse('mistral/chat-reasoning.json'))]);
 
     Http::post('https://api.mistral.ai/v1/chat/completions', ['model' => 'mistral-large-4', 'reasoning_effort' => 'high', 'messages' => []]);
@@ -36,7 +36,7 @@ it('bills a reasoning response with its cache hits and thinking inside the outpu
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.25494, 1e-9);
 });
 
-it('records the tier Mistral says it served and bills it at standard without a published price', function () {
+it('records the tier Mistral says it served and bills it at standard without a published price', function (): void {
     $body = $this->loadMockResponse('mistral/chat.json');
     $body['usage']['service_tier'] = 'priority';
     Http::fake(['api.mistral.ai/*' => Http::response($body)]);
@@ -50,12 +50,12 @@ it('records the tier Mistral says it served and bills it at standard without a p
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0049, 1e-12);
 });
 
-it('records a streamed reasoning response with its answer text and cost', function () {
+it('records a streamed reasoning response with its answer text and cost', function (): void {
     $chunk = fn (mixed $content, ?string $finish = null, ?array $usage = null) => Arr::where([
         'id' => 'cmpl-mistral-stream', 'object' => 'chat.completion.chunk', 'created' => 1773842038, 'model' => 'mistral-medium-3-5',
         'choices' => [['index' => 0, 'delta' => ['role' => 'assistant', 'content' => $content], 'finish_reason' => $finish]],
         'usage' => $usage,
-    ], fn ($value) => $value !== null);
+    ], fn ($value): bool => $value !== null);
 
     $sse = mistralSse(
         $chunk([['type' => 'thinking', 'thinking' => [['type' => 'text', 'text' => '17 × 23 = 17 × 20 + 17 × 3']]]]),
@@ -80,7 +80,7 @@ it('records a streamed reasoning response with its answer text and cost', functi
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0666, 1e-9);
 });
 
-it('bills OCR per page', function () {
+it('bills OCR per page', function (): void {
     Http::fake(['api.mistral.ai/*' => Http::response($this->loadMockResponse('mistral/ocr.json'))]);
 
     Http::post('https://api.mistral.ai/v1/ocr', [

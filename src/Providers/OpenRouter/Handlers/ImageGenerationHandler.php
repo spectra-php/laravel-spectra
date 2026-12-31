@@ -15,6 +15,7 @@ use Spectra\Providers\Concerns\OpenAiCompatibleStreaming;
 use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * OpenRouter's image API, `POST /api/v1/images`.
@@ -97,17 +98,21 @@ class ImageGenerationHandler implements Handler, HasMedia, StreamsResponse
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
 
         foreach ($this->images($responseData) as $index => $image) {
-            $content = is_string($image['b64_json'] ?? null) ? base64_decode($image['b64_json'], true) : false;
+            $content = is_string($image['b64_json'] ?? null) ? base64_decode($image['b64_json'], strict: true) : false;
 
             if ($content === false || blank($content)) {
                 continue;
             }
 
-            $stored[] = $persister->store($requestId, $index, $content, $this->extension($image['media_type'] ?? null));
+            $path = $persister->tryStore($requestId, $index, $content, $this->extension($image['media_type'] ?? null));
+
+            if ($path !== null) {
+                $stored[] = $path;
+            }
         }
 
         return $stored;
@@ -121,9 +126,7 @@ class ImageGenerationHandler implements Handler, HasMedia, StreamsResponse
      */
     protected function images(array $data): array
     {
-        $images = $data['data'] ?? [];
-
-        return is_array($images) ? array_values(array_filter($images, is_array(...))) : [];
+        return Value::maps($data['data'] ?? null);
     }
 
     /**

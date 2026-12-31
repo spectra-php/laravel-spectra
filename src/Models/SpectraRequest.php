@@ -5,11 +5,18 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\HasBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -17,7 +24,9 @@ use Illuminate\Support\Str;
 use Spectra\Database\Factories\SpectraRequestFactory;
 use Spectra\Support\Casts\PreciseDateTime;
 use Spectra\Support\ProviderRegistry;
+use Spectra\Support\Query\ProviderModelBuilder;
 use Spectra\Support\Tracking\PayloadStore;
+use Spectra\Support\Value;
 
 /**
  * One tracked AI call: the provider, model and endpoint, who made it, its
@@ -90,7 +99,7 @@ use Spectra\Support\Tracking\PayloadStore;
  * @property CarbonInterface|null $started_at
  * @property CarbonInterface|null $completed_at
  * @property CarbonInterface|null $expires_at
- * @property-read string|null $prompt
+ * @property-read string|array<array-key, mixed>|null $prompt
  * @property-read string|null $response_text
  * @property-read int $total_tokens
  * @property-read string|null $formatted_created_at
@@ -128,6 +137,11 @@ use Spectra\Support\Tracking\PayloadStore;
  * @property-read mixed $tts_duration_sum
  * @property-read mixed $stt_duration_sum
  * @property-read mixed $avg_latency_ms
+ * @property-read mixed $min_latency_ms
+ * @property-read mixed $max_latency_ms
+ * @property-read mixed $successful_count
+ * @property-read mixed $prompt_sum
+ * @property-read mixed $completion_sum
  * @property-read mixed $failed_count
  * @property-read mixed $tokens
  * @property-read mixed $first_started_at
@@ -136,41 +150,29 @@ use Spectra\Support\Tracking\PayloadStore;
  * @property-read mixed $duration_ms
  * @property-read Collection<int, SpectraTag> $tags
  */
+#[Appends(['provider_display_name', 'total_tokens', 'formatted_created_at', 'created_at_human'])]
+#[Guarded(['id'])]
+#[UseFactory(factoryClass: SpectraRequestFactory::class)]
+#[Hidden(['request', 'response'])]
+#[WithoutTimestamps]
 class SpectraRequest extends Model
 {
+    /** @use HasBuilder<ProviderModelBuilder<static>> */
+    use HasBuilder;
+
     /** @use HasFactory<SpectraRequestFactory> */
     use HasFactory;
 
     use HasUuids;
 
-    public $timestamps = false;
+    /** The query builder with the provider() and model() filters; a property, because a subclass doesn't inherit #[UseEloquentBuilder] on Laravel 13.5. */
+    protected static string $builder = ProviderModelBuilder::class;
 
     /** SQL condition that holds for a successful request (see the class docblock). */
     public const SUCCESSFUL_SQL = '(status_code BETWEEN 200 AND 299 AND error_type IS NULL)';
 
     /** SQL condition that holds for a failed request, the complement of SUCCESSFUL_SQL. */
     public const FAILED_SQL = '(status_code IS NULL OR status_code NOT BETWEEN 200 AND 299 OR error_type IS NOT NULL)';
-
-    /**
-     * Create a new factory instance for the model.
-     */
-    protected static function newFactory(): SpectraRequestFactory
-    {
-        return SpectraRequestFactory::new();
-    }
-
-    protected $guarded = [];
-
-    /**
-     * The raw request/response payloads are heavy and potentially sensitive,
-     * so they are hidden from serialization by default. The request-details
-     * endpoint re-exposes them explicitly via makeVisible().
-     *
-     * @var list<string>
-     */
-    protected $hidden = ['request', 'response'];
-
-    protected $appends = ['provider_display_name', 'total_tokens', 'formatted_created_at', 'created_at_human'];
 
     /**
      * Whether the bodies in spectra_request_payloads were read, so a row that
@@ -184,8 +186,8 @@ class SpectraRequest extends Model
     protected function casts(): array
     {
         return [
-            'request' => 'json',
-            'response' => 'json',
+            'request' => 'array',
+            'response' => 'array',
             'prompt_tokens' => 'integer',
             'completion_tokens' => 'integer',
             'cached_tokens' => 'integer',
@@ -210,9 +212,9 @@ class SpectraRequest extends Model
             'is_reasoning' => 'boolean',
             'is_streaming' => 'boolean',
             'has_tool_calls' => 'boolean',
-            'tool_call_counts' => 'json',
-            'media_storage_path' => 'json',
-            'metadata' => 'json',
+            'tool_call_counts' => 'array',
+            'media_storage_path' => 'array',
+            'metadata' => 'array',
             'status_code' => 'integer',
             // A freshly created row still holds the trackable's own key type.
             'trackable_id' => 'string',
@@ -224,7 +226,7 @@ class SpectraRequest extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 
     /**
@@ -235,7 +237,7 @@ class SpectraRequest extends Model
      */
     public function getAttribute($key): mixed
     {
-        if (in_array($key, PayloadStore::ATTRIBUTES, true) && $this->exists && ! $this->payloadLoaded && blank($this->attributes[$key] ?? null) && app(PayloadStore::class)->isAvailable()) {
+        if (in_array($key, PayloadStore::ATTRIBUTES, strict: true) && $this->exists && ! $this->payloadLoaded && blank($this->attributes[$key] ?? null) && resolve(PayloadStore::class)->isAvailable()) {
             $this->setPayload(SpectraRequestPayload::query()->whereKey($this->getKey())->first());
         }
 
@@ -249,7 +251,7 @@ class SpectraRequest extends Model
      */
     public function attributesToArray(): array
     {
-        if ($this->exists && ! $this->payloadLoaded && array_diff(PayloadStore::ATTRIBUTES, $this->getHidden()) !== [] && app(PayloadStore::class)->isAvailable()) {
+        if ($this->exists && ! $this->payloadLoaded && array_diff(PayloadStore::ATTRIBUTES, $this->getHidden()) !== [] && resolve(PayloadStore::class)->isAvailable()) {
             $this->setPayload(SpectraRequestPayload::query()->whereKey($this->getKey())->first());
         }
 
@@ -273,7 +275,7 @@ class SpectraRequest extends Model
         $this->payloadLoaded = true;
 
         foreach (PayloadStore::ATTRIBUTES as $attribute) {
-            if ($payload !== null && filled($payload->{$attribute}) && blank($this->attributes[$attribute] ?? null)) {
+            if ($payload instanceof SpectraRequestPayload && filled($payload->{$attribute}) && blank($this->attributes[$attribute] ?? null)) {
                 $this->attributes[$attribute] = $payload->{$attribute};
                 $this->syncOriginalAttribute($attribute);
             }
@@ -311,11 +313,10 @@ class SpectraRequest extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeWithTag(Builder $query, string $tag): Builder
+    #[Scope]
+    protected function withTag(Builder $query, string $tag): Builder
     {
-        return $query->whereHas('tags', function ($tagQuery) use ($tag) {
-            $tagQuery->where('name', $tag);
-        });
+        return $query->whereRelation('tags', 'name', $tag);
     }
 
     /**
@@ -325,9 +326,10 @@ class SpectraRequest extends Model
      * @param  array<int, string>  $tags
      * @return Builder<static>
      */
-    public function scopeWithAnyTags(Builder $query, array $tags): Builder
+    #[Scope]
+    protected function withAnyTags(Builder $query, array $tags): Builder
     {
-        return $query->whereHas('tags', function ($tagQuery) use ($tags) {
+        return $query->whereHas('tags', function (\Illuminate\Contracts\Database\Query\Builder $tagQuery) use ($tags): void {
             $tagQuery->whereIn('name', $tags);
         });
     }
@@ -356,34 +358,13 @@ class SpectraRequest extends Model
     }
 
     /**
-     * Scope the query to one provider's requests.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeProvider(Builder $query, string $provider): Builder
-    {
-        return $query->where('provider', $provider);
-    }
-
-    /**
-     * Scope the query to one model's requests.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeModel(Builder $query, string $model): Builder
-    {
-        return $query->where('model', $model);
-    }
-
-    /**
      * Scope the query to successful requests: a 2xx status code and no recorded error.
      *
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeSuccessful(Builder $query): Builder
+    #[Scope]
+    protected function successful(Builder $query): Builder
     {
         return $query->whereBetween('status_code', [200, 299])->whereNull('error_type');
     }
@@ -395,9 +376,10 @@ class SpectraRequest extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeFailed(Builder $query): Builder
+    #[Scope]
+    protected function failed(Builder $query): Builder
     {
-        return $query->where(function (Builder $outcomeQuery) {
+        return $query->where(function (Builder $outcomeQuery): void {
             $outcomeQuery->whereNotBetween('status_code', [200, 299])
                 ->orWhereNull('status_code')
                 ->orWhereNotNull('error_type');
@@ -410,7 +392,8 @@ class SpectraRequest extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeForTrace(Builder $query, string $traceId): Builder
+    #[Scope]
+    protected function forTrace(Builder $query, string $traceId): Builder
     {
         if (! Str::isUuid($traceId) && $this->hasUuidTraceIdColumn()) {
             return $query->whereRaw('1 = 0');
@@ -432,8 +415,8 @@ class SpectraRequest extends Model
         }
 
         return rescue(
-            fn () => Str::lower($this->getConnection()->getSchemaBuilder()->getColumnType($this->getTable(), 'trace_id')) === 'uuid',
-            false,
+            fn (): bool => Str::lower($this->getConnection()->getSchemaBuilder()->getColumnType($this->getTable(), 'trace_id')) === 'uuid',
+            rescue: false,
             report: false,
         );
     }
@@ -444,7 +427,8 @@ class SpectraRequest extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeModelType(Builder $query, string $modelType): Builder
+    #[Scope]
+    protected function modelType(Builder $query, string $modelType): Builder
     {
         return $query->where('model_type', $modelType);
     }
@@ -455,7 +439,8 @@ class SpectraRequest extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeFinishReason(Builder $query, string $reason): Builder
+    #[Scope]
+    protected function finishReason(Builder $query, string $reason): Builder
     {
         return $query->where('finish_reason', $reason);
     }
@@ -466,9 +451,10 @@ class SpectraRequest extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeWithToolCalls(Builder $query): Builder
+    #[Scope]
+    protected function withToolCalls(Builder $query): Builder
     {
-        return $query->where('has_tool_calls', true);
+        return $query->where('has_tool_calls', '=', value: true);
     }
 
     /**
@@ -477,22 +463,28 @@ class SpectraRequest extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeForTrackable(Builder $query, Model $trackable): Builder
+    #[Scope]
+    protected function forTrackable(Builder $query, Model $trackable): Builder
     {
         // Bound as a string: MySQL compares a string column with a number as
         // doubles and can't use the index then.
         return $query->where('trackable_type', $trackable->getMorphClass())
-            ->where('trackable_id', (string) $trackable->getKey());
+            ->where('trackable_id', Value::string($trackable->getKey()));
     }
 
     /**
-     * Get the prompt text kept in the stored response.
+     * Get the prompt kept in the stored response: text, or the object the
+     * OpenAI Responses API returns for a reusable prompt.
      *
-     * @return Attribute<string|null, never>
+     * @return Attribute<string|array<array-key, mixed>|null, never>
      */
     protected function prompt(): Attribute
     {
-        return Attribute::get(fn () => $this->response['prompt'] ?? null);
+        return Attribute::get(function (): string|array|null {
+            $prompt = $this->response['prompt'] ?? null;
+
+            return is_array($prompt) ? $prompt : Value::stringOrNull($prompt);
+        });
     }
 
     /**
@@ -502,7 +494,7 @@ class SpectraRequest extends Model
      */
     protected function responseText(): Attribute
     {
-        return Attribute::get(fn () => $this->response['response'] ?? null);
+        return Attribute::get(fn (): ?string => Value::stringOrNull($this->response['response'] ?? null));
     }
 
     /**
@@ -512,7 +504,7 @@ class SpectraRequest extends Model
      */
     protected function totalTokens(): Attribute
     {
-        return Attribute::get(fn () => $this->prompt_tokens + $this->completion_tokens);
+        return Attribute::get(fn (): int => $this->prompt_tokens + $this->completion_tokens);
     }
 
     /**
@@ -522,7 +514,7 @@ class SpectraRequest extends Model
      */
     protected function formattedCreatedAt(): Attribute
     {
-        return Attribute::get(fn () => $this->created_at?->format(config('spectra.dashboard.date_format', 'M j, Y g:i:s A')));
+        return Attribute::get(fn () => $this->created_at?->format(Value::string(config('spectra.dashboard.date_format'), 'M j, Y g:i:s A')));
     }
 
     /**
@@ -532,7 +524,7 @@ class SpectraRequest extends Model
      */
     protected function formattedExpiresAt(): Attribute
     {
-        return Attribute::get(fn () => $this->expires_at?->format(config('spectra.dashboard.date_format', 'M j, Y g:i:s A')));
+        return Attribute::get(fn () => $this->expires_at?->format(Value::string(config('spectra.dashboard.date_format'), 'M j, Y g:i:s A')));
     }
 
     /**
@@ -557,7 +549,7 @@ class SpectraRequest extends Model
         return Attribute::get(function () {
             $provider = $this->attributes['provider'] ?? null;
 
-            return filled($provider) ? app(ProviderRegistry::class)->displayName($provider) : null;
+            return filled($provider) ? resolve(ProviderRegistry::class)->displayName(Value::string($provider)) : null;
         });
     }
 
@@ -568,7 +560,7 @@ class SpectraRequest extends Model
      */
     protected function totalCostInDollars(): Attribute
     {
-        return Attribute::get(fn () => $this->total_cost_in_cents / 100);
+        return Attribute::get(fn (): float => $this->total_cost_in_cents / 100);
     }
 
     /**

@@ -60,7 +60,7 @@ class BuildTraceQuery
         $this->applyRequestFilters($calls, $request, $this->pricingLookup);
 
         if ($request->filled('search')) {
-            $search = (string) $request->input('search');
+            $search = $request->string('search')->toString();
 
             // A native uuid trace_id column (PostgreSQL before the trace id
             // migration) errors on any other string, so it is only compared with a UUID.

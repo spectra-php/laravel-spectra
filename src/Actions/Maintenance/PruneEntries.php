@@ -18,6 +18,7 @@ use Spectra\Models\SpectraScore;
 use Spectra\Models\SpectraSpan;
 use Spectra\Support\Maintenance\MaintenanceHistory;
 use Spectra\Support\Tracking\PayloadStore;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -133,7 +134,7 @@ class PruneEntries
             }
 
             $ids = $requests->modelKeys();
-            $fileCount += $this->deleteMedia($requests->pluck('media_storage_path')->all());
+            $fileCount += $this->deleteMedia($requests->pluck('media_storage_path')->values()->all());
 
             // Removing the links first saves the cascade a lookup per request.
             $connection->table('spectra_requests_tags')->whereIn('request_id', $ids)->delete();
@@ -142,7 +143,7 @@ class PruneEntries
                 SpectraRequestPayload::query()->whereKey($ids)->delete();
             }
 
-            $deleted = SpectraRequest::query()->whereKey($ids)->delete();
+            $deleted = Value::int(SpectraRequest::query()->whereKey($ids)->delete());
             $requestCount += $deleted;
 
             $this->pause();
@@ -162,7 +163,7 @@ class PruneEntries
         if ($this->payloads->isAvailable()) {
             do {
                 $ids = SpectraRequestPayload::query()->where('created_at', '<', $cutoff)->oldest()->limit($chunk)->pluck('request_id');
-                $deleted = $ids->isEmpty() ? 0 : SpectraRequestPayload::query()->whereKey($ids->all())->delete();
+                $deleted = $ids->isEmpty() ? 0 : Value::int(SpectraRequestPayload::query()->whereKey($ids->all())->delete());
                 $count += $deleted;
 
                 $this->pause();
@@ -177,7 +178,7 @@ class PruneEntries
             $rows = SpectraRequest::query()
                 ->where('created_at', '<', $cutoff)
                 ->when($from !== null, fn ($query) => $query->where('created_at', '>=', $from))
-                ->where(fn ($query) => $query->whereNotNull('request')->orWhereNotNull('response'))->oldest()
+                ->where(fn (\Illuminate\Contracts\Database\Query\Builder $query) => $query->whereNotNull('request')->orWhereNotNull('response'))->oldest()
                 ->limit($chunk)
                 ->toBase()
                 ->get(['id', 'created_at']);
@@ -258,7 +259,7 @@ class PruneEntries
                 break;
             }
 
-            $deleted = $query->getModel()->newQuery()->whereKey($ids->all())->delete();
+            $deleted = Value::int($query->getModel()->newQuery()->whereKey($ids->all())->delete());
             $count += $deleted;
 
             $this->pause();
@@ -272,9 +273,9 @@ class PruneEntries
      */
     protected function pruneDailyStats(int $days): int
     {
-        return SpectraDailyStat::query()
+        return Value::int(SpectraDailyStat::query()
             ->where('date', '<', now()->subDays(max(0, $days))->toDateString())
-            ->delete();
+            ->delete());
     }
 
     /**
@@ -285,9 +286,9 @@ class PruneEntries
     protected function deleteMedia(array $paths): int
     {
         $files = collect($paths)
-            ->filter(fn ($value) => is_array($value))
+            ->filter(fn ($value): bool => is_array($value))
             ->flatten()
-            ->filter(fn ($path) => filled($path))
+            ->filter(fn ($path): bool => filled($path))
             ->values()
             ->all();
 
@@ -296,9 +297,9 @@ class PruneEntries
         }
 
         try {
-            Storage::disk(config('spectra.storage.media.disk'))->delete($files);
-        } catch (Throwable $e) {
-            report($e);
+            Storage::disk(Value::stringOrNull(config('spectra.storage.media.disk', 'local')))->delete($files);
+        } catch (Throwable $throwable) {
+            report($throwable);
 
             return 0;
         }

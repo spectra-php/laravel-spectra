@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Data\Responses;
 
+use Spectra\Data\ChatResult;
 use Spectra\Data\DataTransferObject;
 use Spectra\Models\SpectraRequest;
 
@@ -37,6 +38,29 @@ readonly class PlaygroundRunResponse extends DataTransferObject
         public ?string $request_id,
         public ?int $number = null,
     ) {}
+
+    /**
+     * Create a run's result from what the provider answered.
+     */
+    public static function fromResult(ChatResult $result): self
+    {
+        return new self(
+            succeeded: $result->succeeded,
+            status_code: $result->status_code,
+            error_type: $result->error_type,
+            error_message: $result->error_message,
+            reply: $result->reply,
+            response: $result->response,
+            model: $result->model,
+            finish_reason: $result->finish_reason,
+            has_tool_calls: $result->has_tool_calls,
+            prompt_tokens: $result->prompt_tokens,
+            completion_tokens: $result->completion_tokens,
+            total_cost_in_cents: $result->total_cost_in_cents,
+            latency_ms: $result->latency_ms,
+            request_id: $result->request_id,
+        );
+    }
 
     /**
      * Create a run's result from the row it was saved as, its model id, its reply

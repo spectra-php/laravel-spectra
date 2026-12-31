@@ -46,7 +46,7 @@ return new class extends Migration
                     continue;
                 }
 
-                $schema->table($tableName, function (Blueprint $table) use ($index) {
+                $schema->table($tableName, function (Blueprint $table) use ($index): void {
                     $table->dropIndex($index);
                 });
             }
@@ -58,14 +58,14 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->getConnection())->table('spectra_requests', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->table('spectra_requests', function (Blueprint $table): void {
             $table->index('batch_id');
             $table->index('trace_id');
             $table->index(['trackable_type', 'trackable_id']);
             $table->index(['status_code', 'created_at']);
         });
 
-        Schema::connection($this->getConnection())->table('spectra_daily_stats', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->table('spectra_daily_stats', function (Blueprint $table): void {
             $table->index(['trackable_type', 'trackable_id']);
         });
     }

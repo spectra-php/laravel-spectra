@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useHelpers } from '@/composables/useHelpers';
-import ExpiryCountdown from '@/components/ExpiryCountdown.vue';
 import Money from '@/components/Money.vue';
 import type { RequestDetailsResponse } from '@/types/api';
 
@@ -18,18 +17,10 @@ const emit = defineEmits<{
 
 const { spectra, formatNumber } = useHelpers();
 
-const isPastExpiry = () => Boolean(props.request.expires_at && new Date(props.request.expires_at) < new Date());
+// Only a saved copy can be played; the expiry date is about the provider's own.
+const isSaved = computed(() => Object.keys(props.request.media_storage_path ?? {}).length > 0);
 
-const hasExpired = ref(isPastExpiry());
-
-// Moving between calls of a trace reuses this card.
-watch(() => props.request.expires_at, () => {
-    hasExpired.value = isPastExpiry();
-});
-
-const onExpired = () => {
-    hasExpired.value = true;
-};
+const hasExpired = computed(() => Boolean(props.request.expires_at && new Date(props.request.expires_at) < new Date()));
 </script>
 
 <template>
@@ -78,7 +69,7 @@ const onExpired = () => {
                 </div>
             </div>
             <!-- Media Storage Disabled Notice -->
-            <div v-if="!request.response?.id && request.media_storage_enabled === false" class="mt-6 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4">
+            <div v-if="!isSaved && !hasExpired && request.media_storage_enabled === false" class="mt-6 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4">
                 <div class="flex items-start gap-3">
                     <svg class="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
@@ -95,8 +86,8 @@ const onExpired = () => {
                 </div>
             </div>
 
-            <div v-if="request.response?.id" class="mt-6">
-                <div v-if="hasExpired" class="flex items-center gap-3">
+            <div v-if="isSaved || hasExpired" class="mt-6">
+                <div v-if="!isSaved" class="flex items-center gap-3">
                     <span
                         class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-800 rounded-lg cursor-not-allowed"
                     >
@@ -127,13 +118,6 @@ const onExpired = () => {
                             </svg>
                             Download Video
                         </a>
-                        <ExpiryCountdown
-                            v-if="request.expires_at"
-                            :expires-at="request.expires_at"
-                            :formatted-expires-at="request.formatted_expires_at"
-                            class="text-sm text-gray-500 dark:text-gray-400"
-                            @expired="onExpired"
-                        />
                     </div>
                 </template>
             </div>

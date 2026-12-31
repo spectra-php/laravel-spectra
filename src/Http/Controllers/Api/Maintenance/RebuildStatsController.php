@@ -25,6 +25,6 @@ class RebuildStatsController extends BaseApiController
 
         $queue(new RebuildStatsJob);
 
-        return new JsonResponse(['queued' => true], 202);
+        return response()->json(['queued' => true], 202);
     }
 }

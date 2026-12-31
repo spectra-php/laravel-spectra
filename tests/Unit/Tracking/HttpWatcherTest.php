@@ -12,7 +12,7 @@ use Spectra\Watchers\HttpWatcher;
  * HttpWatcher tracks HTTP client calls to provider hosts only, once however
  * often it is registered, and never a call marked withoutAITracking().
  */
-it('tracks http client requests to provider hosts and ignores other hosts', function () {
+it('tracks http client requests to provider hosts and ignores other hosts', function (): void {
     Http::fake([
         'api.openai.com/*' => Http::response(['id' => 'chatcmpl-1', 'object' => 'chat.completion', 'model' => 'gpt-4o', 'choices' => [], 'usage' => ['prompt_tokens' => 3, 'completion_tokens' => 2]]),
         'example.com/*' => Http::response(['ok' => true]),
@@ -25,7 +25,7 @@ it('tracks http client requests to provider hosts and ignores other hosts', func
         ->and(SpectraRequest::query()->first()->provider)->toBe('openai');
 });
 
-it('registers its middleware on the http client only once', function () {
+it('registers its middleware on the http client only once', function (): void {
     (new HttpWatcher)->register();
     (new HttpWatcher)->register();
 
@@ -36,7 +36,7 @@ it('registers its middleware on the http client only once', function () {
     expect(SpectraRequest::query()->count())->toBe(1);
 });
 
-it('keeps the macros available, recording nothing, while Spectra is disabled', function () {
+it('keeps the macros available, recording nothing, while Spectra is disabled', function (): void {
     Http::flushMacros();
     PendingRequest::flushMacros();
     config(['spectra.enabled' => false]);

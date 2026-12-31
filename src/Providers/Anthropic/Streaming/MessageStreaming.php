@@ -7,6 +7,7 @@ namespace Spectra\Providers\Anthropic\Streaming;
 use Spectra\Providers\Anthropic\Anthropic;
 use Spectra\Providers\Anthropic\Handlers\MessageHandler;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Reads a streamed Messages API response (server-sent events).
@@ -35,7 +36,7 @@ class MessageStreaming extends StreamHandler
     public function text(array $data): ?string
     {
         if (($data['type'] ?? null) === 'content_block_delta') {
-            return $data['delta']['text'] ?? null;
+            return Value::stringOrNull(Value::get($data, 'delta', 'text'));
         }
 
         return null;
@@ -59,12 +60,12 @@ class MessageStreaming extends StreamHandler
     {
         $type = $data['type'] ?? null;
 
-        if ($type === 'message_start' && is_array($data['message']['usage'] ?? null)) {
+        if ($type === 'message_start' && is_array(Value::get($data, 'message', 'usage'))) {
             // A new message: forget anything from an earlier stream.
-            $this->rawUsage = $data['message']['usage'];
+            $this->rawUsage = Value::map(Value::get($data, 'message', 'usage'));
         } elseif ($type === 'message_delta' && is_array($data['usage'] ?? null)) {
             // Delta counts are cumulative: the latest value of each field wins.
-            $this->rawUsage = array_replace($this->rawUsage, $data['usage']);
+            $this->rawUsage = array_replace($this->rawUsage, Value::map($data['usage']));
         } else {
             return $currentUsage;
         }
@@ -82,8 +83,10 @@ class MessageStreaming extends StreamHandler
      */
     public function finishReason(array $data): ?string
     {
-        if (($data['type'] ?? null) === 'message_delta' && isset($data['delta']['stop_reason'])) {
-            return $data['delta']['stop_reason'];
+        $stopReason = Value::get($data, 'delta', 'stop_reason');
+
+        if (($data['type'] ?? null) === 'message_delta' && $stopReason !== null) {
+            return Value::stringOrNull($stopReason);
         }
 
         return null;
@@ -101,8 +104,8 @@ class MessageStreaming extends StreamHandler
     {
         if (($data['type'] ?? null) === 'message_start') {
             return [
-                'model' => $data['message']['model'] ?? null,
-                'id' => $data['message']['id'] ?? null,
+                'model' => Value::stringOrNull(Value::get($data, 'message', 'model')),
+                'id' => Value::stringOrNull(Value::get($data, 'message', 'id')),
             ];
         }
 

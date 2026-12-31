@@ -1,19 +1,75 @@
 # Pricing
 
-Spectra prices every tracked request from a pricing catalog: a JSON file bundled with the package that lists each provider's models, their pricing tiers and capabilities. Spectra reads it once per process, keeps the index in your cache, and looks prices up in memory at runtime, with no database queries.
+Spectra prices every tracked request from a pricing catalog: a JSON file that lists each provider's models, their pricing tiers and capabilities. Spectra [reads the latest one from GitHub](#latest-prices) once a day, comes with a copy for when it can't, and looks prices up in memory, with no database queries.
 
 <a name="how-it-works"></a>
 ## How It Works
 
-The catalog is the package's `resources/pricing/catalog.json`. It is kept current from public price feeds and the providers' pricing pages, and every change is reviewed by hand (see [Keeping Prices Current](#keeping-prices-current)). The file is the whole catalog: every built-in provider, with its currency, pricing pages, separately billed tool calls and models.
+The catalog is `resources/pricing/catalog.json` in Spectra's repository. It is kept current from public price feeds and the providers' pricing pages, and every change is reviewed by hand (see [Keeping Prices Current](#keeping-prices-current)). The file is the whole catalog: every built-in provider, with its currency, pricing pages, separately billed tool calls and models.
 
-::: info Prices are checked every 24 hours
-Every day, Spectra's repository checks its prices against public price feeds. When a price changes or a new model appears, a maintainer checks the change against the provider's page and releases it as a patch version (for example 4.0.0 → 4.0.1). Run `composer update spectra-php/laravel-spectra` to get the latest prices. See [Scheduled Price Updates](#scheduled-price-updates).
-:::
+Your app gets it in two ways:
 
-To bill with prices of your own, point `SPECTRA_PRICING_PATH` at a [file in the same format](#your-own-prices). A model in your file replaces the bundled model with the same id, and every other model keeps its bundled price. [`spectra:pricing-sync`](#syncing-prices) writes that file for you from public price feeds.
+- **The latest catalog**, read from GitHub and kept in your cache for 24 hours. You bill with a new price within about a day of its review, without updating the package. See [Latest Prices](#latest-prices).
+- **The bundled catalog**, the copy that came with the version of Spectra you installed. It prices requests until the first download, when GitHub can't be reached and there is no copy in the cache, and when it is newer than that copy.
+
+To bill with prices of your own, point `SPECTRA_PRICING_PATH` at a [file in the same format](#your-own-prices). A model in your file replaces the catalog's model with the same id, and every other model keeps its catalog price.
 
 All prices are in **cents** of the provider's currency (US cents unless the provider's section says otherwise, see [Currency](#currency)). Token prices are cents per 1M tokens. Unit prices are cents per unit.
+
+<a name="latest-prices"></a>
+## Latest Prices
+
+Spectra reads the reviewed catalog from this URL. It is on by default and needs no key. The request sends nothing about your app.
+
+```ini
+SPECTRA_PRICING_URL=https://raw.githubusercontent.com/spectra-php/laravel-spectra/main/resources/pricing/catalog.json
+SPECTRA_PRICING_URL_TTL=86400     # seconds a copy is kept before a newer one is asked for; 0 keeps none
+SPECTRA_PRICING_URL_TIMEOUT=5     # seconds to wait for the answer
+```
+
+You choose between a cached copy and live prices:
+
+| | Cached (default) | Live (`SPECTRA_PRICING_URL_TTL=0`) |
+| --- | --- | --- |
+| Asks the URL | Once every `SPECTRA_PRICING_URL_TTL` seconds: 24 hours by default, never less than a minute | Each time the prices are loaded: once per web request or job that tracks an AI call |
+| A new price is used | Within about a day | Within minutes |
+| Web requests wait | Never: the download runs after the response is sent | For the answer, usually some milliseconds, at most `SPECTRA_PRICING_URL_TIMEOUT` seconds |
+
+GitHub itself caches the file for 5 minutes, so "live" can be that far behind. Adding a query string such as `?date=today` to the URL doesn't change that.
+
+To get a price that was just published, without waiting for the day to pass, run:
+
+```shell
+php artisan spectra:pricing-fetch
+```
+
+Queue workers and commands have no response to wait for, so they download first when a new copy is due. A running queue worker loads the prices again every hour, or before each job with live prices.
+
+The copy is kept in your [cache store](#caching), so the store has to outlive a request. With the `array` or `null` store Spectra downloads nothing on its own and bills with the bundled catalog: set `SPECTRA_PRICING_CACHE_STORE` to another store.
+
+<a name="github-down"></a>
+### When GitHub Is Down {#github-down}
+
+GitHub can be slow or unavailable, and some networks block it. Your AI calls and their tracking go on either way:
+
+1. Spectra bills with the **last copy** it downloaded, however old it is.
+2. Without one, it bills with the **bundled catalog**.
+3. It logs a warning and doesn't ask again for an hour (a minute with live prices), so an outage doesn't slow down every request.
+
+The dashboard's Maintenance screen shows when the prices were last checked, and why the last download failed. Clearing the cache deletes the copy, so Spectra bills with the bundled catalog until the next download. Run `php artisan spectra:pricing-fetch` after `cache:clear` in a deploy script to skip that gap.
+
+<a name="pricing-url-mirror"></a>
+### Your Own URL, or None {#pricing-url-mirror}
+
+Point `SPECTRA_PRICING_URL` at a copy you host if your servers can't reach GitHub, or to decide yourself when prices change. A user name, password or query string in the URL is left out of the dashboard and the logs. The file has [the same format](#the-pricing-file), and replaces the bundled catalog of every provider it lists. A file whose `generated_at` is older than the bundled catalog's is not used. A model your version of Spectra can't read from it, such as one with a tier that a later version added, keeps its bundled price. To change only a few prices, use [your own pricing file](#your-own-prices) instead: it goes on top of the latest prices.
+
+Leave the URL empty to turn the download off. Prices then change only when you update the package:
+
+```ini
+SPECTRA_PRICING_URL=
+```
+
+Spectra never downloads prices on its own while your tests run.
 
 <a name="the-pricing-file"></a>
 <a name="model-definition-api"></a>
@@ -56,8 +112,7 @@ The bundled catalog and your own file share one format: JSON, with one section p
 | `currency` | `USD` (in your file: the bundled provider's) | The ISO 4217 code of the currency the prices are written in. See [Currency](#currency). |
 | `sources` | none | The provider's pricing pages, where its prices can be checked. |
 | `tool_calls` | none | Cents per separately billed tool call, keyed by call type. See [Tool Call Pricing](#tool-call-pricing). |
-| `notes` | none | Notes of your own on a provider in your file, such as why a price is what it is. Spectra doesn't read them, and [`spectra:pricing-sync`](#syncing-prices) keeps them. The bundled catalog has none. |
-| `scraped_at` | none | In files `spectra:pricing-scrape` wrote before 4.3: when it last read the provider's pages. Not used. |
+| `notes` | none | Notes of your own on a provider in your file, such as why a price is what it is. Spectra doesn't read them. The catalog has none. |
 | `models` | required | The models, keyed by the id used in API requests. |
 
 <a name="model-properties"></a>
@@ -196,12 +251,12 @@ A missing price works like a missing parameter above: it falls back, or counts a
 **Video (per second):**
 
 ```json
-"sora-2": {
-    "display_name": "Sora 2",
+"veo-3.1-generate-001": {
+    "display_name": "Veo 3.1",
     "type": "video",
     "pricing_unit": "second",
     "capabilities": ["video"],
-    "tiers": [{ "tier": "standard", "price_per_unit": 10 }]
+    "tiers": [{ "tier": "standard", "price_per_unit": 40 }]
 }
 ```
 
@@ -345,7 +400,7 @@ To change a price, add a model the catalog doesn't have yet (a fine-tune, a new 
 SPECTRA_PRICING_PATH=resources/spectra/pricing.json
 ```
 
-A relative path is relative to your app's root. Spectra then bills with your file first: each model in it replaces the bundled model with the same id, and every model your file doesn't list keeps its bundled price. Because the bundled catalog fills the gaps, your file only needs the models you want to change. Commit it, so every environment bills the same prices.
+A relative path is relative to your app's root. Spectra then bills with your file first: each model in it replaces the catalog's model with the same id, and every model your file doesn't list keeps the catalog's price. Because the catalog fills the gaps, your file only needs the models you want to change. Commit it, so every environment bills the same prices.
 
 ```json
 {
@@ -372,14 +427,14 @@ A relative path is relative to your app's root. Spectra then bills with your fil
 }
 ```
 
-You can write the file by hand, or let [`spectra:pricing-sync`](#syncing-prices) fill it from public price feeds. The format is [the one above](#the-pricing-file), with these rules:
+The format is [the one above](#the-pricing-file), with these rules:
 
-- A model in your file replaces the **whole** bundled model, so list every row it needs: other tiers, [long-context prices](#long-context-prices) and [dated prices](#dated-prices). `spectra:pricing-sync` copies those rows from the bundled model for you.
+- A model in your file replaces the **whole** bundled model, so list every row it needs: other tiers, [long-context prices](#long-context-prices) and [dated prices](#dated-prices).
 - An entry for a bundled model keeps that model's `type` and `pricing_unit` when it leaves them out. One that names a different unit is skipped.
 - A provider's `currency` defaults to the bundled provider's. A provider whose currency differs from the bundled one is skipped, because its prices would be converted with the wrong rate. A provider the bundled catalog doesn't have (`my-provider` above) is added as is.
 
 ::: info Problems never stop cost tracking
-If the file is missing or isn't valid JSON, Spectra logs a warning and bills with the bundled catalog. A model that can't be read (an unknown tier, a price that isn't a number, a bad date, a pricing unit that differs from the bundled model's, no `standard` tier) is skipped with a warning, and the rest of the file still loads.
+If the file is missing or isn't valid JSON, Spectra logs a warning and bills with the catalog alone. A model that can't be read (an unknown tier, a price that isn't a number, a bad date, a pricing unit that differs from the bundled model's, no `standard` tier) is skipped with a warning, and the rest of the file still loads.
 :::
 
 <a name="tool-call-pricing"></a>
@@ -400,89 +455,12 @@ Some providers charge separately for built-in tool calls (web search, file searc
 
 The keys match the tool call types Spectra counts in the response (for example, OpenAI's `web_search_call` output items) or the keys a handler reports in `Metrics::$toolCalls` (for example, Anthropic's `web_search_requests`). Tool call fees are added to the total cost of the request. They are converted with the provider's currency, like the other prices. In your own file, a provider's `tool_calls` replaces the bundled list for that provider.
 
-<a name="syncing-prices"></a>
-## Syncing Prices from Feeds {#syncing-prices}
-
-`spectra:pricing-sync` reads LiteLLM's cost map, a public price feed, and saves the prices that differ from the bundled catalog, and the models it doesn't have, to [your pricing file](#your-own-prices). Use it to pick up a price change or a new model before the next Spectra release. It needs no key and costs nothing to run.
-
-Tell Spectra where the file lives in your `.env` file:
-
-```ini
-SPECTRA_PRICING_PATH=resources/spectra/pricing.json
-```
-
-Then run the command, review the changes it prints, and commit the file:
-
-```shell
-php artisan spectra:pricing-sync              # every provider the feed covers
-php artisan spectra:pricing-sync openai anthropic
-php artisan spectra:pricing-sync --dry-run    # show the changes, write nothing
-```
-
-Only the command calls the feed. Tracking reads the saved file and never makes a network call.
-
-<a name="price-feeds"></a>
-### Where the Prices Come From {#price-feeds}
-
-The feed publishes prices as data, so nothing has to be read off a web page:
-
-| Providers | Feed |
-| --- | --- |
-| OpenAI, Anthropic, Google, xAI, Mistral, Cohere, Groq, ElevenLabs, fal.ai, Replicate, Together AI, Fireworks AI, DeepInfra, Cerebras | [LiteLLM's cost map](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json), a JSON file LiteLLM's team and contributors update several times a day |
-| OpenRouter | Not in the catalog. OpenRouter sends the cost of every request in the response, and Spectra records that cost, whatever the model. |
-| Perplexity | Not in the catalog, for the same reason. |
-| Scaleway | None: LiteLLM lists only a couple of its models. Its prices come with each Spectra release. |
-
-LiteLLM is not the provider, so its file can be wrong or late, and it doesn't list every model: a model it leaves out keeps its bundled price. Review the changes the command prints before you deploy the file, as you would review any other change.
-
-<a name="sync-how-it-works"></a>
-### How It Works {#sync-how-it-works}
-
-1. The command downloads the feed and keeps the entries of the providers it syncs. LiteLLM lists the same model on many hosts (Azure, Bedrock, Vertex); only the provider's own API counts.
-2. Each model in the bundled catalog is matched to one feed entry: its own id first, then one of its `aliases`, then a dated snapshot. Prices are converted to cents, and a feed price that is ours after rounding is not a change.
-3. Only **changed** and **new** models are saved to your file. A model whose prices match the bundled catalog stays out of it, so it keeps following the bundled catalog when you upgrade Spectra. The file is written with one model per line, so a diff shows which models changed.
-4. Each run replaces the sections of the providers it synced. A provider whose prices all match is removed from your file, and a provider whose feed couldn't be loaded keeps its current entries. Providers no feed covers are never touched, so prices you wrote for them by hand stay.
-
-A feed is not the provider, so the command checks every price and prints why it left one out:
-
-- **No outliers**: a price 10 times higher or lower than the catalog's.
-- **No impossible prices**: cached input above input, output below input, or long-context prices below the regular ones.
-- **No column mix-ups**: a feed price that equals another price of the same catalog row skips the row.
-- **Only what billing can use**: a tier or price field the provider's catalog doesn't use is ignored, and a model billed per unit keeps its unit.
-- **No new batch prices**: the feed lists half the standard price as the batch price, also for models with no batch API. A batch price is updated when the catalog has one, and never added to a model that has none.
-- **A new model needs two sources**: it is added only when [models.dev](https://models.dev) lists it at the same price. A new model billed per image, minute or character is never added from a feed.
-- **Declined changes stay out**: a change Spectra's maintainers reviewed against the provider's page and declined is not applied in your app either. The list ships with the package.
-
-When the feed prices one of a model's `aliases` differently from the model itself, the command says so. That usually means the provider has pointed the alias at a newer model.
-
-Because each run replaces a synced provider's section, don't keep hand-written prices for a model of a synced provider in the same file: name the providers to sync and leave that one out.
-
-<a name="sync-options"></a>
-### Options {#sync-options}
-
-| Option | Description |
-| --- | --- |
-| `provider*` | The providers to sync. Default: every provider the feed covers. |
-| `--path=` | Write this file instead of `spectra.costs.pricing_path` (default: `resources/spectra/pricing.json`). |
-| `--dry-run` | Print the changes without writing the file. |
-
-The feed URLs are in `spectra.costs.feeds` ([configuration](/configuration#costs)). Change one to read a mirror, or a fixed commit of LiteLLM's file.
-
-<a name="scraping-prices"></a>
-<a name="scraped-providers"></a>
-<a name="firecrawl-how-it-works"></a>
-<a name="firecrawl-options"></a>
-<a name="pricing-pages"></a>
-### The `spectra:pricing-scrape` Alias {#scraping-prices}
-
-`spectra:pricing-scrape` is an alias of `spectra:pricing-sync`, so a script or deploy step that calls it keeps working. It reads the price feeds and needs no key. Its `--all` and `--url` options are accepted and do nothing: every provider a feed covers is synced unless you name some, and no pricing page is read.
-
 <a name="recalculating-costs"></a>
 ## Recalculating Stored Costs {#recalculating-costs}
 
 A request's cost is calculated once, when the request is recorded, from the prices the catalog had then. A later change to the catalog doesn't reach the requests already stored: a model that had no price stays at $0, and a price that was wrong stays wrong.
 
-**Recalculating costs** prices the stored requests again from the catalog Spectra bills with now (the bundled catalog plus [your own prices](#your-own-prices)). Each request is priced from the usage stored with it, on the tier it was recorded with, at the price that applied [on its date](#dated-prices). Then the daily stats of the stored days are rebuilt, so the dashboard's totals follow. It reads the catalog and writes only the database: no pricing file is changed and no price feed is read.
+**Recalculating costs** prices the stored requests again from the catalog Spectra bills with now (the [latest prices](#latest-prices) plus [your own](#your-own-prices)). Each request is priced from the usage stored with it, on the tier it was recorded with, at the price that applied [on its date](#dated-prices). Then the daily stats of the stored days are rebuilt, so the dashboard's totals follow. It reads the catalog and writes only the database: no pricing file is changed and no price feed is read.
 
 Start it from the dashboard: the Maintenance screen's Prices card has a **Recalculate costs** button. It asks you to confirm, because the costs it replaces can't be brought back. Everyone who can open the dashboard sees the button; it works for users the `manageSpectra` gate allows, and the card tells the others so. When it is done, the card says how many requests changed and by how much the total moved.
 
@@ -505,46 +483,65 @@ The catalog is read as it is now. A request recorded under an alias, such as a `
 <a name="caching"></a>
 ## Caching
 
-The pricing files are read and indexed once per process. With the cache on (the default), the index is kept in your cache store instead, so a PHP-FPM request doesn't parse the files again. The cached index is rebuilt when a pricing file changes, when the package is updated, and after `spectra:pricing-sync` writes a file.
+Spectra keeps two things in a cache store: the copy of the [latest prices](#latest-prices), and the index it builds from the prices to look one up.
 
 ```ini
-SPECTRA_PRICING_CACHE=true          # default
 SPECTRA_PRICING_CACHE_STORE=redis   # default: your default cache store
-SPECTRA_PRICING_CACHE_TTL=86400     # seconds; 0 keeps it until a file changes
+SPECTRA_PRICING_CACHE=true          # default: keep the index there too
 ```
+
+The prices are read and indexed once per process. With `SPECTRA_PRICING_CACHE` on, the index is kept in the store instead, so a PHP-FPM request doesn't parse the catalog again. The cached index is rebuilt when a pricing file changes, when newer prices were downloaded, and when the package is updated. Turning it off only means the index is built in every process: the copy of the latest prices stays in the store, and Spectra doesn't download anything more often.
 
 A cache store that can't be read or written never stops cost tracking: Spectra logs a warning once per process and builds the index from the files. Warnings about entries the files can't load are logged when the index is built, not on every request.
 
-A long-running process loads the index once and keeps it in memory, so queue workers, Horizon and Octane keep using the old prices until they restart. After you change a pricing file, restart them the way you do after a deploy (`php artisan queue:restart`, `php artisan horizon:terminate` or `php artisan octane:reload`).
+A long-running process keeps the index in memory. A queue worker (Horizon included) loads it again every hour while the [latest prices](#latest-prices) are on, so it picks up new prices without a restart. After you change a pricing file of your own, restart your workers to use it right away, the way you do after a deploy (`php artisan queue:restart`, `php artisan horizon:terminate` or `php artisan octane:reload`).
 
 <a name="keeping-prices-current"></a>
 ## Keeping Prices Current
 
-Provider prices change, and new models ship often. The bundled catalog follows them with a daily check, and you get the updates with `composer update`. The catalog's `generated_at` says when it was last updated.
+Provider prices change, and new models ship often. The catalog follows them with a daily check, and your app [downloads the result](#latest-prices). The catalog's `generated_at` says when it was last updated.
 
 <a name="daily-price-updates"></a>
 <a name="scheduled-price-updates"></a>
 ### Scheduled Price Updates
 
-**Every 24 hours**, a GitHub Actions workflow in Spectra's repository (`pricing-sync`) checks the bundled catalog against the [price feed](#price-feeds):
+**Every 24 hours**, a GitHub Actions workflow in Spectra's repository (`pricing-sync`) checks the catalog against a public [price feed](#price-feeds):
 
-1. At 05:00 UTC, it runs [`spectra:pricing-sync`](#syncing-prices) against the bundled catalog. That reads LiteLLM's cost map for every provider in the catalog except Scaleway. No web page is scraped.
-2. If no price changed and no new model appeared, it stops. Nothing is released.
+1. At 05:00 UTC, it runs the sync script against the catalog. That reads LiteLLM's cost map for every provider in the catalog except Scaleway. No web page is scraped.
+2. If no price changed and no new model appeared, it stops.
 3. Otherwise it runs the test suite with the new catalog and opens one pull request with the changes. A day's run replaces the previous day's changes in that same pull request, so there is never more than one open.
 4. A maintainer checks each change against the provider's pricing page and merges the pull request. A feed is not the provider's word, so nothing is merged without that review.
-5. Merging releases the next **patch version** (4.0.0 → 4.0.1) and adds it to the changelog (the `pricing-release` workflow).
+5. Merging publishes the prices: every app picks them up within about a day. No release is made for a price change. The next release of Spectra carries them as its bundled catalog.
 
 Scaleway, which no feed covers, is not part of the daily check. A maintainer refreshes it [by hand](#refreshing-by-hand).
 
-To pick up new prices in your app:
+With the download turned off (`SPECTRA_PRICING_URL=`), you get new prices with `composer update spectra-php/laravel-spectra`.
 
-```shell
-composer update spectra-php/laravel-spectra
-```
+A price change can take a day to be found and a little longer to be reviewed. To bill a new price sooner, put it in [your own file](#your-own-prices).
 
-Then restart your queue workers, Horizon or Octane, which [keep the old prices in memory](#caching) until they restart.
+<a name="syncing-prices"></a>
+<a name="scraping-prices"></a>
+<a name="price-feeds"></a>
+### Where the Prices Come From {#price-feeds}
 
-A price change can take a day to be found and a little longer to be reviewed. To bill a new price sooner, put it in [your own file](#your-own-prices), or run [`spectra:pricing-sync`](#syncing-prices) yourself.
+The sync script is a maintainer tool: it lives in the repository, is not shipped with the package, and only the workflow and maintainers run it. Your app never calls a price feed.
+
+| Providers | Feed |
+| --- | --- |
+| OpenAI, Anthropic, Google, xAI, Mistral, Cohere, Groq, ElevenLabs, fal.ai, Replicate, Together AI, Fireworks AI, DeepInfra, Cerebras | [LiteLLM's cost map](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json), a JSON file LiteLLM's team and contributors update several times a day |
+| OpenRouter | Not in the catalog. OpenRouter sends the cost of every request in the response, and Spectra records that cost, whatever the model. |
+| Perplexity | Not in the catalog, for the same reason. |
+| Scaleway | None: LiteLLM lists only a couple of its models. Its prices are kept by hand. |
+
+LiteLLM is not the provider, so its file can be wrong or late. The script checks every price and reports why it left one out:
+
+- **No outliers**: a price 10 times higher or lower than the catalog's.
+- **No impossible prices**: cached input above input, output below input, or long-context prices below the regular ones.
+- **No column mix-ups**: a feed price that equals another price of the same catalog row skips the row.
+- **Only what billing can use**: a tier or price field the provider's catalog doesn't use is ignored, and a model billed per unit keeps its unit.
+- **No new batch prices**: the feed lists half the standard price as the batch price, also for models with no batch API. A batch price is updated when the catalog has one, and never added to a model that has none.
+- **A new model needs two sources**: it is added only when [models.dev](https://models.dev) lists it at the same price. A new model billed per image, minute or character is never added from a feed.
+- **Declined changes stay out**: a change a maintainer checked against the provider's page and declined is not proposed again until the feed changes that price.
 
 <a name="refreshing-by-hand"></a>
 ### Refreshing by Hand
@@ -555,11 +552,11 @@ Maintainers can run the same refresh locally in the package repository:
 composer pricing-sync
 ```
 
-`composer pricing-sync` runs `spectra:pricing-sync --path=resources/pricing/catalog.json`. Pointed at the bundled catalog, the command writes the models whose feed price differs into it and leaves every other model as it is. Add `-- --dry-run` to see the changes without writing them, or name providers to sync only those (`composer pricing-sync -- openai --dry-run`).
+It writes the models whose feed price differs into `resources/pricing/catalog.json` and leaves every other model as it is. Add `-- --dry-run` to see the changes without writing them, or name providers to sync only those (`composer pricing-sync -- openai --dry-run`).
 
 Scaleway has no feed. Check its prices on its pricing page and edit its section of the catalog by hand.
 
-Review the diff against the provider's pricing page before committing it. When a feed is wrong about a price, keep ours: restore it in the catalog, run `composer pricing-sync -- --decline` and commit `resources/pricing/declined.json`. The command records every change the feeds would still make as declined, and a declined price comes back for review only when the feed changes it. The file ships with the package, so `spectra:pricing-sync` leaves those changes out in every app too.
+Review the diff against the provider's pricing page before committing it. When a feed is wrong about a price, keep ours: restore it in the catalog, run `composer pricing-sync -- --decline` and commit `resources/pricing/declined.json`. The command records every change the feed would still make as declined, and a declined price comes back for review only when the feed changes it.
 
 When the feed prices one of a model's `aliases` differently from the model itself, the sync says so. Move the alias to the entry it now bills as.
 

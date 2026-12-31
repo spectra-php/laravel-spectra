@@ -16,7 +16,7 @@ use Spectra\Providers\OpenAI\OpenAI;
 use Spectra\SpectraServiceProvider;
 use Spectra\Support\ProviderRegistry;
 
-it('keeps built-in providers active under a published providers list', function () {
+it('keeps built-in providers active under a published providers list', function (): void {
     config(['spectra.providers' => ['custom' => ['class' => OpenAI::class, 'name' => 'Custom']]]);
 
     (new SpectraServiceProvider($this->app))->register();
@@ -25,7 +25,7 @@ it('keeps built-in providers active under a published providers list', function 
         ->and(config('spectra.providers.custom.name'))->toBe('Custom');
 });
 
-it('lets the published config override a built-in provider', function () {
+it('lets the published config override a built-in provider', function (): void {
     config(['spectra.providers' => ['openai' => ['class' => OpenAI::class, 'name' => 'My OpenAI']]]);
 
     (new SpectraServiceProvider($this->app))->register();
@@ -33,7 +33,7 @@ it('lets the published config override a built-in provider', function () {
     expect(config('spectra.providers.openai.name'))->toBe('My OpenAI');
 });
 
-it('turns a built-in provider off when the published config sets it to false', function () {
+it('turns a built-in provider off when the published config sets it to false', function (): void {
     config(['spectra.providers' => ['groq' => false]]);
 
     (new SpectraServiceProvider($this->app))->register();
@@ -44,7 +44,7 @@ it('turns a built-in provider off when the published config sets it to false', f
         ->toContain('openai');
 });
 
-it('reports a watcher class that does not exist and keeps booting', function () {
+it('reports a watcher class that does not exist and keeps booting', function (): void {
     Exceptions::fake();
     config(['spectra.watcher.watchers' => ['App\\Watchers\\Misspelled']]);
 
@@ -53,14 +53,14 @@ it('reports a watcher class that does not exist and keeps booting', function () 
     Exceptions::assertReported(fn (InvalidArgumentException $e) => Str::contains($e->getMessage(), 'App\\Watchers\\Misspelled'));
 });
 
-it('reports a provider class that does not exist and registers the others', function () {
+it('reports a provider class that does not exist and registers the others', function (): void {
     Exceptions::fake();
     config(['spectra.providers' => ['acme' => 'App\\Providers\\Misspelled', 'openai' => ['class' => OpenAI::class]]]);
 
     (new SpectraServiceProvider($this->app))->register();
 
     Exceptions::assertReported(fn (InvalidArgumentException $e) => Str::contains($e->getMessage(), ['acme', 'App\\Providers\\Misspelled']));
-    expect(app('spectra.provider.openai'))->toBeInstanceOf(OpenAI::class);
+    expect(resolve('spectra.provider.openai'))->toBeInstanceOf(OpenAI::class);
 });
 
 /**
@@ -78,7 +78,7 @@ function configPublishedWithKeys(array $keys, ?array $node = null, string $prefi
     foreach ($node as $key => $value) {
         $path = $prefix === '' ? (string) $key : "{$prefix}.{$key}";
 
-        if (! in_array($path, $keys, true)) {
+        if (! in_array($path, $keys, strict: true)) {
             continue;
         }
 
@@ -89,7 +89,7 @@ function configPublishedWithKeys(array $keys, ?array $node = null, string $prefi
     return $published;
 }
 
-it('fills every key a config published under 1.0 lacks, so their env variables work', function () {
+it('fills every key a config published under 1.0 lacks, so their env variables work', function (): void {
     config(['spectra' => configPublishedWithKeys(require __DIR__.'/../Fixtures/config-keys-1.0.php')]);
     putenv('SPECTRA_REDACTION_ENABLED=true');
 
@@ -108,7 +108,7 @@ it('fills every key a config published under 1.0 lacks, so their env variables w
         ->and(config('spectra.storage.redaction.enabled'))->toBeTrue();
 });
 
-it('keeps the nested keys a published config sets', function () {
+it('keeps the nested keys a published config sets', function (): void {
     config(['spectra.storage.redaction' => ['enabled' => false, 'patterns' => ['email']], 'spectra.dashboard.maintenance' => false]);
 
     (new SpectraServiceProvider($this->app))->register();

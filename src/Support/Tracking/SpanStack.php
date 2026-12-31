@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Spectra\Support\Tracking;
 
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use Spectra\Enums\SpanKind;
 use Spectra\Enums\SpanStatus;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -32,6 +34,7 @@ use Throwable;
  * Bound as scoped: queue workers and Octane start each job and request with
  * an empty stack. A synchronous job pushes its unit on top of the request's.
  */
+#[Scoped]
 class SpanStack
 {
     /** Keys of the HTTP request's and the Artisan command's units; jobs are keyed by job. */
@@ -78,7 +81,7 @@ class SpanStack
      */
     public function startUnit(string $key, SpanKind $kind, string $name, ?CarbonInterface $startedAt = null): void
     {
-        if (! config('spectra.tracking.root_spans', true)) {
+        if (! config('spectra.tracking.root_spans', default: true)) {
             return;
         }
 
@@ -121,11 +124,11 @@ class SpanStack
 
         foreach ($unit['pending'] as $pending) {
             // A unit still open here (a synchronous job's request) saves its own span.
-            if ($this->unitKeyOf($pending['span_id']) === null) {
+            if ($this->unitKeyOf(Value::stringOrNull($pending['span_id'])) === null) {
                 $this->writer->record([
                     ...$pending,
-                    'started_at' => Date::parse($pending['started_at']),
-                    'ended_at' => Date::parse($pending['ended_at']),
+                    'started_at' => Date::parse(Value::stringOrNull($pending['started_at'])),
+                    'ended_at' => Date::parse(Value::stringOrNull($pending['ended_at'])),
                 ], deferrable: false);
             }
         }
@@ -141,7 +144,7 @@ class SpanStack
             return;
         }
 
-        $name = config('spectra.tracking.capture_origin', true) ? "artisan {$command}" : 'Artisan command';
+        $name = config('spectra.tracking.capture_origin', default: true) ? "artisan {$command}" : 'Artisan command';
 
         $this->startUnit(self::COMMAND_UNIT, SpanKind::Command, $name);
         $this->commandName = $command;
@@ -408,7 +411,7 @@ class SpanStack
             return array_key_last($this->units);
         }
 
-        if (app()->runningInConsole() || ! app()->has('request') || ! config('spectra.tracking.root_spans', true)) {
+        if (app()->runningInConsole() || ! app()->has('request') || ! config('spectra.tracking.root_spans', default: true)) {
             return null;
         }
 
@@ -426,7 +429,7 @@ class SpanStack
         $startedAt = is_numeric($serverTime) ? (float) $serverTime : null;
 
         // Octane workers serve many requests per process; trust only a recent start.
-        if ($startedAt !== null && microtime(true) - $startedAt < 3600) {
+        if ($startedAt !== null && microtime(as_float: true) - $startedAt < 3600) {
             return Date::createFromTimestamp($startedAt, date_default_timezone_get());
         }
 
@@ -436,7 +439,7 @@ class SpanStack
     /** Get where the current work came from, unless the app turned origins off. */
     protected function origin(): ?string
     {
-        return config('spectra.tracking.capture_origin', true) ? app(TraceOrigin::class)->current() : null;
+        return config('spectra.tracking.capture_origin', default: true) ? resolve(TraceOrigin::class)->current() : null;
     }
 
     /**
@@ -451,7 +454,7 @@ class SpanStack
      * Build the span row's attributes, timed from its start until it ended (now, by default).
      *
      * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
+     * @return array{trace_id: string, span_id: string, parent_span_id: ?string, name: string, kind: string, origin: ?string, started_at: CarbonInterface, ended_at: CarbonInterface, duration_ms: int, status: string, error_type: ?string, error_message: ?string, attributes: array<string, mixed>|null}
      */
     protected function attributes(
         string $traceId,
@@ -477,9 +480,9 @@ class SpanStack
             'started_at' => $startedAt,
             'ended_at' => $endedAt,
             'duration_ms' => max(0, (int) round($startedAt->diffInMilliseconds($endedAt))),
-            'status' => ($error === null ? SpanStatus::Ok : SpanStatus::Error)->value,
-            'error_type' => $error === null ? null : $error::class,
-            'error_message' => $error === null ? null : Str::substr($error->getMessage(), 0, 10_000),
+            'status' => ($error instanceof Throwable ? SpanStatus::Error : SpanStatus::Ok)->value,
+            'error_type' => $error instanceof Throwable ? $error::class : null,
+            'error_message' => $error instanceof Throwable ? Str::substr($error->getMessage(), 0, 10_000) : null,
             'attributes' => $attributes === [] ? null : $attributes,
         ];
     }

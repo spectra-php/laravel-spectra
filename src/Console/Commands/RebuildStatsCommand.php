@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Validator;
@@ -17,15 +19,13 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * saved; rebuild them after importing, deleting or repricing requests.
  */
 #[AsCommand(name: 'spectra:rebuild-stats')]
-class RebuildStatsCommand extends Command
-{
-    protected $signature = 'spectra:rebuild-stats
+#[Description(description: 'Rebuild aggregated statistics from request data')]
+#[Signature(signature: 'spectra:rebuild-stats
                             {--from= : Start date (Y-m-d)}
                             {--to= : End date (Y-m-d)}
-                            {--yesterday : Rebuild only yesterday stats}';
-
-    protected $description = 'Rebuild aggregated statistics from request data';
-
+                            {--yesterday : Rebuild only yesterday stats}')]
+class RebuildStatsCommand extends Command
+{
     /**
      * Rebuild the daily stats for yesterday, a date range or all stored requests.
      */
@@ -72,7 +72,8 @@ class RebuildStatsCommand extends Command
         } elseif ($to) {
             $this->info("Rebuilding stats up to {$to->format('Y-m-d')}...");
         } else {
-            if (! $this->confirm('This will rebuild ALL stats. Continue?', false)) {
+            // Not Prompts' confirm(), which takes the default when a script pipes the answer in.
+            if (! $this->confirm('This will rebuild ALL stats. Continue?', default: false)) {
                 return self::FAILURE;
             }
             $this->info('Rebuilding all stats...');

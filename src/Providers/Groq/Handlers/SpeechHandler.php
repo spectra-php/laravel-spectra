@@ -13,6 +13,7 @@ use Spectra\Data\AudioMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Groq text to speech (Canopy Labs Orpheus), billed per input character.
@@ -77,8 +78,8 @@ class SpeechHandler implements Handler, HasMedia, ReturnsBinaryResponse
             return [];
         }
 
-        $format = $responseData['_request_data']['response_format'] ?? 'wav';
+        $format = Value::get($responseData, '_request_data', 'response_format') ?? 'wav';
 
-        return [app(MediaPersister::class)->store($requestId, 0, $rawBody, is_string($format) ? $format : 'wav')];
+        return [resolve(MediaPersister::class)->store($requestId, 0, $rawBody, is_string($format) ? $format : 'wav')];
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Actions\Errors;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
@@ -13,6 +14,7 @@ use Spectra\Data\Responses\ErrorsResponse;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -24,16 +26,16 @@ use stdClass;
 class GetErrorGroups
 {
     /** Groups listed. */
-    private const LIMIT = 50;
+    private const int LIMIT = 50;
 
     /** Days in each group's trend. */
-    private const TREND_DAYS = 14;
+    private const int TREND_DAYS = 14;
 
     /** Models listed per group. */
-    private const MODELS = 3;
+    private const int MODELS = 3;
 
     /** A group's latest failures its models are counted from. */
-    private const MODEL_SAMPLE = 1000;
+    private const int MODEL_SAMPLE = 1000;
 
     /**
      * Get the failure totals and the groups.
@@ -43,17 +45,17 @@ class GetErrorGroups
         $totalsQuery = RequestAggregateQuery::fromRollups($dateRange);
         $isOnRollups = $totalsQuery->isOnRollups();
         $totals = $totalsQuery->countAs('request_count')->failedCount()->first();
-        $requestCount = $totals->request_count ?? 0;
-        $failedCount = $totals->failed_count ?? 0;
+        $requestCount = Value::int($totals->request_count ?? 0);
+        $failedCount = Value::int($totals->failed_count ?? 0);
         $isMigrated = $this->hasFingerprintColumn();
 
-        $rows = $isMigrated ? $this->getGroupRows($dateRange) : collect();
-        $groups = $isMigrated ? $this->getGroups($rows, $dateRange, $failedCount) : collect();
+        $rows = $isMigrated ? $this->getGroupRows($dateRange) : new Collection;
+        $groups = $isMigrated ? $this->getGroups($rows, $dateRange, $failedCount) : new Collection;
         // The stats know every failure and the groups the fingerprinted ones, so
         // the rest doesn't need a walk through every call of the period.
         $ungrouped = match (true) {
             ! $isMigrated => $failedCount,
-            $isOnRollups => max(0, $failedCount - (int) $rows->sum('failure_count')),
+            $isOnRollups => max(0, $failedCount - Value::int($rows->sum('failure_count'))),
             default => $this->queryFailures($dateRange)->whereNull('error_fingerprint')->count(),
         };
 
@@ -99,16 +101,16 @@ class GetErrorGroups
         $rows = $rows->take(self::LIMIT);
 
         if ($rows->isEmpty()) {
-            return collect();
+            return new Collection;
         }
 
-        $fingerprints = $rows->pluck('error_fingerprint')->map(fn (mixed $fingerprint): string => (string) $fingerprint)->all();
+        $fingerprints = $rows->pluck('error_fingerprint')->map(fn (mixed $fingerprint): string => Value::string($fingerprint))->values()->all();
         $latestFailures = $this->getLatestFailures($dateRange, $fingerprints);
         $models = $this->getModels($dateRange, $fingerprints);
         $trends = $this->getTrends($dateRange, $fingerprints);
 
         return $rows->map(function (stdClass $row) use ($failedCount, $latestFailures, $models, $trends): ?ErrorGroup {
-            $fingerprint = (string) $row->error_fingerprint;
+            $fingerprint = Value::string($row->error_fingerprint);
             $latest = $latestFailures[$fingerprint] ?? null;
 
             if ($latest === null) {
@@ -122,8 +124,8 @@ class GetErrorGroups
                 error_type: $latest->error_type,
                 message: $latest->error_message,
                 latest_request_id: $latest->id,
-                failure_count: (int) $row->failure_count,
-                share: $failedCount > 0 ? round((int) $row->failure_count / $failedCount, 4) : 0.0,
+                failure_count: Value::int($row->failure_count),
+                share: $failedCount > 0 ? round(Value::int($row->failure_count) / $failedCount, 4) : 0.0,
                 models: $models[$fingerprint] ?? [],
                 first_seen_at: $this->formatIso($row->first_seen_at),
                 last_seen_at: $this->formatIso($row->last_seen_at),
@@ -184,7 +186,7 @@ class GetErrorGroups
                 ->countBy()
                 ->sortDesc()
                 ->take(self::MODELS)
-                ->map(fn (int $count, int|string $model) => ['model' => (string) $model, 'count' => $count])
+                ->map(fn (int $count, int|string $model): array => ['model' => (string) $model, 'count' => $count])
                 ->values()
                 ->all();
         }
@@ -204,7 +206,7 @@ class GetErrorGroups
         $end = ($dateRange->end ?? Date::now())->copy()->startOfDay();
         $start = $end->copy()->subDays(self::TREND_DAYS - 1);
 
-        if ($dateRange->start !== null && $dateRange->start->greaterThan($start)) {
+        if ($dateRange->start instanceof CarbonInterface && $dateRange->start->greaterThan($start)) {
             $start = $dateRange->start->copy()->startOfDay();
         }
 
@@ -220,9 +222,9 @@ class GetErrorGroups
             ->get()
             ->groupBy('error_fingerprint');
 
-        return collect($fingerprints)->mapWithKeys(function (string $fingerprint) use ($counts, $days) {
-            $byDay = collect($counts->get($fingerprint, []))->mapWithKeys(fn (stdClass $row) => [
-                Date::parse((string) $row->day)->toDateString() => (int) $row->failure_count,
+        return collect($fingerprints)->mapWithKeys(function (string $fingerprint) use ($counts, $days): array {
+            $byDay = $counts->get($fingerprint, new Collection)->mapWithKeys(fn (stdClass $row): array => [
+                Date::parse(Value::string($row->day))->toDateString() => Value::int($row->failure_count),
             ]);
 
             return [$fingerprint => $days->map(fn (string $day) => $byDay->get($day, 0))->all()];
@@ -246,7 +248,7 @@ class GetErrorGroups
     {
         return rescue(
             fn () => Schema::connection((new SpectraRequest)->getConnectionName())->hasColumn('spectra_requests', 'error_fingerprint'),
-            false,
+            rescue: false,
             report: false,
         );
     }
@@ -256,6 +258,6 @@ class GetErrorGroups
      */
     private function formatIso(mixed $value): ?string
     {
-        return filled($value) ? Date::parse((string) $value)->toIso8601String() : null;
+        return filled($value) ? Date::parse(Value::string($value))->toIso8601String() : null;
     }
 }

@@ -6,6 +6,7 @@ namespace Spectra\Support\Tracking;
 
 use Illuminate\Support\Str;
 use JsonException;
+use Spectra\Support\Value;
 
 /**
  * Incremental parser for streamed provider responses.
@@ -301,11 +302,11 @@ class StreamEventParser
         }
 
         try {
-            $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($json, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return null;
         }
 
-        return is_array($decoded) ? $decoded : null;
+        return is_array($decoded) ? Value::map($decoded) : null;
     }
 }

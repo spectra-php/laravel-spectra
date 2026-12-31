@@ -12,6 +12,7 @@ use Spectra\Concerns\MatchesParametricEndpoints;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
 use Spectra\Support\Pricing\PricingLookup;
+use Spectra\Support\Value;
 
 /**
  * What every Replicate prediction handler shares: the prediction endpoints,
@@ -57,7 +58,7 @@ trait HandlesPredictions
     {
         $status = $responseData['status'] ?? null;
 
-        return ! is_string($status) || in_array($status, ['starting', 'processing'], true);
+        return ! is_string($status) || in_array($status, ['starting', 'processing'], strict: true);
     }
 
     /**
@@ -92,11 +93,11 @@ trait HandlesPredictions
     {
         $status = $responseData['status'] ?? null;
 
-        if (! in_array($status, ['failed', 'canceled'], true)) {
+        if (! in_array($status, ['failed', 'canceled'], strict: true)) {
             return null;
         }
 
-        $error = $responseData['error'] ?? null;
+        $error = Value::stringOrNull($responseData['error'] ?? null);
 
         return filled($error) ? $error : "Prediction {$status}";
     }
@@ -129,7 +130,7 @@ trait HandlesPredictions
             return (int) round($started->diffInMilliseconds($completed));
         }
 
-        $predictTime = $responseData['metrics']['predict_time'] ?? null;
+        $predictTime = Value::get($responseData, 'metrics', 'predict_time');
 
         return is_numeric($predictTime) ? (int) round(Payload::float($predictTime) * 1000) : null;
     }
@@ -156,9 +157,9 @@ trait HandlesPredictions
         }
 
         $model = $this->extractModelFromResponse($data);
-        $catalogType = $model !== null ? app(PricingLookup::class)->getModelType('replicate', $model) : null;
+        $catalogType = $model !== null ? resolve(PricingLookup::class)->getModelType('replicate', $model) : null;
 
-        if (in_array($catalogType, [ModelType::Text->value, ModelType::Image->value, ModelType::Video->value], true)) {
+        if (in_array($catalogType, [ModelType::Text->value, ModelType::Image->value, ModelType::Video->value], strict: true)) {
             return $catalogType;
         }
 
@@ -193,7 +194,7 @@ trait HandlesPredictions
         $output = $data['output'] ?? null;
         $items = is_array($output) ? $output : [$output];
 
-        return collect($items)->filter(fn (mixed $item) => is_string($item) && $this->isUrl($item))->values()->all();
+        return collect($items)->filter(fn (mixed $item): bool => is_string($item) && $this->isUrl($item))->values()->all();
     }
 
     /**
@@ -210,7 +211,7 @@ trait HandlesPredictions
     {
         $input = $responseData['input'] ?? $requestData['input'] ?? [];
 
-        return is_array($input) ? $input : [];
+        return Value::map($input);
     }
 
     /**
@@ -242,6 +243,8 @@ trait HandlesPredictions
      */
     protected function timestamp(mixed $value): ?CarbonInterface
     {
-        return filled($value) ? rescue(fn () => Date::parse($value), report: false) : null;
+        return filled($value) && (is_string($value) || is_numeric($value))
+            ? rescue(fn () => Date::parse($value), report: false)
+            : null;
     }
 }

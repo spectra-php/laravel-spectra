@@ -1,6 +1,6 @@
 {
     "name": "spectra-php/laravel-spectra",
-    "description": "Observability for AI and LLM calls in Laravel. Automatically tracks requests to OpenAI, Anthropic, Gemini, Mistral and 13 more providers, calculates token and media costs, enforces per-user budgets, and ships a real-time dashboard with OpenTelemetry export.",
+    "description": "Observability for AI and LLM calls in Laravel. Automatically tracks requests to OpenAI, Anthropic, Gemini, Mistral and 14 more providers, calculates token and media costs, enforces per-user budgets, and ships a real-time dashboard with OpenTelemetry export.",
     "keywords": [
         "laravel",
         "laravel-package",
@@ -33,10 +33,10 @@
         }
     ],
     "require": {
-        "php": "^8.2",
-        "illuminate/contracts": "^12.0||^13.0",
-        "illuminate/database": "^12.0||^13.0",
-        "illuminate/support": "^12.0||^13.0",
+        "php": "^8.3",
+        "illuminate/contracts": "^13.5",
+        "illuminate/database": "^13.5",
+        "illuminate/support": "^13.5",
         "symfony/polyfill-php84": "^1.31"
     },
     "require-dev": {
@@ -47,7 +47,7 @@
         "laravel/pint": "^1.14",
         "nunomaduro/collision": "^8.1",
         "openai-php/laravel": "^0.22.0",
-        "orchestra/testbench": "^10.0||^11.0",
+        "orchestra/testbench": "^11.0",
         "pestphp/pest": "^3.0||^4.0||^5.0",
         "pestphp/pest-plugin-arch": "^3.0||^4.0||^5.0",
         "pestphp/pest-plugin-laravel": "^3.0||^4.0||^5.0",
@@ -67,6 +67,7 @@
         "psr-4": {
             "Spectra\\Tests\\": "tests/",
             "Workbench\\App\\": "workbench/app/",
+            "Workbench\\Database\\Factories\\": "workbench/database/factories/",
             "Workbench\\Database\\Seeders\\": "workbench/database/seeders/"
         }
     },
@@ -87,7 +88,7 @@
             "@test"
         ],
         "pricing-drift": "@php vendor/bin/testbench spectra:pricing-drift",
-        "pricing-sync": "@php vendor/bin/testbench spectra:pricing-sync --path=resources/pricing/catalog.json"
+        "pricing-sync": "@php vendor/bin/testbench spectra:pricing-sync"
     },
     "config": {
         "sort-packages": true,

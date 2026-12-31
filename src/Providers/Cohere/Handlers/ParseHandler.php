@@ -11,6 +11,7 @@ use Spectra\Data\DocumentMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Cohere Parse (`POST /v2/parse`), billed per page parsed.
@@ -46,7 +47,7 @@ class ParseHandler implements Handler, MatchesResponseShape
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $pages = $responseData['meta']['billed_units']['pages']
+        $pages = Value::get($responseData, 'meta', 'billed_units', 'pages')
             ?? (is_array($responseData['pages'] ?? null) ? count($responseData['pages']) : 0);
 
         return new Metrics(
@@ -68,7 +69,7 @@ class ParseHandler implements Handler, MatchesResponseShape
         $parts = [];
 
         foreach ($response['pages'] as $page) {
-            $content = is_array($page) ? ($page['markdown']['content'] ?? null) : null;
+            $content = Value::stringOrNull(Value::get($page, 'markdown', 'content'));
 
             if (filled($content)) {
                 $parts[] = $content;
@@ -85,6 +86,6 @@ class ParseHandler implements Handler, MatchesResponseShape
      */
     public function matchesResponse(array $data): bool
     {
-        return isset($data['pages'], $data['meta']['billed_units']['pages']);
+        return isset($data['pages']) && Value::get($data, 'meta', 'billed_units', 'pages') !== null;
     }
 }

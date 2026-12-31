@@ -7,11 +7,13 @@ namespace Spectra\Providers\FalAi;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Spectra\Contracts\ExtractsCostMultiplierForModel;
+use Spectra\Contracts\Handler;
 use Spectra\Providers\FalAi\Handlers\ImageHandler;
 use Spectra\Providers\FalAi\Handlers\QueueStatusHandler;
 use Spectra\Providers\FalAi\Handlers\VideoHandler;
 use Spectra\Providers\Provider;
 use Spectra\Support\Pricing\PricingLookup;
+use Spectra\Support\Value;
 
 /**
  * fal.ai model APIs on `fal.run` (direct) and `queue.fal.run` (queued).
@@ -39,13 +41,15 @@ class FalAi extends Provider implements ExtractsCostMultiplierForModel
      *
      * Image and video results share every path; the response shape decides,
      * and ImageHandler takes anything else.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ImageHandler::class),
-            app(VideoHandler::class),
-            app(QueueStatusHandler::class),
+            resolve(ImageHandler::class),
+            resolve(VideoHandler::class),
+            resolve(QueueStatusHandler::class),
         ];
     }
 
@@ -65,7 +69,7 @@ class FalAi extends Provider implements ExtractsCostMultiplierForModel
 
         $id = $this->toArray($response)['request_id'] ?? null;
 
-        return filled($id) ? $id : null;
+        return filled($id) ? Value::stringOrNull($id) : null;
     }
 
     /**
@@ -86,7 +90,7 @@ class FalAi extends Provider implements ExtractsCostMultiplierForModel
      */
     public function extractCostMultiplierForModel(string $model, array $responseData, array $requestData): ?float
     {
-        $videoMultiplier = $this->videoCostMultiplier(app(PricingLookup::class)->getVariants('falai', $model), $requestData);
+        $videoMultiplier = $this->videoCostMultiplier(resolve(PricingLookup::class)->getVariants('falai', $model), $requestData);
 
         if ($videoMultiplier !== null) {
             return $videoMultiplier;

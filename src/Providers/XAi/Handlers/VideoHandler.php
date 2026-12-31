@@ -17,6 +17,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Providers\XAi\XAiUsage;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * xAI video generation, editing and extension (Grok Imagine Video).
@@ -76,8 +77,8 @@ class VideoHandler implements ExtractsModelFromResponse, Handler, HasMedia, Skip
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
-        $duration = $responseData['video']['duration'] ?? null;
+        $usage = Value::map($responseData['usage'] ?? null);
+        $duration = Value::get($responseData, 'video', 'duration');
 
         return new Metrics(
             tokens: XAiUsage::mediaTokens($usage),
@@ -96,7 +97,7 @@ class VideoHandler implements ExtractsModelFromResponse, Handler, HasMedia, Skip
      */
     public function extractResponse(array $response): ?string
     {
-        $url = $response['video']['url'] ?? null;
+        $url = Value::stringOrNull(Value::get($response, 'video', 'url'));
 
         return filled($url) ? $url : null;
     }
@@ -109,7 +110,7 @@ class VideoHandler implements ExtractsModelFromResponse, Handler, HasMedia, Skip
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $url = $responseData['video']['url'] ?? null;
+        $url = Value::stringOrNull(Value::get($responseData, 'video', 'url'));
 
         if (blank($url)) {
             return [];
@@ -119,7 +120,7 @@ class VideoHandler implements ExtractsModelFromResponse, Handler, HasMedia, Skip
             $response = Http::withoutAITracking()->timeout(self::MEDIA_DOWNLOAD_TIMEOUT_SECONDS)->get($url);
 
             return $response->successful()
-                ? app(MediaPersister::class)->store($requestId, 0, $response->body(), 'mp4')
+                ? resolve(MediaPersister::class)->store($requestId, 0, $response->body(), 'mp4')
                 : null;
         });
 

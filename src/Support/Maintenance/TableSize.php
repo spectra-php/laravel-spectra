@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Support\Maintenance;
 
 use Illuminate\Database\Eloquent\Model;
+use stdClass;
 
 /**
  * How many rows a table holds, for a screen that only needs the size of it.
@@ -16,14 +17,14 @@ use Illuminate\Database\Eloquent\Model;
 class TableSize
 {
     /** Below this estimate, the table is counted exactly. */
-    private const EXACT_BELOW = 100000;
+    private const int EXACT_BELOW = 100000;
 
     /**
      * Get the number of rows in the model's table.
      */
     public function rows(Model $model): int
     {
-        $estimate = rescue(fn () => $this->estimate($model), report: false);
+        $estimate = rescue(fn (): ?int => $this->estimate($model), report: false);
 
         return $estimate !== null && $estimate >= self::EXACT_BELOW
             ? $estimate
@@ -44,6 +45,6 @@ class TableSize
             default => null,
         };
 
-        return $row !== null && is_numeric($row->estimate) ? (int) $row->estimate : null;
+        return $row instanceof stdClass && is_numeric($row->estimate) ? (int) $row->estimate : null;
     }
 }

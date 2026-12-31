@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Spectra\Models\SpectraRequest;
 use Workbench\App\Models\User;
@@ -24,7 +25,7 @@ function createTrackedUser(string $name, int $requests): User
     return $user;
 }
 
-it('binds an integer trackable key as a string when loading its requests', function () {
+it('binds an integer trackable key as a string when loading its requests', function (): void {
     $user = createTrackedUser('alice', 2);
     createTrackedUser('bob', 1);
     DB::enableQueryLog();
@@ -37,7 +38,7 @@ it('binds an integer trackable key as a string when loading its requests', funct
         ->and($bindings)->not->toContain($user->getKey());
 });
 
-it('eager loads requests and budgets by string keys and gives each user its own', function () {
+it('eager loads requests and budgets by string keys and gives each user its own', function (): void {
     $alice = createTrackedUser('alice', 2);
     $bob = createTrackedUser('bob', 1);
     $budget = $bob->configureAiBudget()->dailyCostLimitInCents(500)->save();
@@ -53,14 +54,14 @@ it('eager loads requests and budgets by string keys and gives each user its own'
         ->and($eagerSql)->not->toMatch('/ in \(\d/');
 });
 
-it('counts and filters users by their requests and budget inside the database', function () {
+it('counts and filters users by their requests and budget inside the database', function (): void {
     createTrackedUser('alice', 2);
     $bob = createTrackedUser('bob', 0);
     $bob->configureAiBudget()->dailyCostLimitInCents(500)->save();
 
     $counts = User::query()->withCount('aiRequests')->get()->pluck('ai_requests_count', 'email')->all();
     $withRequests = User::query()->has('aiRequests')->pluck('email')->all();
-    $withActiveBudget = User::query()->whereHas('aiBudget', fn ($query) => $query->where('is_active', true))->pluck('email')->all();
+    $withActiveBudget = User::query()->whereHas('aiBudget', fn (Builder $query) => $query->where('is_active', '=', value: true))->pluck('email')->all();
 
     expect($counts)->toEqual(['alice@example.com' => 2, 'bob@example.com' => 0])
         ->and($withRequests)->toBe(['alice@example.com'])

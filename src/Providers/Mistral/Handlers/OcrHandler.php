@@ -13,6 +13,7 @@ use Spectra\Data\DocumentMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Mistral Document AI OCR (`POST /v1/ocr`), billed per page.
@@ -50,7 +51,7 @@ class OcrHandler implements ExtractsModelFromResponse, Handler, MatchesResponseS
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $pages = $responseData['usage_info']['pages_processed']
+        $pages = Value::get($responseData, 'usage_info', 'pages_processed')
             ?? (is_array($responseData['pages'] ?? null) ? count($responseData['pages']) : 0);
 
         return new Metrics(
@@ -70,7 +71,7 @@ class OcrHandler implements ExtractsModelFromResponse, Handler, MatchesResponseS
         }
 
         $markdownPages = collect($response['pages'])
-            ->map(fn (mixed $page) => is_array($page) && is_string($page['markdown'] ?? null) ? $page['markdown'] : null)
+            ->map(fn (mixed $page): ?string => is_array($page) && is_string($page['markdown'] ?? null) ? $page['markdown'] : null)
             ->filter()
             ->all();
 

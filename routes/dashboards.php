@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Spectra\Enums\DashboardSection;
 use Spectra\Http\Controllers\Dashboards\DashboardCallMessagesController;
 use Spectra\Http\Controllers\Dashboards\DashboardCallsController;
 use Spectra\Http\Controllers\Dashboards\DashboardConversationController;
@@ -33,5 +34,5 @@ Route::get('/{id}/data/costs', DashboardCostsController::class)->whereUuid('id')
 // match, so the admin's /{id}/edit and /{id}/preview stay with the dashboard's routes.
 Route::get('/{id}/{section}/{rest?}', ShowDashboardController::class)
     ->whereUuid('id')
-    ->whereIn('section', ['requests', 'traces', 'conversations', 'errors', 'costs'])
+    ->whereIn('section', DashboardSection::cases())
     ->where('rest', '.*');

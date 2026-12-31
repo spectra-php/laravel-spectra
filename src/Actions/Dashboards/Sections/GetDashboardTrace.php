@@ -12,6 +12,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraSpan;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\Query\DurationSql;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -22,10 +23,10 @@ use stdClass;
 class GetDashboardTrace
 {
     /** Calls and spans listed; a trace rarely has more. */
-    private const LIMIT = 500;
+    private const int LIMIT = 500;
 
     /** ISO 8601 with milliseconds: calls of one trace are often under a second apart. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Get the trace, or null unless every call in it is the trackable's.
@@ -62,9 +63,10 @@ class GetDashboardTrace
 
         $spans = $this->spans($traceId);
 
-        $start = collect([$calls->map(fn (SpectraRequest $call) => $this->startOf($call))->min(), $spans->min('started_at')])->filter()->min();
+        $earliest = collect([$calls->map(fn (SpectraRequest $call): ?CarbonInterface => $this->startOf($call))->min(), $spans->min('started_at')])->filter()->min();
+        $start = $earliest instanceof CarbonInterface ? $earliest : null;
 
-        $requests = $calls->map(fn (SpectraRequest $call) => [
+        $requests = $calls->map(fn (SpectraRequest $call): array => [
             'id' => $call->id,
             'provider' => $call->provider,
             'provider_display_name' => $call->provider_display_name,
@@ -86,7 +88,7 @@ class GetDashboardTrace
             'is_current' => false,
         ])->values()->all();
 
-        $spanRows = $spans->map(fn (SpectraSpan $span) => [
+        $spanRows = $spans->map(fn (SpectraSpan $span): array => [
             'span_id' => $span->span_id,
             'parent_span_id' => $span->parent_span_id,
             'name' => match ($span->kind) {
@@ -105,18 +107,18 @@ class GetDashboardTrace
             'duration_ms' => $span->duration_ms,
         ])->values()->all();
 
-        $ends = [0, ...array_map(fn (array $call) => ($call['offset_ms'] ?? 0) + ($call['latency_ms'] ?? 0), $requests), ...array_map(fn (array $span) => ($span['offset_ms'] ?? 0) + $span['duration_ms'], $spanRows)];
+        $ends = [0, ...array_map(fn (array $call): int => ($call['offset_ms'] ?? 0) + ($call['latency_ms'] ?? 0), $requests), ...array_map(fn (array $span): int => ($span['offset_ms'] ?? 0) + $span['duration_ms'], $spanRows)];
 
         return new DashboardTraceResponse(
             trace_id: $traceId,
-            request_count: (int) $totals->requests,
-            failed_count: (int) $totals->failed,
-            total_cost_in_cents: $showCosts ? (float) $totals->cost : null,
-            total_tokens: (int) $totals->tokens,
+            request_count: Value::int($totals->requests),
+            failed_count: Value::int($totals->failed),
+            total_cost_in_cents: $showCosts ? Value::float($totals->cost) : null,
+            total_tokens: Value::int($totals->tokens),
             started_at: $start?->format(self::ISO_MILLISECONDS),
-            duration_ms: (int) round((float) $totals->duration_ms),
+            duration_ms: (int) round(Value::float($totals->duration_ms)),
             timeline_ms: max($ends),
-            truncated: (int) $totals->requests > $calls->count(),
+            truncated: Value::int($totals->requests) > $calls->count(),
             requests: $requests,
             spans: $spanRows,
         );
@@ -137,7 +139,7 @@ class GetDashboardTrace
                 ->limit(self::LIMIT)
                 ->get()
                 ->toBase(),
-            fn () => new Collection,
+            fn (): Collection => new Collection,
             report: false,
         );
     }
@@ -155,6 +157,6 @@ class GetDashboardTrace
      */
     private function offset(?CarbonInterface $from, ?CarbonInterface $to): ?int
     {
-        return $from === null || $to === null ? null : max(0, (int) round($from->diffInMilliseconds($to)));
+        return ! $from instanceof CarbonInterface || ! $to instanceof CarbonInterface ? null : max(0, (int) round($from->diffInMilliseconds($to)));
     }
 }

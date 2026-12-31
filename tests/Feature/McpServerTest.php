@@ -21,8 +21,8 @@ use Workbench\App\Models\User;
  * The MCP server a coding agent reads Spectra's stored calls through: the
  * viewSpectra gate, registration, and what each tool answers.
  */
-beforeEach(function () {
-    Gate::define('viewSpectra', fn ($user = null) => true);
+beforeEach(function (): void {
+    Gate::define('viewSpectra', fn ($user = null): true => true);
 });
 
 /**
@@ -42,9 +42,9 @@ function mcpChatCall(string $prompt, array $response, array $attributes = []): S
     ]);
 }
 
-describe('access', function () {
-    it('hides every tool from a caller the viewSpectra gate refuses', function () {
-        Gate::define('viewSpectra', fn ($user = null) => false);
+describe('access', function (): void {
+    it('hides every tool from a caller the viewSpectra gate refuses', function (): void {
+        Gate::define('viewSpectra', fn ($user = null): false => false);
 
         SpectraServer::tools()->assertNotRegistered([
             GetConversationTool::class,
@@ -58,24 +58,24 @@ describe('access', function () {
         ]);
     });
 
-    it('registers the local server only when it is turned on', function () {
-        $isRegisteredOff = app(Registrar::class)->getLocalServer('spectra') !== null;
+    it('registers the local server only when it is turned on', function (): void {
+        $isRegisteredOff = resolve(Registrar::class)->getLocalServer('spectra') !== null;
 
-        config()->set('spectra.mcp.enabled', true);
+        config()->set('spectra.mcp.enabled', value: true);
         app()->register(SpectraServiceProvider::class, force: true);
 
         expect($isRegisteredOff)->toBeFalse()
-            ->and(app(Registrar::class)->getLocalServer('spectra'))->not->toBeNull();
+            ->and(resolve(Registrar::class)->getLocalServer('spectra'))->not->toBeNull();
     });
 
-    it('serves HTTP behind the configured middleware when mcp.web is on', function () {
+    it('serves HTTP behind the configured middleware when mcp.web is on', function (): void {
         config()->set('spectra.mcp', ['enabled' => true, 'web' => ['enabled' => true, 'path' => 'agents/spectra', 'middleware' => ['auth']]]);
         app()->register(SpectraServiceProvider::class, force: true);
 
         $this->postJson('/agents/spectra')->assertUnauthorized();
     });
 
-    it('answers no HTTP call while mcp.web is off', function () {
+    it('answers no HTTP call while mcp.web is off', function (): void {
         config()->set('spectra.mcp', ['enabled' => true, 'web' => ['enabled' => false, 'path' => 'agents/spectra', 'middleware' => ['auth']]]);
         app()->register(SpectraServiceProvider::class, force: true);
 
@@ -83,8 +83,8 @@ describe('access', function () {
     });
 });
 
-describe('requests', function () {
-    it('finds the failed calls of one provider', function () {
+describe('requests', function (): void {
+    it('finds the failed calls of one provider', function (): void {
         $failed = SpectraRequest::factory()->create(['provider' => 'anthropic', 'status_code' => 500]);
         SpectraRequest::factory()->create(['provider' => 'anthropic']);
         SpectraRequest::factory()->create(['provider' => 'openai', 'status_code' => 500]);
@@ -95,7 +95,7 @@ describe('requests', function () {
             ->assertStructuredContentPath('requests.0.id', $failed->id);
     });
 
-    it('returns a call\'s prompt and reply as text', function () {
+    it("returns a call's prompt and reply as text", function (): void {
         $call = mcpChatCall('Where is my refund?', $this->loadMockResponse('openai/completion.json'));
 
         SpectraServer::tool(GetRequestTool::class, ['id' => $call->id])
@@ -104,7 +104,7 @@ describe('requests', function () {
             ->assertStructuredContentPath('reply_text', 'Hello! How can I assist you today?');
     });
 
-    it('cuts long text at max_chars and says how much was left out', function () {
+    it('cuts long text at max_chars and says how much was left out', function (): void {
         $call = mcpChatCall(str_repeat('a', 500), $this->loadMockResponse('openai/completion.json'));
 
         SpectraServer::tool(GetRequestTool::class, ['id' => $call->id, 'max_chars' => 200])
@@ -112,14 +112,14 @@ describe('requests', function () {
             ->assertStructuredContentPath('prompt_text', str_repeat('a', 200).'… [300 more characters]');
     });
 
-    it('answers an unknown request id with an error', function () {
+    it('answers an unknown request id with an error', function (): void {
         SpectraServer::tool(GetRequestTool::class, ['id' => '9f6b1a3e-0000-4000-8000-000000000000'])
             ->assertHasErrors(['No recorded request has the id 9f6b1a3e-0000-4000-8000-000000000000.']);
     });
 });
 
-describe('input', function () {
-    it('refuses a filter that is not text or is half given', function (string $tool, array $arguments, string $message) {
+describe('input', function (): void {
+    it('refuses a filter that is not text or is half given', function (string $tool, array $arguments, string $message): void {
         SpectraServer::tool($tool, $arguments)->assertHasErrors([$message]);
     })->with([
         'a model as a list' => [GetCostsTool::class, ['model' => ['gpt-4o']], 'The model field must be a string.'],
@@ -129,8 +129,8 @@ describe('input', function () {
     ]);
 });
 
-describe('costs', function () {
-    it('totals a month over successful calls and counts the failed and unpriced ones', function () {
+describe('costs', function (): void {
+    it('totals a month over successful calls and counts the failed and unpriced ones', function (): void {
         SpectraRequest::factory()->withCost(150.25)->create(['created_at' => '2026-09-01 00:00:00']);
         SpectraRequest::factory()->withCost(49.75)->create(['created_at' => '2026-09-30 23:59:59']);
         SpectraRequest::factory()->withCost(80)->create(['created_at' => '2026-09-15 12:00:00', 'status_code' => 500]);
@@ -147,7 +147,7 @@ describe('costs', function () {
             ->assertStructuredContentPath('unpriced_requests', 1);
     });
 
-    it('breaks a trackable\'s spending down by month', function () {
+    it("breaks a trackable's spending down by month", function (): void {
         $user = User::query()->create(['name' => 'Dana', 'email' => 'dana@example.com', 'password' => 'secret']);
         SpectraRequest::factory()->forTrackable($user)->withCost(100)->create(['created_at' => '2026-08-20 10:00:00']);
         SpectraRequest::factory()->forTrackable($user)->withCost(300)->create(['created_at' => '2026-09-20 10:00:00']);
@@ -167,7 +167,7 @@ describe('costs', function () {
             ->assertStructuredContentPath('groups.1.cost.cents', 300);
     });
 
-    it('narrows the total to a tag', function () {
+    it('narrows the total to a tag', function (): void {
         SpectraRequest::factory()->withCost(120)->create()->tags()->create(['name' => 'support-bot']);
         SpectraRequest::factory()->withCost(900)->create();
 
@@ -177,7 +177,7 @@ describe('costs', function () {
             ->assertStructuredContentPath('requests', 1);
     });
 
-    it('gives the period at a glance, with the models that have no price', function () {
+    it('gives the period at a glance, with the models that have no price', function (): void {
         SpectraRequest::factory()->withCost(150)->count(2)->create();
         SpectraRequest::factory()->create(['model' => 'model-without-a-price']);
 
@@ -189,7 +189,7 @@ describe('costs', function () {
             ->assertSee('model-without-a-price');
     });
 
-    it('returns a trackable\'s cost and budget without the dashboard\'s can_manage', function () {
+    it("returns a trackable's cost and budget without the dashboard's can_manage", function (): void {
         $user = User::query()->create(['name' => 'Dana', 'email' => 'dana@example.com', 'password' => 'secret']);
         SpectraRequest::factory()->forTrackable($user)->withCost(100)->create();
         SpectraRequest::factory()->withCost(5000)->create();
@@ -202,8 +202,8 @@ describe('costs', function () {
     });
 });
 
-describe('traces, conversations and errors', function () {
-    it('returns the calls of a trace with its total cost', function () {
+describe('traces, conversations and errors', function (): void {
+    it('returns the calls of a trace with its total cost', function (): void {
         SpectraRequest::factory()->withCost(10)->create(['trace_id' => 'trace-1']);
         SpectraRequest::factory()->withCost(15)->create(['trace_id' => 'trace-1']);
 
@@ -213,7 +213,7 @@ describe('traces, conversations and errors', function () {
             ->assertStructuredContentPath('total_cost.cents', 25);
     });
 
-    it('returns a conversation\'s turns', function () {
+    it("returns a conversation's turns", function (): void {
         $response = $this->loadMockResponse('openai/completion.json');
         mcpChatCall('Hi', $response, ['conversation_id' => 'chat-7', 'conversation_turn' => 1]);
         mcpChatCall('Cancel my plan', $response, ['conversation_id' => 'chat-7', 'conversation_turn' => 2]);
@@ -224,7 +224,7 @@ describe('traces, conversations and errors', function () {
             ->assertSee('Cancel my plan');
     });
 
-    it('counts the failed calls of the period', function () {
+    it('counts the failed calls of the period', function (): void {
         SpectraRequest::factory()->count(2)->create(['status_code' => 429, 'error_type' => 'rate_limit']);
         SpectraRequest::factory()->create();
 

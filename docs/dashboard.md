@@ -162,6 +162,8 @@ The Evals screen lists each [evaluation](/evaluations) with its latest runs and 
 
 <img class="screenshot" src="/images/dashboard/eval-run.png" alt="An evaluation run, example by example" />
 
+When the app has [judges](/judges), a card above the evaluations lists them, with what each spent today and why it isn't grading, if it isn't.
+
 Pick an earlier run in **Compare with** to see how each score moved, with the earlier run's output and scores under each example. **Changed only** hides the examples whose output and scores stayed the same:
 
 <img class="screenshot" src="/images/dashboard/eval-compare.png" alt="A run compared with an earlier one" />
@@ -242,7 +244,7 @@ The wrench icon in the top bar opens the Maintenance screen. It shows how many r
 - **Prune old data.** Pick how much to keep (24 hours to 1 year) and, optionally, how many days of daily stats to keep. The screen counts what would be deleted before you confirm. It runs [`spectra:prune`](/commands#spectra-prune) on the queue.
 - **Pause recording.** While paused, AI calls keep working but nothing is stored, so their cost doesn't count toward budgets. Same as [`spectra:pause`](/commands#spectra-pause).
 - **Rebuild stats.** Recomputes the daily stats of the days whose requests are still stored, on the queue. Days whose requests were pruned keep their stats.
-- **Prices.** Shows whether Spectra bills with the bundled catalog alone or with [your own pricing file](/pricing#your-own-prices) on top (whether the file exists and how many models it holds per provider), and whether the [pricing cache](/pricing#caching) is on. **Recalculate costs** prices the stored requests again from the catalog, for when a model has been given a price or a price was corrected since they were recorded. It writes the database only, never a pricing file, and asks you to confirm first. The button is always shown; it works for users the `manageSpectra` gate allows, and the card tells the others so. The question mark next to the title opens the pricing docs. See [Recalculating Stored Costs](/pricing#recalculating-costs).
+- **Prices.** Shows whether Spectra bills with the [latest prices](/pricing#latest-prices) or the bundled catalog, how current they are, why the last download failed if it did, whether [your own pricing file](/pricing#your-own-prices) is on top (whether the file exists and how many models it holds per provider), and whether the [pricing cache](/pricing#caching) is on. **Recalculate costs** prices the stored requests again from the catalog, for when a model has been given a price or a price was corrected since they were recorded. It writes the database only, never a pricing file, and asks you to confirm first. The button is always shown; it works for users the `manageSpectra` gate allows, and the card tells the others so. The question mark next to the title opens the pricing docs. See [Recalculating Stored Costs](/pricing#recalculating-costs).
 
 Prunes and rebuilds run as queued jobs on Spectra's queue connection (`queue.connection` and `queue.queue`), one of each at a time, and the screen refreshes while one is queued. Without a queue worker they wait in the queue; with the `sync` driver they run during the request. A cost recalculation is queued the same way when `queue.enabled` is on, and runs during the request when it is off; the Prices card says which before you confirm.
 

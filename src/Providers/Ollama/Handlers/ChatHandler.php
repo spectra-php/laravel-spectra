@@ -17,6 +17,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Providers\Ollama\Streaming\ChatStreaming;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Ollama's native `/api/chat` and `/api/generate` endpoints.
@@ -69,7 +70,7 @@ class ChatHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public function extractResponse(array $response): ?string
     {
-        return $response['response'] ?? $response['message']['content'] ?? null;
+        return Value::stringOrNull($response['response'] ?? Value::get($response, 'message', 'content'));
     }
 
     /**
@@ -79,7 +80,7 @@ class ChatHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public function extractFinishReason(array $response): ?string
     {
-        return $response['done_reason'] ?? null;
+        return Value::stringOrNull($response['done_reason'] ?? null);
     }
 
     /**

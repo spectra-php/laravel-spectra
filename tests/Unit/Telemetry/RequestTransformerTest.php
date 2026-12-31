@@ -12,7 +12,7 @@ use Spectra\Support\RequestTransformer;
  * ends them before they start, and never exports the payloads or internal
  * fields.
  */
-it('marks a failed request as is_failed', function () {
+it('marks a failed request as is_failed', function (): void {
     $request = SpectraRequest::factory()->make(['model' => 'gpt-4o', 'status_code' => 500]);
 
     $data = (new RequestTransformer)->transform($request);
@@ -20,7 +20,7 @@ it('marks a failed request as is_failed', function () {
     expect($data['is_failed'])->toBeTrue();
 });
 
-it('ends a request without completed_at at its start', function () {
+it('ends a request without completed_at at its start', function (): void {
     $now = now();
     $request = SpectraRequest::factory()->make(['model' => 'gpt-4o', 'created_at' => $now, 'completed_at' => null]);
 
@@ -30,7 +30,7 @@ it('ends a request without completed_at at its start', function () {
         ->and($data['completed_at']->timestamp)->toBe($now->timestamp);
 });
 
-it('leaves the payloads and internal fields out', function () {
+it('leaves the payloads and internal fields out', function (): void {
     $request = SpectraRequest::factory()->make([
         'model' => 'gpt-4o',
         'request' => ['messages' => [['role' => 'user', 'content' => 'Hello']]],
@@ -52,7 +52,7 @@ it('leaves the payloads and internal fields out', function () {
         ->and($data)->not->toHaveKey('created_at');
 });
 
-it('starts spans at the precise start time and never ends them before it', function () {
+it('starts spans at the precise start time and never ends them before it', function (): void {
     $request = SpectraRequest::factory()->create([
         'started_at' => Date::parse('2026-11-03 10:00:00.900'),
         'created_at' => Date::parse('2026-11-03 10:00:00'),
@@ -60,21 +60,33 @@ it('starts spans at the precise start time and never ends them before it', funct
         'completed_at' => Date::parse('2026-11-03 10:00:00'),
     ]);
 
-    $data = app(RequestTransformer::class)->transform($request->fresh());
+    $data = resolve(RequestTransformer::class)->transform($request->fresh());
 
     expect($data['started_at']->format('H:i:s.v'))->toBe('10:00:00.900')
         ->and($data['completed_at']->format('H:i:s.v'))->toBe('10:00:00.900');
 });
 
-it('starts spans of rows saved before started_at existed at created_at', function () {
+it('starts spans of rows saved before started_at existed at created_at', function (): void {
     $request = SpectraRequest::factory()->create([
         'started_at' => null,
         'created_at' => Date::parse('2026-11-03 10:00:00'),
         'completed_at' => Date::parse('2026-11-03 10:00:02'),
     ]);
 
-    $data = app(RequestTransformer::class)->transform($request->fresh());
+    $data = resolve(RequestTransformer::class)->transform($request->fresh());
 
     expect($data['started_at']->format('H:i:s'))->toBe('10:00:00')
         ->and($data['completed_at']->format('H:i:s'))->toBe('10:00:02');
+});
+
+it('leaves the row it was given with every attribute it had', function (): void {
+    $request = SpectraRequest::factory()->make([
+        'model' => 'gpt-4o',
+        'media_storage_path' => ['path/to/file.png'],
+        'batch_id' => 'batch-123',
+    ]);
+
+    (new RequestTransformer)->transform($request);
+
+    expect($request->toArray())->toHaveKeys(['media_storage_path', 'batch_id', 'provider_display_name']);
 });

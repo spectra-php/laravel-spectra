@@ -9,21 +9,23 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Spectra\Actions\Conversations\GetConversationDetails;
+use Spectra\Data\Responses\ConversationDetailsResponse;
+use Spectra\Support\Value;
 
 /**
  * One conversation: each turn's user message and reply, with the
  * conversation's totals, as the dashboard's transcript shows it.
  */
-#[Description('Get one conversation: each turn\'s user message and the model\'s reply, the models used, and the conversation\'s cost and tokens. Long text is cut at max_chars.')]
+#[Name(value: 'get-conversation')]
+#[Description(value: "Get one conversation: each turn's user message and the model's reply, the models used, and the conversation's cost and tokens. Long text is cut at max_chars.")]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetConversationTool extends SpectraTool
 {
-    protected string $name = 'get-conversation';
-
     /** The most calls a conversation returns. */
     protected const CALL_LIMIT = 200;
 
@@ -50,20 +52,20 @@ class GetConversationTool extends SpectraTool
             'max_chars' => ['nullable', 'integer', 'min:200', 'max:50000'],
         ]);
 
-        $conversationId = (string) $request->get('conversation_id');
+        $conversationId = Value::string($request->get('conversation_id'));
         $conversation = $getConversationDetails($conversationId, self::CALL_LIMIT);
 
-        if ($conversation === null) {
+        if (! $conversation instanceof ConversationDetailsResponse) {
             return Response::error("No recorded calls belong to the conversation {$conversationId}.");
         }
 
         if (! $conversation->migrated) {
-            return Response::error('Conversations need Spectra\'s latest migrations. Run `php artisan migrate`.');
+            return Response::error("Conversations need Spectra's latest migrations. Run `php artisan migrate`.");
         }
 
-        return Response::structured($this->truncate([
+        return Response::structured(Value::map($this->truncate([
             ...$conversation->toArray(),
             'total_cost' => $this->cost($conversation->total_cost_in_cents),
-        ], (int) ($request->get('max_chars') ?? self::MAX_CHARS)));
+        ], Value::int($request->get('max_chars') ?? self::MAX_CHARS))));
     }
 }

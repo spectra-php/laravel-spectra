@@ -8,6 +8,7 @@ use Spectra\Actions\Trackables\GetAvailableTrackableTypes;
 use Spectra\Data\Responses\AvailableFiltersResponse;
 use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraTag;
+use Spectra\Support\Value;
 
 /**
  * The filter options the request and trackable screens offer: every tag, and
@@ -17,7 +18,7 @@ use Spectra\Models\SpectraTag;
 class GetAvailableFilters
 {
     /** How many of the latest calls the finish reasons and efforts are read from. */
-    private const RECENT_CALLS = 20000;
+    private const int RECENT_CALLS = 20000;
 
     /**
      * Create a new get available filters action instance.
@@ -43,19 +44,21 @@ class GetAvailableFilters
             ->get();
 
         return new AvailableFiltersResponse(
-            tags: SpectraTag::query()->orderBy('name')->pluck('name')->toArray(),
+            tags: SpectraTag::query()->orderBy('name')->pluck('name')->map(fn (mixed $name): string => Value::string($name))->values()->all(),
             finish_reasons: $filters->pluck('finish_reason')
                 ->filter()
                 ->unique()
                 ->sort()
                 ->values()
-                ->toArray(),
+                ->map(fn (mixed $value): string => Value::string($value))
+                ->all(),
             reasoning_efforts: $filters->pluck('reasoning_effort')
                 ->filter()
                 ->unique()
                 ->sort()
                 ->values()
-                ->toArray(),
+                ->map(fn (mixed $value): string => Value::string($value))
+                ->all(),
             trackable_types: ($this->getAvailableTrackableTypes)(),
         );
     }

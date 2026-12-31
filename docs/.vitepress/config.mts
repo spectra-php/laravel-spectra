@@ -106,6 +106,7 @@ export default defineConfig({
         items: [
           { text: 'Scores', link: '/scores' },
           { text: 'Prompts', link: '/prompts' },
+          { text: 'Judges', link: '/judges' },
           { text: 'Annotation Queues', link: '/annotations' },
           { text: 'Datasets', link: '/datasets' },
           { text: 'Evaluations', link: '/evaluations' },

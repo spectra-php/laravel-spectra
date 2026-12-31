@@ -7,6 +7,7 @@ namespace Spectra\Support\Tracking;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Str;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -64,7 +65,7 @@ class TraceContext
         try {
             $existing = Context::getHidden(self::TRACE_ID);
 
-            if (filled($existing)) {
+            if (filled($existing) && is_string($existing)) {
                 return $existing;
             }
 
@@ -91,7 +92,7 @@ class TraceContext
         // Without a Context there is no parent to read.
         $parent = rescue(fn () => Context::getHidden(self::PARENT_SPAN_ID), report: false);
 
-        return filled($parent) ? $parent : null;
+        return filled($parent) && is_string($parent) ? $parent : null;
     }
 
     /**
@@ -104,9 +105,7 @@ class TraceContext
     {
         $spans = rescue(fn () => Context::getHidden(self::PENDING_SPANS), report: false);
 
-        return is_array($spans)
-            ? array_values(array_filter($spans, fn (mixed $span): bool => is_array($span) && is_string($span['span_id'] ?? null) && is_string($span['trace_id'] ?? null)))
-            : [];
+        return array_values(array_filter(Value::maps($spans), fn (array $span): bool => is_string($span['span_id'] ?? null) && is_string($span['trace_id'] ?? null)));
     }
 
     /**
@@ -243,7 +242,7 @@ class TraceContext
     {
         // Only an HTTP request carries the header; the console's stand-in
         // request has none, so commands and queued jobs fall through.
-        if (! config('spectra.tracking.use_traceparent', true) || ! app()->bound('request')) {
+        if (! config('spectra.tracking.use_traceparent', default: true) || ! app()->bound('request')) {
             return null;
         }
 

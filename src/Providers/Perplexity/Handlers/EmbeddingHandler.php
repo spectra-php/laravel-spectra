@@ -14,6 +14,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\Perplexity\Concerns\ReadsReportedCost;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Perplexity embeddings (`/v1/embeddings`) and the v1 contextualized
@@ -53,7 +54,7 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         return new Metrics(
             tokens: new TokenMetrics(
@@ -75,8 +76,11 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
             return null;
         }
 
-        $count = collect($response['data'])
-            ->sum(fn (mixed $item) => is_array($item['data'] ?? null) ? count($item['data']) : 1);
+        $count = collect($response['data'])->sum(function (mixed $item): int {
+            $chunks = Value::get($item, 'data');
+
+            return is_array($chunks) ? count($chunks) : 1;
+        });
 
         return "[embeddings: {$count}]";
     }
@@ -89,6 +93,6 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
     public function matchesResponse(array $data): bool
     {
         return ($data['object'] ?? null) === 'list'
-            && (isset($data['data'][0]['embedding']) || isset($data['data'][0]['data'][0]['embedding']));
+            && (Value::get($data, 'data', 0, 'embedding') !== null || Value::get($data, 'data', 0, 'data', 0, 'embedding') !== null);
     }
 }

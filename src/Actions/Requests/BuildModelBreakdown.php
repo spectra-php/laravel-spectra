@@ -28,7 +28,7 @@ class BuildModelBreakdown
             ->tokenSum('tokens')
             ->orderByDesc('cost')
             ->get()
-            ->map(fn (SpectraRequest $row) => [
+            ->map(fn (SpectraRequest $row): array => [
                 'provider' => $row->provider,
                 'provider_display_name' => $row->provider_display_name,
                 'model' => $row->model,

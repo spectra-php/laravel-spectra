@@ -7,6 +7,7 @@ namespace Spectra\Support\Concerns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * The filters the trackables screen sends (provider, model, status, tags,
@@ -37,7 +38,7 @@ trait FiltersTrackables
         }
 
         if ($request->filled('model')) {
-            $query->where('model', 'like', "%{$request->input('model')}%");
+            $query->where('model', 'like', "%{$request->string('model')}%");
         }
 
         if ($request->filled('status')) {
@@ -62,22 +63,22 @@ trait FiltersTrackables
         }
 
         if ($request->filled('trace_id')) {
-            $query->forTrace((string) $request->input('trace_id'));
+            $query->forTrace($request->string('trace_id')->toString());
         }
 
         if ($request->filled('tag')) {
-            $query->withTag($request->input('tag'));
+            $query->withTag($request->string('tag')->toString());
         }
 
         if ($request->filled('tags')) {
             $tags = is_array($request->input('tags'))
-                ? $request->input('tags')
-                : explode(',', $request->input('tags'));
+                ? array_values(array_map(Value::string(...), $request->input('tags')))
+                : explode(',', $request->string('tags')->toString());
             $query->withAnyTags($tags);
         }
 
         if ($request->filled('search')) {
-            $search = $request->input('search');
+            $search = $request->string('search')->toString();
             $query->where('trackable_id', 'like', "%{$search}%");
         }
     }

@@ -18,6 +18,7 @@ use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Providers\FalAi\Concerns\HandlesFalRequests;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * fal.ai image models, called directly or through the queue.
@@ -72,7 +73,7 @@ class ImageHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
     public function extractResponse(array $response): ?string
     {
         $urls = collect($this->resolveImages($response))
-            ->map(fn (array $image) => is_string($image['url'] ?? null) ? $image['url'] : null)
+            ->map(fn (array $image): ?string => is_string($image['url'] ?? null) ? $image['url'] : null)
             ->filter()
             ->all();
 
@@ -97,7 +98,7 @@ class ImageHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
 
         foreach ($this->resolveImages($responseData) as $index => $image) {
@@ -115,7 +116,7 @@ class ImageHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
                     return null;
                 }
 
-                $extension = $this->imageExtension($image['content_type'] ?? $response->header('Content-Type')) ?? 'png';
+                $extension = $this->imageExtension(Value::stringOrNull($image['content_type'] ?? $response->header('Content-Type'))) ?? 'png';
 
                 return $persister->store($requestId, $index, $response->body(), $extension);
             });
@@ -141,7 +142,7 @@ class ImageHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
         $output = $this->output($data);
         $images = $output['images'] ?? (is_array($output['image'] ?? null) ? [$output['image']] : []);
 
-        return is_array($images) ? collect($images)->filter(fn (mixed $image) => is_array($image))->values()->all() : [];
+        return is_array($images) ? collect($images)->filter(fn (mixed $image): bool => is_array($image))->values()->all() : [];
     }
 
     /**

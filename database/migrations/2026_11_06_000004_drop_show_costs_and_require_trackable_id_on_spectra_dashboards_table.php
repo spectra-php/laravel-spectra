@@ -33,17 +33,17 @@ return new class extends Migration
 
         $dashboards->clone()->whereNull('trackable_id')->delete();
 
-        foreach ($dashboards->clone()->where('show_costs', true)->get(['id', 'sections']) as $dashboard) {
-            $sections = json_decode($dashboard->sections ?? '[]', true) ?: [];
+        foreach ($dashboards->clone()->where('show_costs', operator: true)->get(['id', 'sections']) as $dashboard) {
+            $sections = json_decode($dashboard->sections ?? '[]', associative: true) ?: [];
 
             $dashboards->clone()->where('id', $dashboard->id)->update([
                 'sections' => json_encode(array_values(array_unique([...$sections, 'costs']))),
             ]);
         }
 
-        $schema->table('spectra_dashboards', function (Blueprint $table) {
+        $schema->table('spectra_dashboards', function (Blueprint $table): void {
             $table->dropColumn('show_costs');
-            $table->string('trackable_id')->nullable(false)->change();
+            $table->string('trackable_id')->nullable(value: false)->change();
         });
     }
 
@@ -52,8 +52,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->getConnection())->table('spectra_dashboards', function (Blueprint $table) {
-            $table->boolean('show_costs')->default(false);
+        Schema::connection($this->getConnection())->table('spectra_dashboards', function (Blueprint $table): void {
+            $table->boolean('show_costs')->default(value: false);
             $table->string('trackable_id')->nullable()->change();
         });
     }
