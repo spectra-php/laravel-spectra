@@ -64,9 +64,15 @@ class ResolveVideo
      */
     private function streamFromStorage(string $path, string $requestId): StreamedResponse
     {
-        $disk = Value::stringOrNull(config('spectra.storage.media.disk', 'local'));
+        $disk = Storage::disk(Value::stringOrNull(config('spectra.storage.media.disk', 'local')));
 
-        throw_unless(Storage::disk($disk)->exists($path), MediaUnavailableException::class);
+        throw_unless($disk->exists($path), MediaUnavailableException::class);
+
+        // Opened before the response is built: $disk->download() opens the file
+        // after the 200 is sent, too late to say that it can't be read.
+        $stream = $disk->readStream($path);
+
+        throw_if($stream === null, MediaUnavailableException::class);
 
         // Handlers store videos under their real extension (mp4, webm, mov, …).
         $extension = Str::lower(pathinfo($path, PATHINFO_EXTENSION)) ?: 'mp4';
@@ -77,6 +83,9 @@ class ResolveVideo
             default => 'video/mp4',
         };
 
-        return Storage::disk($disk)->download($path, "{$requestId}.{$extension}", ['Content-Type' => $mimeType]);
+        return response()->streamDownload(function () use ($stream) {
+            fpassthru($stream);
+            fclose($stream);
+        }, "{$requestId}.{$extension}", ['Content-Type' => $mimeType, 'Content-Length' => $disk->size($path)]);
     }
 }

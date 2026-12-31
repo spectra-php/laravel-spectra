@@ -184,7 +184,9 @@ class PricingCatalog
             return new PricingLookup(static::active($remote));
         }
 
-        $fingerprint = static::fingerprint($remote);
+        // Read before the index is built: a file replaced meanwhile must not get the index of the old one.
+        $files = static::fileVersions();
+        $fingerprint = static::fingerprint($files, $remote);
 
         try {
             $cached = static::cacheStore()->get(self::CACHE_KEY);
@@ -205,9 +207,9 @@ class PricingCatalog
         $lookup = new PricingLookup(static::active($remote));
 
         try {
-            // Taken again: a remote copy the cache no longer holds was dropped while the index was built.
+            // The remote part is taken again: a remote copy the cache no longer holds was dropped while the index was built.
             // Plain arrays, not the object: a new Laravel 13 app's cache gives no object back.
-            static::cacheStore()->forever(self::CACHE_KEY, ['fingerprint' => static::fingerprint($remote), 'index' => $lookup->index()]);
+            static::cacheStore()->forever(self::CACHE_KEY, ['fingerprint' => static::fingerprint($files, $remote), 'index' => $lookup->index()]);
         } catch (Throwable $e) {
             static::warnOnce('write', "Spectra: couldn't write the pricing cache ({$e->getMessage()}); the catalog is built from the pricing files on every request.");
         }
@@ -280,25 +282,38 @@ class PricingCatalog
     /**
      * Identify the catalogs as they are now, so an edit, a package update or a
      * newer remote copy invalidates the cached index.
+     *
+     * @param  list<array{string, int|false, int|false}|null>  $files  From {@see fileVersions()}.
      */
-    protected static function fingerprint(?RemoteCatalog $remote = null): string
+    protected static function fingerprint(array $files, ?RemoteCatalog $remote = null): string
     {
-        $parts = [self::CACHE_VERSION, $remote?->version()];
+        return sha1(serialize([self::CACHE_VERSION, $remote?->version(), ...$files]));
+    }
+
+    /**
+     * Get the path, modification time and size of the bundled file and the
+     * app's own, or null for a file that isn't set.
+     *
+     * @return list<array{string, int|false, int|false}|null>
+     */
+    protected static function fileVersions(): array
+    {
+        $versions = [];
 
         foreach ([static::bundledFile(), static::userFile()] as $file) {
             $path = $file?->path();
 
             if ($path === null) {
-                $parts[] = null;
+                $versions[] = null;
 
                 continue;
             }
 
             clearstatcache(true, $path);
-            $parts[] = [$path, @filemtime($path), @filesize($path)];
+            $versions[] = [$path, @filemtime($path), @filesize($path)];
         }
 
-        return sha1(serialize($parts));
+        return $versions;
     }
 
     /**

@@ -108,7 +108,11 @@ class ImageGenerationHandler implements Handler, HasMedia, StreamsResponse
                 continue;
             }
 
-            $stored[] = $persister->store($requestId, $index, $content, $this->extension($image['media_type'] ?? null));
+            $path = $persister->tryStore($requestId, $index, $content, $this->extension($image['media_type'] ?? null));
+
+            if ($path !== null) {
+                $stored[] = $path;
+            }
         }
 
         return $stored;

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
@@ -73,6 +74,27 @@ it('streams persisted videos with the real extension and mime type', function ()
     expect($response->getStatusCode())->toBe(200)
         ->and($response->headers->get('Content-Type'))->toBe('video/webm')
         ->and($response->headers->get('Content-Disposition'))->toContain('.webm');
+});
+
+it('sends the whole persisted video with its length', function () {
+    Gate::define('viewSpectra', fn ($user = null) => true);
+    Storage::fake('local');
+    Storage::disk('local')->put('spectra/req-2/0.mp4', 'mp4-bytes');
+    $request = SpectraRequest::factory()->create(['model_type' => 'video', 'media_storage_path' => ['spectra/req-2/0.mp4']]);
+
+    $this->get("/spectra/api/requests/{$request->id}/video")
+        ->assertOk()
+        ->assertHeader('Content-Length', '9')
+        ->assertStreamedContent('mp4-bytes');
+});
+
+it('answers 404 for a persisted video the disk cannot read', function () {
+    Gate::define('viewSpectra', fn ($user = null) => true);
+    // A disk that isn't set to throw gives null for a file it can't open.
+    Storage::set('local', Mockery::mock(Filesystem::class, ['exists' => true, 'size' => 9, 'readStream' => null]));
+    $request = SpectraRequest::factory()->create(['model_type' => 'video', 'media_storage_path' => ['spectra/req-2/0.mp4']]);
+
+    $this->getJson("/spectra/api/requests/{$request->id}/video")->assertNotFound();
 });
 
 it('exposes request and response payloads on the details endpoint', function () {

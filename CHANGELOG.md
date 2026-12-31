@@ -36,7 +36,7 @@ Spectra 5.0 reads its prices from GitHub once a day, so you bill with a new pric
 - Tracking: a form-encoded request sent with Laravel's HTTP client (`Http::asForm()`) is read, so its model and options are stored. It was read as empty
 - Exports: the `SpectraRequest` you get back from tracking keeps `media_storage_path`, `batch_id`, `expires_at` and its display attributes in `toArray()` after the call is exported. The export used to hide them on that row
 - Media: when the media disk can't write a file, the failure is reported and the call is saved without a media path. Before, the call pointed at a file that wasn't there
-- Media: a Sora video is downloaded for storage from your configured OpenAI base URL (`spectra.endpoint_urls.openai`), as the dashboard's download is. It always called `api.openai.com`
+- Media: a Sora video is downloaded for storage from your configured OpenAI base URL (`spectra.endpoint_urls.openai`), as the dashboard's download is. It always called `api.openai.com`. A base URL without a path (`https://api.openai.com`) gets `/v1`, which the dashboard's download left out
 - Dashboard: downloading a Sora video that OpenAI deleted answers 404, and another OpenAI failure 502. Both answered 500
 - Migrations: the first migration and the evaluation tables migration create each table that is missing. Before, they did nothing once their first table existed, so a run that failed halfway on MySQL left the other tables out for good
 - Pruning: with a published config that has no `storage.media.disk` key, media files are deleted from the `local` disk, where they were stored

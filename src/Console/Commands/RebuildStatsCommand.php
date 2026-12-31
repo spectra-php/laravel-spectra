@@ -12,8 +12,6 @@ use Illuminate\Support\Facades\Validator;
 use Spectra\Actions\Maintenance\RebuildStats;
 use Symfony\Component\Console\Attribute\AsCommand;
 
-use function Laravel\Prompts\confirm;
-
 /**
  * Recomputes the daily stats table from the stored requests.
  *
@@ -74,7 +72,8 @@ class RebuildStatsCommand extends Command
         } elseif ($to) {
             $this->info("Rebuilding stats up to {$to->format('Y-m-d')}...");
         } else {
-            if (! confirm('This will rebuild ALL stats. Continue?', false)) {
+            // Not Prompts' confirm(), which takes the default when a script pipes the answer in.
+            if (! $this->confirm('This will rebuild ALL stats. Continue?', false)) {
                 return self::FAILURE;
             }
             $this->info('Rebuilding all stats...');

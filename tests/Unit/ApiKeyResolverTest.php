@@ -93,3 +93,15 @@ it('does not repeat a host configured twice', function () {
 
     expect((new ApiKeyResolver)->resolveHosts('openai'))->toBe(['contoso.openai.azure.com']);
 });
+
+it('resolves the url an api is called at', function (?string $configured, string $expected) {
+    config(['spectra.endpoint_urls.openai' => $configured]);
+
+    expect((new ApiKeyResolver)->resolveApiUrl('openai', 'https://api.openai.com/v1'))->toBe($expected);
+})->with([
+    'nothing configured' => [null, 'https://api.openai.com/v1'],
+    'a host alone' => ['https://api.openai.com/', 'https://api.openai.com/v1'],
+    'a host and port alone' => ['http://localhost:8080', 'http://localhost:8080/v1'],
+    'a path of its own' => ['https://gateway.example.com/openai/', 'https://gateway.example.com/openai'],
+    'no scheme' => ['api.openai.com/v1', 'https://api.openai.com/v1'],
+]);

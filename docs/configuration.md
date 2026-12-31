@@ -478,7 +478,7 @@ Override the base URL for any provider, for example when you route requests thro
 
 ```php
 'endpoint_urls' => [
-    'openai' => env('OPENAI_BASE_URL', 'https://api.openai.com'),
+    'openai' => env('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
     'anthropic' => env('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'),
 ],
 ```

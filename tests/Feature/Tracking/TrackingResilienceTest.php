@@ -248,6 +248,30 @@ describe('media downloads', function () {
         Exceptions::assertReported(ConnectionException::class);
     });
 
+    it('keeps the other inline images when the disk refuses one', function (string $url, string $fixture, string $image, string $list) {
+        Exceptions::fake();
+        config()->set('spectra.storage.media.enabled', true);
+        config()->set('spectra.storage.media.disk', 'spectra-test');
+        Storage::set('spectra-test', $disk = Mockery::mock(Filesystem::class));
+        $disk->shouldReceive('put')->times(3)->andReturn(true, false, true);
+        $body = $this->loadMockResponse($fixture);
+        data_set($body, $list, array_fill(0, 3, data_get($body, $image)));
+        Http::fake(['*' => Http::response($body)]);
+
+        Http::post($url, ['model' => $body['model'] ?? 'gpt-image-1', 'prompt' => 'x']);
+
+        $row = SpectraRequest::query()->sole();
+
+        expect($row->media_storage_path)->toBe(["spectra/{$row->id}/0.png", "spectra/{$row->id}/2.png"]);
+        Exceptions::assertReported(RuntimeException::class);
+    })->with([
+        'OpenAI images' => ['https://api.openai.com/v1/images/generations', 'openai/image_generation_gpt_image_1.json', 'data.0', 'data'],
+        'OpenAI responses' => ['https://api.openai.com/v1/responses', 'openai/responses_image_generation.json', 'output.0', 'output'],
+        'Gemini' => ['https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent', 'google/generate-content-image.json', 'candidates.0.content.parts.1', 'candidates.0.content.parts'],
+        'OpenRouter chat' => ['https://openrouter.ai/api/v1/chat/completions', 'openrouter/image.json', 'choices.0.message.images.0', 'choices.0.message.images'],
+        'OpenRouter images' => ['https://openrouter.ai/api/v1/images', 'openrouter/images.json', 'data.0', 'data'],
+    ]);
+
     it('records the request without a media path when the disk refuses the file', function () {
         Exceptions::fake();
         config()->set('spectra.storage.media.enabled', true);

@@ -31,4 +31,13 @@ class MediaPersister
 
         return $path;
     }
+
+    /**
+     * Store one of several files a call generated and return its path. A
+     * failure is reported and gives null, so it doesn't lose the other files.
+     */
+    public function tryStore(string $requestId, int $index, string $content, string $extension): ?string
+    {
+        return rescue(fn (): string => $this->store($requestId, $index, $content, $extension));
+    }
 }

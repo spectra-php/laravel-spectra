@@ -165,8 +165,12 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
 
             $extension = $this->imageExtension($this->inlineMimeType($part)) ?? 'png';
 
-            $stored[] = $persister->store($requestId, $index, $content, $extension);
+            $path = $persister->tryStore($requestId, $index, $content, $extension);
             $index++;
+
+            if ($path !== null) {
+                $stored[] = $path;
+            }
         }
 
         foreach ($this->generatedImages($responseData) as $image) {
@@ -179,8 +183,12 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
                     continue;
                 }
 
-                $stored[] = $persister->store($requestId, $index, $content, 'png');
+                $path = $persister->tryStore($requestId, $index, $content, 'png');
                 $index++;
+
+                if ($path !== null) {
+                    $stored[] = $path;
+                }
             }
         }
 

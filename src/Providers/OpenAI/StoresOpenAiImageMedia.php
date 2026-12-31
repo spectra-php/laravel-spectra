@@ -70,7 +70,11 @@ trait StoresOpenAiImageMedia
                     continue;
                 }
 
-                $stored[] = $persister->store($requestId, $index, $content, 'png');
+                $path = $persister->tryStore($requestId, $index, $content, 'png');
+
+                if ($path !== null) {
+                    $stored[] = $path;
+                }
 
                 continue;
             }

@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Artisan;
 use Spectra\Models\SpectraDailyStat;
 use Spectra\Models\SpectraRequest;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * spectra:rebuild-stats sums stored requests into daily stats for a date
- * range, and refuses a date it can't read or a range that ends before it
- * starts.
+ * range or, once confirmed, for every day, and refuses a date it can't read
+ * or a range that ends before it starts.
  */
 it('rejects rebuild-stats when --from is after --to', function () {
     $this->artisan('spectra:rebuild-stats', ['--from' => '2026-06-30', '--to' => '2026-06-01'])
@@ -38,3 +41,22 @@ it('rebuilds stats for an explicit date range', function () {
 
     expect(SpectraDailyStat::query()->sum('request_count'))->toEqual(1);
 });
+
+it('rebuilds every day when a script pipes the answer in', function (string $answer, int $exitCode, int $requests) {
+    SpectraRequest::factory()->create();
+    // Outside a test suite, where a prompt reads the real input.
+    app()->detectEnvironment(fn () => 'production');
+    $stdin = fopen('php://memory', 'r+');
+    fwrite($stdin, "{$answer}\n");
+    rewind($stdin);
+    $input = new ArrayInput([]);
+    $input->setStream($stdin);
+
+    $result = Artisan::all()['spectra:rebuild-stats']->run($input, new BufferedOutput);
+
+    expect($result)->toBe($exitCode)
+        ->and(SpectraDailyStat::query()->sum('request_count'))->toEqual($requests);
+})->with([
+    'yes' => ['yes', 0, 1],
+    'no' => ['no', 1, 0],
+]);

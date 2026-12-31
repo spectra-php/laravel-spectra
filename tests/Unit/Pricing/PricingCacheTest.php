@@ -71,6 +71,20 @@ it('rebuilds the lookup when a pricing file changes', function () {
     expect(PricingCatalog::lookup()->get('openai', 'gpt-x')['input'])->toBe(12345);
 });
 
+it('uses a pricing file that was replaced while the index was built', function () {
+    config(['spectra.costs.catalog.path' => $this->path]);
+    $file = fn (int $input, array $providers = []) => (new PricingFile($this->path))->write(['providers' => [
+        'openai' => ['models' => ['gpt-x' => ['tiers' => [['tier' => 'standard', 'input_price' => $input, 'output_price' => 360]]]]],
+        ...$providers,
+    ]]);
+    // A provider without models is logged once the file has been read, so this replaces it in the middle of the build.
+    $file(90, ['acme' => []]);
+    Log::listen(fn () => $file(12345));
+
+    expect(PricingCatalog::lookup()->get('openai', 'gpt-x')['input'])->toBe(90)
+        ->and(PricingCatalog::lookup()->get('openai', 'gpt-x')['input'])->toBe(12345);
+});
+
 it('stores nothing while the cache is off', function () {
     config(['spectra.costs.catalog.index_cache' => false]);
 

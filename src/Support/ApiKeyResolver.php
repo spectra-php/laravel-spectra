@@ -96,6 +96,7 @@ class ApiKeyResolver
      * the given default, with a scheme and without a trailing slash.
      *
      * "api.openai.com/v1" in openai-php's config has no scheme, so one is added.
+     * A host alone ("https://api.openai.com") gets the default's path, "/v1".
      */
     public function resolveApiUrl(string $provider, string $default): string
     {
@@ -105,7 +106,11 @@ class ApiKeyResolver
             $baseUrl = "https://{$baseUrl}";
         }
 
-        return Str::rtrim($baseUrl, '/');
+        $baseUrl = Str::rtrim($baseUrl, '/');
+
+        return blank(parse_url($baseUrl, PHP_URL_PATH))
+            ? $baseUrl.parse_url($default, PHP_URL_PATH)
+            : $baseUrl;
     }
 
     /**

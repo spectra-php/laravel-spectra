@@ -43,8 +43,9 @@ class RemoteCatalog
      * A URL with its user name, password, query string and fragment apart. An
      * HTTP error names the URL in the client's own spelling (a hidden
      * password, a lower-case host), so it can't be found as it is configured.
+     * The password ends at the last `@` before the path: it may hold one itself.
      */
-    protected const URL_WITH_SECRETS = '~(\w+://)(?:[^/\s@]*@)?([^\s?#]*)(?:[?#]\S*)?~';
+    protected const URL_WITH_SECRETS = '~(\w+://)(?:[^/\s]*@)?([^\s?#]*)(?:[?#]\S*)?~';
 
     /** @var array<string, mixed>|null What is known about the stored copy. */
     protected ?array $state = null;
@@ -98,7 +99,7 @@ class RemoteCatalog
      */
     public function url(): string
     {
-        return (string) preg_replace('~^(\w+://)[^/@]*@~', '$1', Str::before($this->url, '?'));
+        return Str::before((string) preg_replace('~^(\w+://)[^/]*@~', '$1', $this->url), '?');
     }
 
     /**

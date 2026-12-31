@@ -116,8 +116,12 @@ class ImageHandler extends ChatHandler implements HasMedia
                         continue;
                     }
 
-                    $stored[] = $persister->store($requestId, $index, $content, $extension);
+                    $path = $persister->tryStore($requestId, $index, $content, $extension);
                     $index++;
+
+                    if ($path !== null) {
+                        $stored[] = $path;
+                    }
                 }
             }
         }

@@ -147,8 +147,12 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
                     continue;
                 }
 
-                $stored[] = $persister->store($requestId, $index, $content, 'png');
+                $path = $persister->tryStore($requestId, $index, $content, 'png');
                 $index++;
+
+                if ($path !== null) {
+                    $stored[] = $path;
+                }
             }
         }
 

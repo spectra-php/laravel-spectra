@@ -85,6 +85,20 @@ it('keeps the token of a private copy out of what it shows', function (string $e
     'the url as Guzzle writes it' => 'cURL error 28: Timed out (see https://curl.se/libcurl/c/libcurl-errors.html) for https://user:***@prices.test/catalog.json?token=secret',
 ]);
 
+it('keeps a password that holds an @ out of what it shows', function () {
+    config(['spectra.costs.catalog.url' => 'https://user:first@second@prices.test/catalog.json']);
+    Http::fake(['*prices.test/*' => Http::failedConnection('cURL error 28: Timed out for https://user:first@second@prices.test/catalog.json')]);
+
+    $this->artisan('spectra:pricing-fetch')
+        ->expectsOutputToContain('https://prices.test/catalog.json')
+        ->doesntExpectOutputToContain('second')
+        ->assertFailed();
+
+    expect(RemoteCatalog::fromConfig())
+        ->url()->toBe('https://prices.test/catalog.json')
+        ->error()->not->toContain('second');
+});
+
 it('fails when the cache store loses the prices once the command ends', function () {
     config(['cache.default' => 'array']);
     Http::fake();
