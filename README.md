@@ -5,18 +5,18 @@
 <div align="center">
 
 <p align="center">
-<a href="https://github.com/spectra-php/laravel-spectra/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/spectra-php/laravel-spectra/tests.yml?branch=main&label=tests&style=flat" alt="Tests"></a>
-<a href="https://github.com/spectra-php/laravel-spectra/actions/workflows/phpstan.yml"><img src="https://img.shields.io/github/actions/workflow/status/spectra-php/laravel-spectra/phpstan.yml?branch=main&label=phpstan&style=flat" alt="PHPStan"></a>
-<a href="https://github.com/spectra-php/laravel-spectra/actions/workflows/pint.yml"><img src="https://img.shields.io/github/actions/workflow/status/spectra-php/laravel-spectra/pint.yml?branch=main&label=code%20style&style=flat" alt="Code Style"></a>
-<a href="LICENSE"><img src="https://img.shields.io/packagist/l/spectra-php/laravel-spectra?style=flat" alt="License"></a>
+<a href="https://github.com/spectra-php/laravel-spectra/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/spectra-php/laravel-spectra/tests.yml?branch=main&label=tests&style=flat-square" alt="Tests"></a>
+<a href="https://github.com/spectra-php/laravel-spectra/actions/workflows/phpstan.yml"><img src="https://img.shields.io/github/actions/workflow/status/spectra-php/laravel-spectra/phpstan.yml?branch=main&label=phpstan&style=flat-square" alt="PHPStan"></a>
+<a href="https://github.com/spectra-php/laravel-spectra/actions/workflows/pint.yml"><img src="https://img.shields.io/github/actions/workflow/status/spectra-php/laravel-spectra/pint.yml?branch=main&label=code%20style&style=flat-square" alt="Code Style"></a>
+<a href="LICENSE"><img src="https://img.shields.io/packagist/l/spectra-php/laravel-spectra?style=flat-square" alt="License"></a>
 </p>
 
 <p align="center">
-<a href="https://packagist.org/packages/spectra-php/laravel-spectra"><img src="https://img.shields.io/packagist/v/spectra-php/laravel-spectra?style=flat" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/spectra-php/laravel-spectra"><img src="https://img.shields.io/packagist/dt/spectra-php/laravel-spectra?style=flat" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/spectra-php/laravel-spectra"><img src="https://img.shields.io/packagist/dependency-v/spectra-php/laravel-spectra/php?style=flat" alt="PHP Version"></a>
-<a href="https://laravel.com"><img src="https://img.shields.io/badge/laravel-13-FF2D20?style=flat&logo=laravel&logoColor=white" alt="Laravel Version"></a>
-<a href="https://spectraphp.com"><img src="https://img.shields.io/badge/docs-spectraphp.com-6366F1?style=flat" alt="Documentation"></a>
+<a href="https://packagist.org/packages/spectra-php/laravel-spectra"><img src="https://img.shields.io/packagist/v/spectra-php/laravel-spectra?style=flat-square" alt="Latest Stable Version"></a>
+<a href="https://packagist.org/packages/spectra-php/laravel-spectra"><img src="https://img.shields.io/packagist/dt/spectra-php/laravel-spectra?style=flat-square" alt="Total Downloads"></a>
+<a href="https://packagist.org/packages/spectra-php/laravel-spectra"><img src="https://img.shields.io/badge/php-%E2%89%A58.3-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP Version"></a>
+<a href="https://laravel.com"><img src="https://img.shields.io/badge/laravel-%E2%89%A513.5-FF2D20?style=flat-square&logo=laravel&logoColor=white" alt="Laravel Version"></a>
+<a href="https://spectraphp.com"><img src="https://img.shields.io/badge/docs-spectraphp.com-6366F1?style=flat-square" alt="Documentation"></a>
 </p>
 
 </div>
@@ -41,7 +41,7 @@ Official documentation can be found on [spectraphp.com](https://spectraphp.com).
 
 ## Upgrading to 5.0
 
-Spectra 5.0 reads its prices from GitHub once a day, so you bill with a new price without updating the package. It needs Laravel 13.5 and PHP 8.3, and has no migration: most apps only need to update the package. Check the guide if your servers can't reach GitHub, if your published config sets pricing keys, if you call `spectra:pricing-sync`, or if you extend a Spectra model or command. See the [upgrade guide](UPGRADE.md) and the [changelog](CHANGELOG.md).
+Spectra 5.0 reads the latest prices in real time, so you bill with a new price without updating the package. It needs Laravel 13.5 and PHP 8.3, and has no migration: most apps only need to update the package. Check the guide if your servers can't download the prices, if your published config sets pricing keys, if you call `spectra:pricing-sync`, or if you extend a Spectra model or command. See the [upgrade guide](UPGRADE.md) and the [changelog](CHANGELOG.md).
 
 ## Code of Conduct
 
