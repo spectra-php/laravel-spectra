@@ -67,10 +67,14 @@ Without `request`, `traceId` or `conversationId`, the score goes to the trace of
 Feedback usually arrives in a later HTTP request than the answer it rates: the user reads the answer, then clicks a thumb. By then Spectra has no way to know which answer the click is about. Send the answer's trace id along with the answer, and pass it back with the feedback. Without it, the score would go to the feedback request's own trace.
 
 ```php
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Spectra\Enums\ScoreSource;
 use Spectra\Facades\Spectra;
 
 // When answering
-public function ask(Request $request)
+public function ask(Request $request): JsonResponse
 {
     $answer = $this->agent->answer($request->input('question'));
 
@@ -81,7 +85,7 @@ public function ask(Request $request)
 }
 
 // When the user rates the answer
-public function feedback(Request $request)
+public function feedback(Request $request): Response
 {
     Spectra::score(
         'helpful',

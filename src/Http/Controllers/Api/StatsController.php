@@ -17,6 +17,7 @@ use Spectra\Data\ModelTypeCost;
 use Spectra\Data\ModelTypeLatency;
 use Spectra\Data\Responses\StatsResponse;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 
 /**
  * GET /api/stats: the overview screen's totals, charts and breakdowns for the
@@ -39,7 +40,7 @@ class StatsController extends BaseApiController
         GetUnpricedRequests $getUnpricedRequests,
     ): StatsResponse {
         $dateRange = DateRange::fromRequest($request);
-        $layout = config('spectra.dashboard.layout', 'full');
+        $layout = Value::string(config('spectra.dashboard.layout', 'full'));
 
         $stats = $getOverviewStats($dateRange, $layout);
         $modelTypeStats = $getModelTypeBreakdown($dateRange, $layout);

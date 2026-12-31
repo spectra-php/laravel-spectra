@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Spectra\Actions\Stats;
 
-use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Spectra\Data\ModelTypeStat;
 use Spectra\Enums\ModelType;
@@ -24,7 +23,7 @@ class BuildCostByModelType
      */
     public function __invoke(Collection $modelTypeStats): array
     {
-        $costByModelType = array_fill_keys([...Arr::pluck(ModelType::cases(), 'value'), 'unknown'], 0.0);
+        $costByModelType = array_fill_keys([...array_map(fn (ModelType $type): string => $type->value, ModelType::cases()), 'unknown'], 0.0);
 
         foreach ($modelTypeStats as $row) {
             $costByModelType[$row->model_type] = $row->cost;

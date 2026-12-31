@@ -80,7 +80,9 @@ Tags carry on like the [trace](/usage#traces):
 ```php
 // A chat reply asks for a video. The job's fal.ai calls are tagged
 // `chat-reply` as well as their own `video-generation`.
-Spectra::withTags(['chat-reply'], fn () => GenerateVideoJob::dispatch($prompt));
+Spectra::withTags(['chat-reply'], function () use ($prompt) {
+    GenerateVideoJob::dispatch($prompt);
+});
 ```
 
 `Spectra::currentTags()` returns the tags a request tracked right now would get. To stop jobs inheriting tags, set `SPECTRA_PROPAGATE_TAGS=false`. `Spectra::clearGlobals()` forgets the inherited tags too.

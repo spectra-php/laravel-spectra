@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Spectra\Enums\ScoreType;
 use Spectra\Support\Tracking\RequestContext;
+use Spectra\Support\Value;
 
 /**
  * One queue from `spectra.annotations.queues`: the scores its reviewers
@@ -43,7 +44,7 @@ readonly class AnnotationQueue
 
         $scores = collect((array) ($config['scores'] ?? []))->map(function (mixed $definition, int|string $score) use ($name): array {
             $definition = is_string($definition) ? ['type' => $definition] : (array) $definition;
-            $type = (string) ($definition['type'] ?? '');
+            $type = Value::string($definition['type'] ?? '');
 
             // A config name is checked as written: filled() would also turn away a whitespace-only name.
             throw_unless(is_string($score) && $score !== '', InvalidArgumentException::class, "The scores of the Spectra annotation queue [{$name}] need names as keys.");
@@ -55,21 +56,21 @@ readonly class AnnotationQueue
                 'type' => $type,
                 'min' => isset($definition['min']) && is_numeric($definition['min']) ? (float) $definition['min'] : null,
                 'max' => isset($definition['max']) && is_numeric($definition['max']) ? (float) $definition['max'] : null,
-                'options' => collect((array) ($definition['options'] ?? []))->map(fn (mixed $option) => (string) $option)->values()->all(),
+                'options' => collect((array) ($definition['options'] ?? []))->map(fn (mixed $option) => Value::string($option))->values()->all(),
             ];
         })->values()->all();
 
         throw_if($scores === [], InvalidArgumentException::class, "The Spectra annotation queue [{$name}] needs at least one score.");
 
-        $filter = (array) ($config['filter'] ?? []);
+        $filter = Value::map((array) ($config['filter'] ?? []));
         $unknown = collect($filter)->keys()->diff(self::FILTERS);
         throw_if($unknown->isNotEmpty(), InvalidArgumentException::class, "The Spectra annotation queue [{$name}] has an unknown filter [{$unknown->implode(', ')}]. Use ".implode(', ', self::FILTERS).'.');
 
         return new self(
             name: $name,
-            description: isset($config['description']) ? (string) $config['description'] : null,
+            description: isset($config['description']) ? Value::string($config['description']) : null,
             scores: $scores,
-            sample: min(1.0, max(0.0, (float) ($config['sample'] ?? 0))),
+            sample: min(1.0, max(0.0, Value::float($config['sample'] ?? 0))),
             filter: $filter,
         );
     }
@@ -129,8 +130,8 @@ readonly class AnnotationQueue
                 'model' => in_array($context->model, (array) $expected, true) || in_array($context->snapshot, (array) $expected, true),
                 'prompt_name' => in_array($context->promptName, (array) $expected, true),
                 // A version is stored as text, and a config file may well say `3`.
-                'prompt_version' => collect((array) $expected)->contains(fn (mixed $version) => (string) $version === $context->promptVersion),
-                'tag' => array_intersect($context->tags, (array) $expected) !== [],
+                'prompt_version' => collect((array) $expected)->contains(fn (mixed $version) => Value::string($version) === $context->promptVersion),
+                'tag' => array_intersect($context->tags, array_map(Value::string(...), (array) $expected)) !== [],
                 'origin' => in_array($context->origin, (array) $expected, true),
                 'failed' => $failed === (bool) $expected,
                 default => false,

@@ -9,6 +9,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 
 /**
  * The overview's count of successful $0 requests whose model has no price in
@@ -20,7 +21,7 @@ use Spectra\Support\Query\RequestAggregateQuery;
 class GetUnpricedRequests
 {
     /** Models named in the response. */
-    private const MODELS = 5;
+    private const int MODELS = 5;
 
     /**
      * Create a new get unpriced requests action instance.
@@ -45,7 +46,7 @@ class GetUnpricedRequests
             ->filter(fn (SpectraRequest $row) => $this->pricingLookup->isUnpriced($row->provider, $row->model));
 
         return new UnpricedRequests(
-            request_count: (int) $unpriced->sum('count'),
+            request_count: Value::int($unpriced->sum('count')),
             models: array_values($unpriced->take(self::MODELS)->map(fn (SpectraRequest $row): string => $row->model)->all()),
         );
     }

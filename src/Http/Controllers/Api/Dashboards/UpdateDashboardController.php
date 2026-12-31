@@ -15,6 +15,7 @@ use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Models\SpectraDashboard;
 use Spectra\Support\Dashboards\DashboardAccess;
 use Spectra\Support\Dashboards\DashboardTrackables;
+use Spectra\Support\Value;
 
 /**
  * PUT /api/dashboards/{id}: change a saved shared dashboard. The type must be an Eloquent model, and
@@ -31,7 +32,7 @@ class UpdateDashboardController extends BaseApiController
 
         $dashboard = SpectraDashboard::query()->findOrFail($id);
 
-        $input = $request->validate([
+        $input = Value::map($request->validate([
             'name' => ['required', 'string', 'max:255'],
             'trackable_type' => ['required', 'string', 'max:255'],
             'trackable_id' => ['required', 'string', 'max:255'],
@@ -44,9 +45,9 @@ class UpdateDashboardController extends BaseApiController
             'sections.*' => ['distinct', Rule::enum(DashboardSection::class)],
             'show_messages' => ['sometimes', 'boolean'],
             'is_active' => ['required', 'boolean'],
-        ]);
+        ]));
 
-        $class = $trackables->classFor($input['trackable_type']);
+        $class = $trackables->classFor(Value::string($input['trackable_type']));
 
         if ($class === null) {
             throw ValidationException::withMessages(['trackable_type' => 'This trackable type is not an Eloquent model.']);
@@ -55,7 +56,7 @@ class UpdateDashboardController extends BaseApiController
         // Viewers are matched on the morph class, which isn't the class name on an app with a morph map.
         $input['trackable_type'] = (new $class)->getMorphClass();
 
-        if ($trackables->find($input['trackable_type'], $input['trackable_id']) === null) {
+        if ($trackables->find($input['trackable_type'], Value::string($input['trackable_id'])) === null) {
             throw ValidationException::withMessages(['trackable_id' => 'No trackable of this type has this id.']);
         }
 

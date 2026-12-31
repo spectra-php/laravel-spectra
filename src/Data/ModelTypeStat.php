@@ -7,6 +7,7 @@ namespace Spectra\Data;
 use Illuminate\Support\Collection;
 use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * The per-model-type aggregate the overview and trackable breakdowns start
@@ -37,9 +38,9 @@ readonly class ModelTypeStat extends DataTransferObject
         return $items->map(fn (SpectraRequest $row) => new self(
             model_type: $row->model_type ?? 'unknown',
             label: ModelType::labelFor($row->model_type),
-            count: $row->count,
-            cost: $row->cost,
-            avg_latency: $row->avg_latency,
+            count: Value::int($row->count),
+            cost: Value::float($row->cost),
+            avg_latency: Value::float($row->avg_latency),
         ));
     }
 }

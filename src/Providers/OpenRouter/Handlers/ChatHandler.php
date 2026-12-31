@@ -9,6 +9,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Providers\Concerns\OpenAiCompatibleChatHandler;
 use Spectra\Providers\OpenRouter\Concerns\ReadsReportedCost;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * OpenRouter `chat/completions`, streamed or not.
@@ -72,8 +73,8 @@ class ChatHandler extends OpenAiCompatibleChatHandler
     public function tokensFromUsage(array $usage): TokenMetrics
     {
         $tokens = parent::tokensFromUsage($usage);
-        $imageOutput = Payload::int($usage['completion_tokens_details']['image_tokens'] ?? null);
-        $writes1h = Payload::int($usage['cache_creation']['ephemeral_1h_input_tokens'] ?? null);
+        $imageOutput = Payload::int(Value::get($usage, 'completion_tokens_details', 'image_tokens'));
+        $writes1h = Payload::int(Value::get($usage, 'cache_creation', 'ephemeral_1h_input_tokens'));
 
         if ($imageOutput <= 0 && $writes1h <= 0) {
             return $tokens;

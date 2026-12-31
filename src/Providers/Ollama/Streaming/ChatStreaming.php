@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Providers\Ollama\Streaming;
 
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Reads Ollama's native streams, which are newline-delimited JSON rather
@@ -23,7 +24,7 @@ class ChatStreaming extends StreamHandler
     public function text(array $data): ?string
     {
         // /api/chat streams message.content; /api/generate streams response.
-        return $data['message']['content'] ?? $data['response'] ?? null;
+        return Value::stringOrNull(Value::get($data, 'message', 'content') ?? $data['response'] ?? null);
     }
 
     /**
@@ -56,7 +57,7 @@ class ChatStreaming extends StreamHandler
     public function finishReason(array $data): ?string
     {
         if (($data['done'] ?? false) === true) {
-            return $data['done_reason'] ?? 'stop';
+            return Value::string($data['done_reason'] ?? null, 'stop');
         }
 
         return null;
@@ -71,7 +72,7 @@ class ChatStreaming extends StreamHandler
     public function model(array $data): ?array
     {
         if (isset($data['model'])) {
-            return ['model' => $data['model']];
+            return ['model' => Value::stringOrNull($data['model'])];
         }
 
         return null;

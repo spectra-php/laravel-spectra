@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Summarises and stores the images of an Images API response (`data[]`
@@ -33,7 +34,7 @@ trait StoresOpenAiImageMedia
 
         $urls = [];
         foreach ($response['data'] as $item) {
-            $url = data_get($item, 'url');
+            $url = Value::stringOrNull(data_get($item, 'url'));
 
             if (filled($url)) {
                 $urls[] = $url;

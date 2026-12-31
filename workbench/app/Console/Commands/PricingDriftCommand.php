@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Workbench\App\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use JsonException;
-use Symfony\Component\Console\Attribute\AsCommand;
 use Workbench\App\Pricing\DriftFinding;
 use Workbench\App\Pricing\ModelsDevDrift;
 
@@ -20,18 +21,15 @@ use Workbench\App\Pricing\ModelsDevDrift;
  * the baseline (reviewed and kept on purpose) are not reported again unless
  * models.dev changes that price. Exits with 1 when there is anything new.
  */
-#[AsCommand(name: 'spectra:pricing-drift')]
-class PricingDriftCommand extends Command
-{
-    public const SOURCE = 'https://models.dev/api.json';
-
-    protected $signature = 'spectra:pricing-drift
+#[Description('Compare the pricing catalog with models.dev')]
+#[Signature('spectra:pricing-drift
                             {--source='.self::SOURCE.' : models.dev api.json URL or local path}
                             {--baseline= : Baseline file (default: workbench/pricing-drift-baseline.json)}
                             {--update-baseline : Record every current finding in the baseline}
-                            {--markdown= : Also write the report as Markdown to this path}';
-
-    protected $description = 'Compare the pricing catalog with models.dev';
+                            {--markdown= : Also write the report as Markdown to this path}')]
+class PricingDriftCommand extends Command
+{
+    public const SOURCE = 'https://models.dev/api.json';
 
     public function handle(ModelsDevDrift $drift): int
     {

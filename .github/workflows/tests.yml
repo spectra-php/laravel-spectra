@@ -37,18 +37,12 @@ jobs:
       fail-fast: true
       matrix:
         os: [ubuntu-latest, windows-latest]
-        php: ['8.5', '8.4', '8.3', '8.2']
-        laravel: ['13.*', '12.*']
+        php: ['8.5', '8.4', '8.3']
+        laravel: ['13.*']
         stability: [prefer-lowest, prefer-stable]
-        exclude:
-          - laravel: '13.*'
-            php: '8.2'
         include:
           - laravel: '13.*'
             testbench: '11.*'
-            collision: '8.*'
-          - laravel: '12.*'
-            testbench: '10.*'
             collision: '8.*'
     name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }}
 
@@ -79,12 +73,12 @@ jobs:
       - name: Execute tests
         run: vendor/bin/pest --ci
 
-  # The suite on the two servers users run in production, on Laravel 12.
+  # The suite on the two servers users run in production.
   # tests/TestCase.php reads SPECTRA_TEST_DB_DRIVER and the DB_* variables.
   mysql:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    name: MySQL 8 - P8.4 - L12
+    name: MySQL 8 - P8.4 - L13
     services:
       mysql:
         image: mysql:8.4
@@ -115,7 +109,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer require "laravel/framework:12.*" "orchestra/testbench:10.*" "nunomaduro/collision:8.*" --no-interaction --no-update
+          composer require "laravel/framework:13.*" "orchestra/testbench:11.*" "nunomaduro/collision:8.*" --no-interaction --no-update
           composer update --prefer-stable --prefer-dist --no-interaction
 
       - name: Execute tests
@@ -124,7 +118,7 @@ jobs:
   pgsql:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    name: PostgreSQL 16 - P8.4 - L12
+    name: PostgreSQL 16 - P8.4 - L13
     services:
       postgres:
         image: postgres:16
@@ -156,7 +150,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          composer require "laravel/framework:12.*" "orchestra/testbench:10.*" "nunomaduro/collision:8.*" --no-interaction --no-update
+          composer require "laravel/framework:13.*" "orchestra/testbench:11.*" "nunomaduro/collision:8.*" --no-interaction --no-update
           composer update --prefer-stable --prefer-dist --no-interaction
 
       - name: Execute tests

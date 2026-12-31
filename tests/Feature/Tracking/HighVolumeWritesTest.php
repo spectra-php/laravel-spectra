@@ -272,6 +272,26 @@ describe('inside the host app\'s transaction', function () {
             ->and(SpectraDailyStat::query()->count())->toBe(0);
     });
 
+    it('updates the row another worker saved first and lets the app\'s transaction carry on', function () {
+        $first = app(RequestPersister::class)->persist(highVolumeContext(['response_id' => 'resp_shared']));
+        DB::table('users')->insert(['name' => 'Before', 'email' => 'a@example.test', 'password' => 'x']);
+
+        DB::transaction(function () {
+            $attributes = app(RequestPersister::class)->buildAttributes(highVolumeContext(['response_id' => 'resp_shared']));
+
+            // No lookup first, as for a call that is not polled, so the insert meets the other worker's row.
+            app(RequestWriter::class)->write([...$attributes, 'completion_tokens' => 9], mayExist: false);
+
+            DB::table('users')->update(['name' => 'After']);
+        });
+
+        $row = SpectraRequest::query()->sole();
+
+        expect($row->id)->toBe($first->id)
+            ->and($row->completion_tokens)->toBe(9)
+            ->and(DB::table('users')->value('name'))->toBe('After');
+    });
+
     it('lets the app\'s transaction carry on when saving the call fails', function () {
         Exceptions::fake();
         DB::table('users')->insert(['name' => 'Before', 'email' => 'a@example.test', 'password' => 'x']);

@@ -114,7 +114,7 @@ it('exports a saved request once and announces it through RequestTracked', funct
     expect($exporter->exported)->toHaveCount(1)
         ->and($exporter->exported[0])->toMatchArray(['id' => $request->id, 'model' => 'GPT-4o', 'is_failed' => false])
         ->and((float) $exporter->exported[0]['total_cost_in_cents'])->toEqualWithDelta(2.0, 1e-6);
-    Event::assertDispatched(RequestTracked::class, fn (RequestTracked $event) => $event->request['id'] === $request->id
+    Event::assertDispatched(fn (RequestTracked $event) => $event->request['id'] === $request->id
         && $event->request['model'] === 'GPT-4o'
         && $event->request['is_failed'] === false);
 });
@@ -162,5 +162,5 @@ it('queues ExportTrackedRequestJob for a request that is not stored', function (
         ->and($exporter->exported)->toHaveCount(1)
         ->and($exporter->exported[0])->toMatchArray(['model' => 'GPT-4o', 'is_failed' => false]);
     Queue::assertNotPushed(PersistSpectraRequestJob::class);
-    Event::assertDispatched(RequestTracked::class, fn (RequestTracked $event) => $event->request['model'] === 'GPT-4o');
+    Event::assertDispatched(fn (RequestTracked $event) => $event->request['model'] === 'GPT-4o');
 });

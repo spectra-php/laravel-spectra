@@ -9,6 +9,7 @@ use Spectra\Providers\Concerns\OpenAiCompatibleChatHandler;
 use Spectra\Providers\Mistral\Streaming\ChatStreaming;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Mistral chat, FIM and agent completions (OpenAI-compatible).
@@ -45,7 +46,7 @@ class ChatHandler extends OpenAiCompatibleChatHandler
             return $tokens;
         }
 
-        $cached = Payload::int($usage['prompt_token_details']['cached_tokens'] ?? $usage['num_cached_tokens'] ?? null);
+        $cached = Payload::int(Value::get($usage, 'prompt_token_details', 'cached_tokens') ?? $usage['num_cached_tokens'] ?? null);
 
         return new TokenMetrics(
             promptTokens: $tokens->promptTokens,
@@ -65,7 +66,7 @@ class ChatHandler extends OpenAiCompatibleChatHandler
      */
     public function extractResponse(array $response): ?string
     {
-        $content = $response['choices'][0]['message']['content'] ?? $response['choices'][0]['text'] ?? null;
+        $content = Value::get($response, 'choices', 0, 'message', 'content') ?? Value::get($response, 'choices', 0, 'text');
 
         return self::answerText($content);
     }

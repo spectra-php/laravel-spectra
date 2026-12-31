@@ -47,7 +47,7 @@ it('dispatches BudgetExceeded without blocking when a saved request takes spend 
     trackTwoCentCall();
 
     expect(SpectraRequest::query()->forTrackable($this->user)->count())->toBe(2);
-    Event::assertDispatched(BudgetExceeded::class, fn (BudgetExceeded $event) => ! $event->wasBlocked
+    Event::assertDispatched(fn (BudgetExceeded $event) => ! $event->wasBlocked
         && $event->limitType === 'daily'
         && $event->currentUsage === 101
         && $event->limit === 100
@@ -71,7 +71,7 @@ it('reports a soft-limit crossing by the signed-in user once per day', function 
     trackTwoCentCall();
 
     Event::assertDispatchedTimes(BudgetExceeded::class, 2);
-    Event::assertDispatched(BudgetExceeded::class, fn (BudgetExceeded $event) => ! $event->wasBlocked
+    Event::assertDispatched(fn (BudgetExceeded $event) => ! $event->wasBlocked
         && $event->limitType === 'daily'
         && $event->budgetable->is($this->user));
 });
@@ -99,7 +99,7 @@ it('finds the budget of a trackable stored under its morph alias', function () {
     trackTwoCentCall();
 
     expect(SpectraRequest::query()->where('trackable_type', 'user')->count())->toBe(2);
-    Event::assertDispatched(BudgetExceeded::class, fn (BudgetExceeded $event) => ! $event->wasBlocked
+    Event::assertDispatched(fn (BudgetExceeded $event) => ! $event->wasBlocked
         && $event->limitType === 'daily'
         && $event->currentUsage === 101
         && $event->budgetable->is($this->user));

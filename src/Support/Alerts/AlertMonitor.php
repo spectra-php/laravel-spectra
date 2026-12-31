@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Spectra\Events\AlertResolved;
 use Spectra\Events\AlertTriggered;
+use Spectra\Support\Value;
 
 /**
  * Checks the alert rules: measures each one, and when one starts firing (or
@@ -81,11 +82,11 @@ class AlertMonitor
         ['firing' => $isFiring, 'since' => $since, 'notified_at' => $notifiedAt] = $this->state($rule);
 
         if ($isBreached) {
-            $cooldown = (int) config('spectra.alerts.cooldown', 60);
+            $cooldown = Value::int(config('spectra.alerts.cooldown', 60));
             $isDue = ! $isFiring || $notifiedAt === null || $notifiedAt->copy()->addMinutes($cooldown)->lessThanOrEqualTo($now);
 
             if ($isDue) {
-                event(new AlertTriggered($rule, $value));
+                AlertTriggered::dispatch($rule, $value);
                 $this->notifier->send($rule, $value, resolved: false);
                 $notifiedAt = $now;
             }
@@ -96,7 +97,7 @@ class AlertMonitor
         }
 
         if ($isFiring) {
-            event(new AlertResolved($rule, $value));
+            AlertResolved::dispatch($rule, $value);
             $this->notifier->send($rule, $value, resolved: true);
         }
 
@@ -114,10 +115,13 @@ class AlertMonitor
     {
         $state = Cache::get($rule->stateKey());
 
+        $since = Value::stringOrNull(Value::get($state, 'since'));
+        $notifiedAt = Value::stringOrNull(Value::get($state, 'notified_at'));
+
         return [
-            'firing' => (bool) ($state['firing'] ?? false),
-            'since' => isset($state['since']) ? Date::parse($state['since']) : null,
-            'notified_at' => isset($state['notified_at']) ? Date::parse($state['notified_at']) : null,
+            'firing' => (bool) Value::get($state, 'firing'),
+            'since' => $since !== null ? Date::parse($since) : null,
+            'notified_at' => $notifiedAt !== null ? Date::parse($notifiedAt) : null,
         ];
     }
 

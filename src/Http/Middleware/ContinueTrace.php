@@ -29,6 +29,8 @@ class ContinueTrace
 
     /**
      * Join the caller's trace and tags from the incoming baggage header.
+     *
+     * @param  Closure(Request): Response  $next
      */
     public function handle(Request $request, Closure $next): Response
     {

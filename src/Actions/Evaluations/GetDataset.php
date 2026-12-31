@@ -14,7 +14,7 @@ use Spectra\Models\SpectraEvalRun;
 class GetDataset
 {
     /** Examples shown on the screen. */
-    private const EXAMPLES = 500;
+    private const int EXAMPLES = 500;
 
     /**
      * Get the dataset, its examples and its latest runs.

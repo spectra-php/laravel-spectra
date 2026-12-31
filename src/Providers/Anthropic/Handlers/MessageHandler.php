@@ -17,6 +17,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Providers\Anthropic\Streaming\MessageStreaming;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * The Messages API (`POST /v1/messages`), streamed or not.
@@ -54,7 +55,7 @@ class MessageHandler implements ExtractsModelFromResponse, Handler, HasFinishRea
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         return new Metrics(
             tokens: self::tokensFromUsage($usage),
@@ -74,7 +75,7 @@ class MessageHandler implements ExtractsModelFromResponse, Handler, HasFinishRea
     {
         $cacheRead = Payload::int($usage['cache_read_input_tokens'] ?? null);
         $cacheWrite = Payload::int($usage['cache_creation_input_tokens'] ?? null);
-        $cacheWrite1h = Payload::int($usage['cache_creation']['ephemeral_1h_input_tokens'] ?? null);
+        $cacheWrite1h = Payload::int(Value::get($usage, 'cache_creation', 'ephemeral_1h_input_tokens'));
 
         // Already-normalised usage (e.g. from manual tracking) carries prompt_tokens as the total.
         $promptTokens = isset($usage['input_tokens'])
@@ -93,7 +94,7 @@ class MessageHandler implements ExtractsModelFromResponse, Handler, HasFinishRea
             $completionTokens += Payload::int($iteration['output_tokens'] ?? null);
             $cacheRead += $iterationRead;
             $cacheWrite += $iterationWrite;
-            $cacheWrite1h += Payload::int($iteration['cache_creation']['ephemeral_1h_input_tokens'] ?? null);
+            $cacheWrite1h += Payload::int(Value::get($iteration, 'cache_creation', 'ephemeral_1h_input_tokens'));
         }
 
         return new TokenMetrics(
@@ -168,8 +169,10 @@ class MessageHandler implements ExtractsModelFromResponse, Handler, HasFinishRea
         $texts = [];
 
         foreach ($response['content'] as $block) {
-            if (filled($block['text'] ?? null)) {
-                $texts[] = $block['text'];
+            $text = Value::stringOrNull(Value::get($block, 'text'));
+
+            if (filled($text)) {
+                $texts[] = $text;
             }
         }
 
@@ -187,7 +190,7 @@ class MessageHandler implements ExtractsModelFromResponse, Handler, HasFinishRea
      */
     public function extractFinishReason(array $response): ?string
     {
-        return $response['stop_reason'] ?? null;
+        return Value::stringOrNull($response['stop_reason'] ?? null);
     }
 
     /**

@@ -506,6 +506,14 @@ it('reads the model from multipart bodies even when the file comes first', funct
     expect(SpectraRequest::query()->sole()->model)->not->toBe('unknown');
 });
 
+it('reads the model from a form-encoded body', function () {
+    Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/transcription_duration_usage.json'))]);
+
+    Http::asForm()->post('https://api.openai.com/v1/audio/transcriptions', ['model' => 'whisper-1']);
+
+    expect(SpectraRequest::query()->sole()->model)->not->toBe('unknown');
+});
+
 it('tracks Gemini streamed JSON arrays as streams', function () {
     $body = json_encode([
         ['candidates' => [['content' => ['parts' => [['text' => 'Hel']], 'role' => 'model']]], 'modelVersion' => 'gemini-2.5-flash', 'responseId' => 'g-1'],

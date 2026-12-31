@@ -9,10 +9,12 @@ use Illuminate\Support\Str;
 use OpenAI\Responses\StreamResponse;
 use Spectra\Contracts\StreamsResponse;
 use Spectra\Data\TokenMetrics;
+use Spectra\Enums\PricingTier;
 use Spectra\Models\SpectraRequest;
 use Spectra\Spectra as SpectraManager;
 use Spectra\Support\Payload;
 use Spectra\Support\ProviderRegistry;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -156,7 +158,7 @@ class StreamingTracker
                 $this->requestedModel ?? 'unknown',
                 array_merge(
                     $this->options,
-                    ['metadata' => array_merge($this->options['metadata'] ?? [], ['streaming' => true])]
+                    ['metadata' => array_merge(Value::array($this->options['metadata'] ?? []), ['streaming' => true])]
                 )
             );
         }
@@ -349,7 +351,7 @@ class StreamingTracker
         $data = $this->normalizeChunk($chunk);
 
         // Generic detection — covers OpenAI (model), Anthropic (message.model), Google (modelVersion)
-        $model = $data['model'] ?? $data['message']['model'] ?? $data['response']['model'] ?? $data['modelVersion'] ?? null;
+        $model = $data['model'] ?? Value::get($data, 'message', 'model') ?? Value::get($data, 'response', 'model') ?? $data['modelVersion'] ?? null;
 
         if (is_string($model)) {
             $this->requestedModel = $model;
@@ -408,7 +410,7 @@ class StreamingTracker
             }
 
             // All other events flatten data fields alongside 'type'
-            return array_merge($data['data'], ['type' => $type]);
+            return array_merge(Value::map($data['data']), ['type' => $type]);
         }
 
         return $data;
@@ -426,8 +428,8 @@ class StreamingTracker
         // Responses API: the final event of a failed response; its usage still
         // counts. Perplexity puts the error beside the response, not inside it.
         if ($type === 'response.failed') {
-            $message = $data['response']['error']['message'] ?? $data['error']['message'] ?? null;
-            $this->streamError = filled($message) ? $message : 'Response failed';
+            $message = Value::get($data, 'response', 'error', 'message') ?? Value::get($data, 'error', 'message');
+            $this->streamError = filled($message) ? Value::string($message, 'Response failed') : 'Response failed';
 
             return;
         }
@@ -442,8 +444,8 @@ class StreamingTracker
 
         $this->streamError = is_array($error)
             // Never throws: without a message the failed stream would count as a success.
-            ? (string) ($error['message'] ?? $error['code'] ?? $error['type'] ?? json_encode($error, JSON_PARTIAL_OUTPUT_ON_ERROR))
-            : (string) $error;
+            ? Value::string($error['message'] ?? $error['code'] ?? $error['type'] ?? null, (string) json_encode($error, JSON_PARTIAL_OUTPUT_ON_ERROR))
+            : Value::string($error);
     }
 
     /**
@@ -453,14 +455,17 @@ class StreamingTracker
      */
     protected function captureCompletedResponse(array $data): void
     {
+        $response = $data['response'] ?? null;
+
         if (! in_array($data['type'] ?? null, self::TERMINAL_RESPONSE_EVENTS, true)
-            || ! is_array($data['response']['output'] ?? null)) {
+            || ! is_array($response)
+            || ! is_array($response['output'] ?? null)) {
             return;
         }
 
-        foreach ($data['response']['output'] as $item) {
-            if (in_array($item['type'] ?? null, self::CAPTURE_OUTPUT_TYPES, true)) {
-                $this->completedResponse = $data['response'];
+        foreach ($response['output'] as $item) {
+            if (in_array(Value::get($item, 'type'), self::CAPTURE_OUTPUT_TYPES, true)) {
+                $this->completedResponse = Value::map($response);
 
                 return;
             }
@@ -488,8 +493,8 @@ class StreamingTracker
      */
     protected function extractGenericText(array $data): ?string
     {
-        $text = $data['choices'][0]['delta']['content']
-            ?? $data['delta']['text']
+        $text = Value::get($data, 'choices', 0, 'delta', 'content')
+            ?? Value::get($data, 'delta', 'text')
             ?? $data['text']
             ?? $data['content']
             ?? null;
@@ -515,7 +520,7 @@ class StreamingTracker
         }
 
         // Generic fallback: standard usage object (also Groq's x_groq.usage)
-        $usage = $data['usage'] ?? $data['x_groq']['usage'] ?? null;
+        $usage = $data['usage'] ?? Value::get($data, 'x_groq', 'usage');
 
         if (is_array($usage)) {
             $this->usage = array_merge($this->usage, Payload::usage($usage));
@@ -539,8 +544,10 @@ class StreamingTracker
             return;
         }
 
-        if (isset($data['choices'][0]['finish_reason'])) {
-            $this->finishReason = $data['choices'][0]['finish_reason'];
+        $reason = Value::get($data, 'choices', 0, 'finish_reason');
+
+        if (is_string($reason)) {
+            $this->finishReason = $reason;
         }
     }
 
@@ -562,7 +569,7 @@ class StreamingTracker
             return;
         }
 
-        if (filled($data['model'] ?? null) && $this->model === null) {
+        if (filled($data['model'] ?? null) && is_string($data['model']) && $this->model === null) {
             $this->model = $data['model'];
         }
 
@@ -780,15 +787,15 @@ class StreamingTracker
         $options = $this->options;
 
         if (filled($options['tags'] ?? null) && is_array($options['tags'])) {
-            $context->tags = collect([...$context->tags, ...$options['tags']])->uniqueStrict()->values()->all();
+            $context->tags = collect([...$context->tags, ...array_map(Value::string(...), $options['tags'])])->uniqueStrict()->values()->all();
         }
 
         if (filled($options['metadata'] ?? null) && is_array($options['metadata'])) {
-            $context->metadata = array_merge($context->metadata, $options['metadata']);
+            $context->metadata = array_merge($context->metadata, Value::map($options['metadata']));
         }
 
         if (isset($options['trackable_type'], $options['trackable_id'])) {
-            $context->trackableType = (string) $options['trackable_type'];
+            $context->trackableType = Value::string($options['trackable_type']);
             $context->trackableId = $options['trackable_id'];
         }
 
@@ -797,7 +804,7 @@ class StreamingTracker
         }
 
         if (isset($options['conversation_id']) && is_string($options['conversation_id'])) {
-            $context->inConversation($options['conversation_id'], isset($options['conversation_turn']) ? (int) $options['conversation_turn'] : null);
+            $context->inConversation($options['conversation_id'], isset($options['conversation_turn']) ? Value::int($options['conversation_turn']) : null);
         }
     }
 
@@ -821,8 +828,10 @@ class StreamingTracker
             $this->context->costMultiplier = Payload::float($usage['cost_multiplier']);
         }
 
-        if (filled($usage['pricing_tier'] ?? null) && $this->context->pricingTier === null) {
-            $this->context->withPricingTier($usage['pricing_tier']);
+        $tier = $usage['pricing_tier'] ?? null;
+
+        if (filled($tier) && (is_string($tier) || $tier instanceof PricingTier) && $this->context->pricingTier === null) {
+            $this->context->withPricingTier($tier);
         }
 
         if (is_array($usage['tool_calls'] ?? null)) {

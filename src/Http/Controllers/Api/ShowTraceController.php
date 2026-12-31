@@ -14,7 +14,7 @@ use Spectra\Support\Query\TraceSchema;
 class ShowTraceController extends BaseApiController
 {
     /** Calls the trace screen shows; the requests list, filtered by trace, has the rest. */
-    private const CALL_LIMIT = 500;
+    private const int CALL_LIMIT = 500;
 
     /**
      * Get the trace screen's data, or a 404 when the trace has no calls.

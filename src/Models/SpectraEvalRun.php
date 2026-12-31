@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spectra\Enums\EvalRunStatus;
 use Spectra\Support\Casts\PreciseDateTime;
+use Spectra\Support\Value;
 
 /**
  * One run of an evaluation over its dataset: when it ran, how many examples
@@ -26,13 +29,11 @@ use Spectra\Support\Casts\PreciseDateTime;
  * @property CarbonInterface|null $started_at
  * @property CarbonInterface|null $finished_at
  */
+#[Guarded(['id'])]
+#[WithoutTimestamps]
 class SpectraEvalRun extends Model
 {
     use HasUuids;
-
-    public $timestamps = false;
-
-    protected $guarded = [];
 
     /**
      * Get the attributes that should be cast.
@@ -43,8 +44,8 @@ class SpectraEvalRun extends Model
             'status' => EvalRunStatus::class,
             'example_count' => 'integer',
             'error_count' => 'integer',
-            'summary' => 'json',
-            'metadata' => 'json',
+            'summary' => 'array',
+            'metadata' => 'array',
             'started_at' => PreciseDateTime::class,
             'finished_at' => PreciseDateTime::class,
         ];
@@ -55,7 +56,7 @@ class SpectraEvalRun extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 
     /**

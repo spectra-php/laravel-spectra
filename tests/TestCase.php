@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Tests;
 
-use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -41,10 +41,9 @@ class TestCase extends Orchestra
         parent::setUp();
 
         Http::preventStrayRequests();
-
-        Factory::guessFactoryNamesUsing(
-            fn (string $modelName) => 'Spectra\\Database\\Factories\\'.class_basename($modelName).'Factory'
-        );
+        // The models guard their id. A write of the package's own that the
+        // guard would drop without a word fails here instead.
+        Model::preventSilentlyDiscardingAttributes();
     }
 
     protected function tearDown(): void
@@ -65,7 +64,7 @@ class TestCase extends Orchestra
         ];
     }
 
-    public function getEnvironmentSetUp($app): void
+    protected function defineEnvironment($app): void
     {
         config()->set('database.default', 'testing');
         // Testbench's skeleton has no .env on a fresh install, so the routes that

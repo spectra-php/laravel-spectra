@@ -474,7 +474,7 @@ describe('running a call', function () {
         Http::fake();
         config()->set('spectra.api_keys', []);
 
-        playgroundRun(storedChatCall())->assertStatus(422)->assertJsonPath('message', fn (string $message) => Str::contains($message, 'No API key'));
+        playgroundRun(storedChatCall())->assertUnprocessable()->assertJsonPath('message', fn (string $message) => Str::contains($message, 'No API key'));
 
         Http::assertNothingSent();
     });
@@ -620,7 +620,7 @@ describe('a new prompt', function () {
     it('refuses a new prompt to a provider with no key and sends nothing', function () {
         Http::fake();
 
-        runNewPrompt(['provider' => 'groq'])->assertStatus(422);
+        runNewPrompt(['provider' => 'groq'])->assertUnprocessable();
 
         Http::assertNothingSent();
     });

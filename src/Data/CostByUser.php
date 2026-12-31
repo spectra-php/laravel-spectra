@@ -6,6 +6,7 @@ namespace Spectra\Data;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * One row of the costs screen's "top users": a user with their request count
@@ -40,9 +41,9 @@ readonly class CostByUser extends DataTransferObject
 
             return new self(
                 user_id: (string) $item->trackable_id,
-                requests: $item->requests,
-                cost: $item->cost,
-                user_name: $trackableMetadata['name'] ?? null,
+                requests: Value::int($item->requests),
+                cost: Value::float($item->cost),
+                user_name: Value::stringOrNull($trackableMetadata['name'] ?? null),
                 trackable_type: $item->trackable_type,
             );
         });

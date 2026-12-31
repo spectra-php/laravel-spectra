@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Spectra\Support\Value;
 
 /**
  * The AI spending, token and request limits set for one budgetable model (a
@@ -43,11 +47,10 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property-read float|null $monthly_limit_in_dollars
  * @property-read float|null $total_limit_in_dollars
  */
+#[Guarded(['id'])]
 class SpectraBudget extends Model
 {
     use HasUuids;
-
-    protected $guarded = [];
 
     protected $attributes = [
         'warning_threshold' => 80,
@@ -76,8 +79,8 @@ class SpectraBudget extends Model
             'warning_threshold' => 'integer',
             'critical_threshold' => 'integer',
             'hard_limit' => 'boolean',
-            'allowed_providers' => 'json',
-            'allowed_models' => 'json',
+            'allowed_providers' => 'array',
+            'allowed_models' => 'array',
             'is_active' => 'boolean',
         ];
     }
@@ -87,7 +90,7 @@ class SpectraBudget extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 
     /**
@@ -106,41 +109,50 @@ class SpectraBudget extends Model
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
-    public function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }
 
     /**
      * Store the daily spend limit in whole cents, rounded up.
+     *
+     * @return Attribute<int|null, mixed>
      */
-    public function setDailyLimitAttribute(mixed $value): void
+    protected function dailyLimit(): Attribute
     {
-        $this->attributes['daily_limit'] = $this->normalizeCents($value);
+        return Attribute::set(fn (mixed $value): ?int => $this->normalizeCents($value));
     }
 
     /**
      * Store the weekly spend limit in whole cents, rounded up.
+     *
+     * @return Attribute<int|null, mixed>
      */
-    public function setWeeklyLimitAttribute(mixed $value): void
+    protected function weeklyLimit(): Attribute
     {
-        $this->attributes['weekly_limit'] = $this->normalizeCents($value);
+        return Attribute::set(fn (mixed $value): ?int => $this->normalizeCents($value));
     }
 
     /**
      * Store the monthly spend limit in whole cents, rounded up.
+     *
+     * @return Attribute<int|null, mixed>
      */
-    public function setMonthlyLimitAttribute(mixed $value): void
+    protected function monthlyLimit(): Attribute
     {
-        $this->attributes['monthly_limit'] = $this->normalizeCents($value);
+        return Attribute::set(fn (mixed $value): ?int => $this->normalizeCents($value));
     }
 
     /**
      * Store the lifetime spend limit in whole cents, rounded up.
+     *
+     * @return Attribute<int|null, mixed>
      */
-    public function setTotalLimitAttribute(mixed $value): void
+    protected function totalLimit(): Attribute
     {
-        $this->attributes['total_limit'] = $this->normalizeCents($value);
+        return Attribute::set(fn (mixed $value): ?int => $this->normalizeCents($value));
     }
 
     /**
@@ -169,34 +181,50 @@ class SpectraBudget extends Model
 
     /**
      * Get the daily spend limit in dollars, or null when there is none.
+     *
+     * @return Attribute<float|null, never>
      */
-    public function getDailyLimitInDollarsAttribute(): ?float
+    protected function dailyLimitInDollars(): Attribute
     {
-        return $this->daily_limit ? round($this->daily_limit / 100, 4) : null;
+        return Attribute::get(fn (): ?float => $this->inDollars($this->daily_limit));
     }
 
     /**
      * Get the weekly spend limit in dollars, or null when there is none.
+     *
+     * @return Attribute<float|null, never>
      */
-    public function getWeeklyLimitInDollarsAttribute(): ?float
+    protected function weeklyLimitInDollars(): Attribute
     {
-        return $this->weekly_limit ? round($this->weekly_limit / 100, 4) : null;
+        return Attribute::get(fn (): ?float => $this->inDollars($this->weekly_limit));
     }
 
     /**
      * Get the monthly spend limit in dollars, or null when there is none.
+     *
+     * @return Attribute<float|null, never>
      */
-    public function getMonthlyLimitInDollarsAttribute(): ?float
+    protected function monthlyLimitInDollars(): Attribute
     {
-        return $this->monthly_limit ? round($this->monthly_limit / 100, 4) : null;
+        return Attribute::get(fn (): ?float => $this->inDollars($this->monthly_limit));
     }
 
     /**
      * Get the lifetime spend limit in dollars, or null when there is none.
+     *
+     * @return Attribute<float|null, never>
      */
-    public function getTotalLimitInDollarsAttribute(): ?float
+    protected function totalLimitInDollars(): Attribute
     {
-        return $this->total_limit ? round($this->total_limit / 100, 4) : null;
+        return Attribute::get(fn (): ?float => $this->inDollars($this->total_limit));
+    }
+
+    /**
+     * A limit stored in cents as dollars, or null when there is none.
+     */
+    protected function inDollars(?int $cents): ?float
+    {
+        return $cents ? round($cents / 100, 4) : null;
     }
 
     /**
@@ -208,7 +236,7 @@ class SpectraBudget extends Model
             return null;
         }
 
-        $numeric = (float) $value;
+        $numeric = Value::float($value);
 
         if ($numeric <= 0) {
             return 0;

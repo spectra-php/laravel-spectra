@@ -2,19 +2,21 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
-use Spectra\Support\Pricing\Feeds\LiteLlmFeed;
-use Spectra\Support\Pricing\Feeds\ModelsDevPrices;
 use Spectra\Tests\Fixtures\FakeCatalogs;
+use Workbench\App\Console\Commands\SyncPricingCommand;
+use Workbench\App\Pricing\Feeds\LiteLlmFeed;
+use Workbench\App\Pricing\Feeds\ModelsDevPrices;
 
 /**
- * spectra:pricing-sync reads LiteLLM's cost map and saves the prices that differ from the bundled catalog to the app's
- * pricing file: one feed id per catalog model, new models only when
- * models.dev agrees, and nothing that was declined. Written to the bundled
- * catalog itself, it changes that file's models in place.
+ * spectra:pricing-sync (workbench, maintainers and CI only) reads LiteLLM's
+ * cost map and writes the prices that differ to the pricing catalog, changing
+ * its models in place: one feed id per catalog model, new models only when
+ * models.dev agrees, and nothing that was declined.
  */
 beforeEach(function () {
     $this->bundled = FakeCatalogs::useBundled([
@@ -30,8 +32,7 @@ beforeEach(function () {
         'scaleway' => FakeCatalogs::anthropicSection(),
     ]);
     $this->declined = storage_path('framework/testing/sync-declined-'.uniqid().'.json');
-    $this->path = storage_path('framework/testing/pricing-'.uniqid().'.json');
-    config(['spectra.costs.pricing_path' => $this->path]);
+    $this->app->make(Kernel::class)->registerCommand($this->app->make(SyncPricingCommand::class));
 
     $this->openai = fn (array $prices) => ['litellm_provider' => 'openai', 'mode' => 'chat', ...$prices];
 
@@ -40,66 +41,15 @@ beforeEach(function () {
         ModelsDevPrices::SOURCE => Http::response($modelsDev),
     ]);
 
-    // Most tests update the bundled catalog, the way the catalog is maintained.
-    $this->sync = fn (array $options = []) => $this->artisan('spectra:pricing-sync', ['--path' => $this->bundled, '--declined' => $this->declined, ...$options]);
+    $this->sync = fn (array $options = []) => $this->artisan('spectra:pricing-sync', ['--declined' => $this->declined, ...$options]);
     $this->models = fn (string $provider = 'openai') => json_decode(File::get($this->bundled), true, 512, JSON_THROW_ON_ERROR)['providers'][$provider]['models'];
 });
 
 afterEach(function () {
-    File::delete([$this->bundled, $this->declined, $this->path]);
+    File::delete([$this->bundled, $this->declined]);
 });
 
-it('saves only the changed and new models to your pricing file', function () {
-    ($this->feeds)(
-        litellm: [
-            'gpt-x' => ($this->openai)(['input_cost_per_token' => 0.9e-6, 'output_cost_per_token' => 4e-6]),
-            'gpt-y' => ($this->openai)(['input_cost_per_token' => 0.3e-6, 'output_cost_per_token' => 1.2e-6]),
-            'gpt-new' => ($this->openai)(['input_cost_per_token' => 2e-6, 'output_cost_per_token' => 8e-6]),
-        ],
-        modelsDev: ['openai' => ['models' => ['gpt-new' => ['name' => 'GPT New', 'cost' => ['input' => 2, 'output' => 8]]]]],
-    );
-    $bundled = File::get($this->bundled);
-
-    $this->artisan('spectra:pricing-sync', ['--declined' => $this->declined])
-        ->expectsOutputToContain('3 price changes, 1 new models, 0 declined')
-        ->doesntExpectOutputToContain('SPECTRA_PRICING_PATH')
-        ->assertSuccessful();
-
-    $file = json_decode(File::get($this->path), true, 512, JSON_THROW_ON_ERROR);
-
-    expect(array_keys($file['providers']))->toBe(['openai'])
-        ->and($file['providers']['openai']['currency'])->toBe('USD')
-        ->and(array_keys($file['providers']['openai']['models']))->toBe(['gpt-new', 'gpt-x'])
-        // The whole model is saved, so its other rows keep billing.
-        ->and($file['providers']['openai']['models']['gpt-x']['tiers'])->toHaveCount(3)
-        ->and($file['providers']['openai']['models']['gpt-x']['tiers'][0]['input_price'])->toBe(90)
-        ->and(File::get($this->bundled))->toBe($bundled);
-});
-
-it('drops a provider from your pricing file once the bundled catalog has its prices', function () {
-    File::put($this->path, json_encode(['providers' => [
-        'openai' => ['currency' => 'USD', 'models' => ['gpt-x' => ['tiers' => [['tier' => 'standard', 'input_price' => 90, 'output_price' => 400]]]]],
-        'acme' => ['currency' => 'USD', 'models' => ['acme-1' => ['tiers' => [['tier' => 'standard', 'input_price' => 1, 'output_price' => 2]]]]],
-    ]], JSON_THROW_ON_ERROR));
-    ($this->feeds)(['gpt-x' => ($this->openai)(['input_cost_per_token' => 1e-6, 'output_cost_per_token' => 4e-6])]);
-
-    $this->artisan('spectra:pricing-sync', ['--declined' => $this->declined])->assertSuccessful();
-
-    // A provider no feed covers is yours to keep.
-    expect(array_keys(json_decode(File::get($this->path), true, 512, JSON_THROW_ON_ERROR)['providers']))->toBe(['acme']);
-});
-
-it('declines changes only for the bundled catalog', function () {
-    ($this->feeds)(['gpt-x' => ($this->openai)(['input_cost_per_token' => 0.9e-6, 'output_cost_per_token' => 4e-6])]);
-
-    $this->artisan('spectra:pricing-sync', ['--declined' => $this->declined, '--decline' => true])
-        ->expectsOutputToContain('--decline records what the bundled catalog keeps as it is')
-        ->assertFailed();
-
-    expect(File::exists($this->declined))->toBeFalse();
-});
-
-it('writes the feed prices that differ to the bundled catalog and leaves the rest as it was', function () {
+it('writes the feed prices that differ to the catalog and leaves the rest as it was', function () {
     ($this->feeds)([
         'gpt-x' => ($this->openai)([
             'input_cost_per_token' => 0.9e-6, 'output_cost_per_token' => 4e-6, 'cache_read_input_token_cost' => 0.1e-6,
@@ -162,7 +112,7 @@ it('adds no new models when models.dev cannot be loaded', function () {
 
     ($this->sync)()
         ->expectsOutputToContain('Could not load models.dev')
-        ->expectsOutputToContain('The file already has every price the feed has.')
+        ->expectsOutputToContain('The catalog already has every price the feed has.')
         ->assertSuccessful();
 
     expect(($this->models)())->not->toHaveKey('gpt-new');
@@ -208,7 +158,7 @@ it('leaves a declined change alone until the feed changes that price', function 
 
     ($this->sync)()
         ->expectsOutputToContain('0 price changes, 0 new models, 2 declined')
-        ->expectsOutputToContain('The file already has every price the feed has.')
+        ->expectsOutputToContain('The catalog already has every price the feed has.')
         ->assertSuccessful();
 
     Http::swap((new Factory)->preventStrayRequests());
@@ -292,17 +242,6 @@ it('fails without writing when the feed cannot be loaded', function () {
         ->assertFailed();
 
     expect(File::get($this->bundled))->toBe($before);
-});
-
-it('runs as spectra:pricing-scrape too, with the options that command had', function () {
-    ($this->feeds)(['gpt-y' => ($this->openai)(['input_cost_per_token' => 0.4e-6, 'output_cost_per_token' => 1.2e-6])]);
-
-    $this->artisan('spectra:pricing-scrape', ['provider' => ['openai'], '--all' => true, '--url' => ['https://example.test/pricing'], '--path' => $this->bundled, '--declined' => $this->declined])
-        ->expectsOutputToContain('--url is ignored')
-        ->expectsOutputToContain('1 price changes')
-        ->assertSuccessful();
-
-    expect(($this->models)()['gpt-y']['tiers'][0]['input_price'])->toBe(40);
 });
 
 it('refuses a provider the feed does not cover', function () {

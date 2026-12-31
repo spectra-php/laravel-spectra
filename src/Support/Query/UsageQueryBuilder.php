@@ -15,6 +15,7 @@ use Spectra\Data\UsageStats;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Concerns\AggregatesSuccessfulRequests;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 
 /**
  * The fluent usage query behind `Spectra::usage()`: filter by provider,
@@ -79,7 +80,7 @@ class UsageQueryBuilder
     public function forTrackable(Model $trackable): self
     {
         $this->query->where('trackable_type', $trackable->getMorphClass())
-            ->where('trackable_id', (string) $trackable->getKey());
+            ->where('trackable_id', Value::string($trackable->getKey()));
 
         return $this;
     }
@@ -162,9 +163,7 @@ class UsageQueryBuilder
                     ->orWhere('name', 'like', "{$key}:%");
             });
         } else {
-            $this->query->whereHas('tags', function (Builder $query) use ($key, $value) {
-                $query->where('name', "{$key}:{$value}");
-            });
+            $this->query->whereRelation('tags', 'name', "{$key}:{$value}");
         }
 
         return $this;
@@ -209,7 +208,7 @@ class UsageQueryBuilder
     {
         $result = $this->query->clone()->selectRaw($this->successfulLatencyAvg('avg_latency_ms'))->toBase()->first();
 
-        return round((float) ($result->avg_latency_ms ?? 0), 2);
+        return round(Value::float($result->avg_latency_ms ?? 0), 2);
     }
 
     /**
@@ -219,7 +218,7 @@ class UsageQueryBuilder
     {
         $result = $this->query->clone()->selectRaw($this->successfulCostSum('total_cost'))->toBase()->first();
 
-        return (float) ($result->total_cost ?? 0);
+        return Value::float($result->total_cost ?? 0);
     }
 
     /**
@@ -271,20 +270,20 @@ class UsageQueryBuilder
 
         /** @var object{request_count: mixed, successful_count: mixed, failed_count: mixed, prompt_tokens: mixed, completion_tokens: mixed, tokens_sum: mixed, total_cost: mixed, avg_latency_ms: mixed, min_latency_ms: mixed, max_latency_ms: mixed} $result */
         return new UsageStats(
-            requestCount: (int) $result->request_count,
-            successfulCount: (int) $result->successful_count,
-            failedCount: (int) $result->failed_count,
-            successRate: $result->request_count > 0
-                ? round(($result->successful_count / $result->request_count) * 100, 2)
+            requestCount: Value::int($result->request_count),
+            successfulCount: Value::int($result->successful_count),
+            failedCount: Value::int($result->failed_count),
+            successRate: Value::int($result->request_count) > 0
+                ? round((Value::int($result->successful_count) / Value::int($result->request_count)) * 100, 2)
                 : 0,
-            promptTokens: (int) $result->prompt_tokens,
-            completionTokens: (int) $result->completion_tokens,
-            totalTokens: (int) $result->tokens_sum,
-            totalCostInCents: (float) $result->total_cost,
-            totalCost: round((float) $result->total_cost / 100, 4),
-            avgLatencyMs: round((float) $result->avg_latency_ms, 2),
-            minLatencyMs: (int) $result->min_latency_ms,
-            maxLatencyMs: (int) $result->max_latency_ms,
+            promptTokens: Value::int($result->prompt_tokens),
+            completionTokens: Value::int($result->completion_tokens),
+            totalTokens: Value::int($result->tokens_sum),
+            totalCostInCents: Value::float($result->total_cost),
+            totalCost: round(Value::float($result->total_cost) / 100, 4),
+            avgLatencyMs: round(Value::float($result->avg_latency_ms), 2),
+            minLatencyMs: Value::int($result->min_latency_ms),
+            maxLatencyMs: Value::int($result->max_latency_ms),
         );
     }
 
@@ -307,11 +306,11 @@ class UsageQueryBuilder
             ->get()
             ->map(fn (SpectraRequest $item) => [
                 'provider' => $item->provider,
-                'request_count' => (int) $item->request_count,
-                'total_tokens' => (int) $item->tokens_sum,
-                'total_cost_in_cents' => (float) $item->total_cost,
-                'total_cost' => round((float) $item->total_cost / 100, 4),
-                'avg_latency_ms' => round((float) $item->avg_latency_ms, 2),
+                'request_count' => Value::int($item->request_count),
+                'total_tokens' => Value::int($item->tokens_sum),
+                'total_cost_in_cents' => Value::float($item->total_cost),
+                'total_cost' => round(Value::float($item->total_cost) / 100, 4),
+                'avg_latency_ms' => round(Value::float($item->avg_latency_ms), 2),
             ]);
     }
 
@@ -336,11 +335,11 @@ class UsageQueryBuilder
             ->map(fn (SpectraRequest $item) => [
                 'provider' => $item->provider,
                 'model' => $item->model,
-                'request_count' => (int) $item->request_count,
-                'total_tokens' => (int) $item->tokens_sum,
-                'total_cost_in_cents' => (float) $item->total_cost,
-                'total_cost' => round((float) $item->total_cost / 100, 4),
-                'avg_latency_ms' => round((float) $item->avg_latency_ms, 2),
+                'request_count' => Value::int($item->request_count),
+                'total_tokens' => Value::int($item->tokens_sum),
+                'total_cost_in_cents' => Value::float($item->total_cost),
+                'total_cost' => round(Value::float($item->total_cost) / 100, 4),
+                'avg_latency_ms' => round(Value::float($item->avg_latency_ms), 2),
             ]);
     }
 
@@ -364,10 +363,10 @@ class UsageQueryBuilder
             ->get()
             ->map(fn (SpectraRequest $item) => [
                 'date' => $item->date,
-                'request_count' => (int) $item->request_count,
-                'total_tokens' => (int) $item->tokens_sum,
-                'total_cost_in_cents' => (float) $item->total_cost,
-                'total_cost' => round((float) $item->total_cost / 100, 4),
+                'request_count' => Value::int($item->request_count),
+                'total_tokens' => Value::int($item->tokens_sum),
+                'total_cost_in_cents' => Value::float($item->total_cost),
+                'total_cost' => round(Value::float($item->total_cost) / 100, 4),
             ]);
     }
 

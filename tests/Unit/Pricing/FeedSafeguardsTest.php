@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Spectra\Pricing\ProviderPricing;
-use Spectra\Support\Pricing\Feeds\FeedPriceMapper;
 use Spectra\Tests\Fixtures\FakeCatalogs;
+use Workbench\App\Pricing\Feeds\FeedPriceMapper;
 
 /**
  * The checks that keep a price feed's mistakes out of the pricing file: a

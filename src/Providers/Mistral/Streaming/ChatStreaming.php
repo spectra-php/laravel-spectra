@@ -6,6 +6,7 @@ namespace Spectra\Providers\Mistral\Streaming;
 
 use Spectra\Providers\Concerns\OpenAiCompatibleStreaming;
 use Spectra\Providers\Mistral\Handlers\ChatHandler;
+use Spectra\Support\Value;
 
 /**
  * Mistral chat stream.
@@ -24,6 +25,6 @@ class ChatStreaming extends OpenAiCompatibleStreaming
      */
     public function text(array $data): ?string
     {
-        return ChatHandler::answerText($data['choices'][0]['delta']['content'] ?? null);
+        return ChatHandler::answerText(Value::get($data, 'choices', 0, 'delta', 'content'));
     }
 }

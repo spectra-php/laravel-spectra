@@ -15,6 +15,7 @@ use Spectra\Providers\Concerns\OpenAiCompatibleStreaming;
 use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * OpenRouter's image API, `POST /api/v1/images`.
@@ -121,9 +122,7 @@ class ImageGenerationHandler implements Handler, HasMedia, StreamsResponse
      */
     protected function images(array $data): array
     {
-        $images = $data['data'] ?? [];
-
-        return is_array($images) ? array_values(array_filter($images, is_array(...))) : [];
+        return Value::maps($data['data'] ?? null);
     }
 
     /**

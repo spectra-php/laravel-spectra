@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Spectra\Support\Pricing\Feeds;
+namespace Workbench\App\Pricing\Feeds;
 
 /**
- * What one run of the price sync did to a pricing file.
+ * What one run of the price sync did to the pricing catalog.
  */
 final class PricingFileSync
 {
@@ -21,8 +21,6 @@ final class PricingFileSync
      */
     public function __construct(
         public readonly string $path,
-        public readonly bool $updatesBundled,
-        public readonly bool $fileExisted,
         public readonly array $providers,
         public readonly array $notices,
         public readonly bool $changed,

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
+use Spectra\Enums\DashboardSection;
 use Spectra\Http\Controllers\Api\AlertsController;
 use Spectra\Http\Controllers\Api\Annotations\AnnotationQueuesController;
 use Spectra\Http\Controllers\Api\Annotations\NextAnnotationItemController;
@@ -135,7 +137,11 @@ Route::prefix('api')->group(function () {
 });
 
 // SPA catch-all route. It skips api/ so an unknown or malformed API URL is a
-// 404 instead of the dashboard's HTML.
+// 404 instead of the dashboard's HTML. It also skips a viewer's page
+// (routes/dashboards.php): Laravel tries a route with a domain first, so on
+// the dashboard's own domain this route would answer for those pages.
+$sections = implode('|', Arr::map(DashboardSection::cases(), fn (DashboardSection $section): string => $section->value));
+
 Route::get('/{view?}', DashboardController::class)
-    ->where('view', '(?!api(?:/|$)).*')
+    ->where('view', "(?!api(?:/|$)|dashboards/[\\da-fA-F-]{36}(?:/(?:data|{$sections})(?:/.*)?)?$).*")
     ->name('spectra.dashboard');

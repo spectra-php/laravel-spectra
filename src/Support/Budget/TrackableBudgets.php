@@ -8,6 +8,7 @@ use Illuminate\Support\Collection;
 use Spectra\Data\TrackableBudgetLimit;
 use Spectra\Models\SpectraBudget;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * Reads and writes a trackable's budget for the dashboard, which knows a
@@ -69,19 +70,19 @@ class TrackableBudgets
     public function limits(SpectraBudget $budget): Collection
     {
         $usage = $this->enforcer->usageFor($budget->budgetable_type, $budget->budgetable_id);
-        $limits = collect();
+        $limits = [];
 
         foreach (self::LIMITS as $metric => $periods) {
             foreach ($periods as $period => [$column, $usageKey]) {
-                $limit = (int) $budget->getAttribute($column);
+                $limit = Value::int($budget->getAttribute($column));
 
                 if ($limit > 0) {
-                    $limits->push(new TrackableBudgetLimit(metric: $metric, period: $period, used: $usage[$usageKey], limit: $limit));
+                    $limits[] = new TrackableBudgetLimit(metric: $metric, period: $period, used: Value::int($usage[$usageKey]), limit: $limit);
                 }
             }
         }
 
-        return $limits;
+        return collect($limits);
     }
 
     /**
@@ -143,7 +144,7 @@ class TrackableBudgets
         $keys = SpectraBudget::query()
             ->active()
             ->whereIn('budgetable_type', $rows->pluck('trackable_type')->unique()->values()->all())
-            ->whereIn('budgetable_id', $rows->pluck('trackable_id')->map(fn ($id) => (string) $id)->unique()->values()->all())
+            ->whereIn('budgetable_id', $rows->pluck('trackable_id')->map(fn ($id) => Value::string($id))->unique()->values()->all())
             ->get(['budgetable_type', 'budgetable_id'])
             ->map(fn (SpectraBudget $budget) => "{$budget->budgetable_type}:{$budget->budgetable_id}")
             ->all();

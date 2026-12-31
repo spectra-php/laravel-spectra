@@ -13,6 +13,7 @@ use Spectra\Data\Metrics;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Cohere Embed (`/v2/embed`, `/v1/embed`), billed per input token.
@@ -55,9 +56,10 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
         // v2 reports billing under meta.billed_units; some responses use usage.billed_units.
-        $billed = $responseData['meta']['billed_units']
-            ?? $responseData['usage']['billed_units']
-            ?? [];
+        $billed = Value::map(
+            Value::get($responseData, 'meta', 'billed_units')
+                ?? Value::get($responseData, 'usage', 'billed_units')
+        );
 
         $imageTokens = Payload::int($billed['image_tokens'] ?? null);
 
@@ -78,9 +80,8 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
     public function extractResponse(array $response): ?string
     {
         // v2: embeddings.float[][] — v1: embeddings[][]
-        $vector = $response['embeddings']['float'][0]
-            ?? $response['embeddings'][0]
-            ?? null;
+        $vector = Value::get($response, 'embeddings', 'float', 0)
+            ?? Value::get($response, 'embeddings', 0);
 
         if (! is_array($vector)) {
             return null;

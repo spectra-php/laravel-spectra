@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Spectra\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Validator;
 use Spectra\Actions\Maintenance\RebuildStats;
 use Symfony\Component\Console\Attribute\AsCommand;
+
+use function Laravel\Prompts\confirm;
 
 /**
  * Recomputes the daily stats table from the stored requests.
@@ -17,15 +21,13 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * saved; rebuild them after importing, deleting or repricing requests.
  */
 #[AsCommand(name: 'spectra:rebuild-stats')]
-class RebuildStatsCommand extends Command
-{
-    protected $signature = 'spectra:rebuild-stats
+#[Description('Rebuild aggregated statistics from request data')]
+#[Signature('spectra:rebuild-stats
                             {--from= : Start date (Y-m-d)}
                             {--to= : End date (Y-m-d)}
-                            {--yesterday : Rebuild only yesterday stats}';
-
-    protected $description = 'Rebuild aggregated statistics from request data';
-
+                            {--yesterday : Rebuild only yesterday stats}')]
+class RebuildStatsCommand extends Command
+{
     /**
      * Rebuild the daily stats for yesterday, a date range or all stored requests.
      */
@@ -72,7 +74,7 @@ class RebuildStatsCommand extends Command
         } elseif ($to) {
             $this->info("Rebuilding stats up to {$to->format('Y-m-d')}...");
         } else {
-            if (! $this->confirm('This will rebuild ALL stats. Continue?', false)) {
+            if (! confirm('This will rebuild ALL stats. Continue?', false)) {
                 return self::FAILURE;
             }
             $this->info('Rebuilding all stats...');

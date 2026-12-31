@@ -6,11 +6,11 @@
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $dashboard->name }}</title>
 
-    {!! \Spectra\Support\DashboardAssets::css() !!}
+    {{ \Spectra\Support\DashboardAssets::css() }}
 </head>
 <body>
     <div id="spectra"></div>
 
-    {!! \Spectra\Support\DashboardAssets::viewerJs($dashboard, $trackable) !!}
+    {{ \Spectra\Support\DashboardAssets::viewerJs($dashboard, $trackable) }}
 </body>
 </html>

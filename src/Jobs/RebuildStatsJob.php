@@ -7,6 +7,7 @@ namespace Spectra\Jobs;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Attributes\UniqueFor;
 use Spectra\Actions\Maintenance\RebuildStats;
 use Spectra\Support\Maintenance\MaintenanceHistory;
 use Throwable;
@@ -16,14 +17,10 @@ use Throwable;
  * the HTTP request, as started from the dashboard. Pruned days keep their
  * stats. Only one is queued at a time.
  */
+#[UniqueFor(3600)]
 class RebuildStatsJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
-
-    /**
-     * How long, in seconds, a second rebuild can't be queued while this one is.
-     */
-    public int $uniqueFor = 3600;
 
     /**
      * Rebuild the daily stats of the stored days.

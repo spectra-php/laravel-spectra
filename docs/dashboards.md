@@ -26,7 +26,7 @@ Shared dashboards give people who can't open Spectra's own dashboard access to d
 SPECTRA_DASHBOARDS_ENABLED=true
 ```
 
-Then run the installer, which publishes and runs [the migration](/migrations#dashboards-migration):
+Then run the installer, which publishes and offers to run [the migration](/migrations#dashboards-migration):
 
 ```shell
 php artisan spectra:install

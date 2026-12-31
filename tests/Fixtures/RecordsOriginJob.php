@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Tests\Fixtures;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Foundation\Queue\Queueable;
 use RuntimeException;
 use Spectra\Support\Tracking\RequestContext;
 
@@ -16,8 +15,7 @@ use Spectra\Support\Tracking\RequestContext;
  */
 class RecordsOriginJob implements ShouldQueue
 {
-    use Dispatchable;
-    use InteractsWithQueue;
+    use Queueable;
 
     /** @var array<int, string|null> */
     public static array $origins = [];

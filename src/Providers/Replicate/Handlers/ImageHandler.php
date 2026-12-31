@@ -21,6 +21,7 @@ use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Providers\Replicate\Concerns\HandlesPredictions;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Replicate predictions that produce images.
@@ -53,7 +54,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $reported = $responseData['metrics']['image_count'] ?? null;
+        $reported = Value::get($responseData, 'metrics', 'image_count');
 
         return new Metrics(
             image: new ImageMetrics(

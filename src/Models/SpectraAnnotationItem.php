@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Spectra\Enums\AnnotationStatus;
+use Spectra\Support\Value;
 
 /**
  * A trace waiting in a review queue, or reviewed there. The reviewer's
@@ -25,13 +27,12 @@ use Spectra\Enums\AnnotationStatus;
  * @property CarbonInterface|null $reviewed_at
  * @property CarbonInterface|null $created_at
  */
+#[Guarded(['id'])]
 class SpectraAnnotationItem extends Model
 {
     use HasUuids;
 
     public const UPDATED_AT = null;
-
-    protected $guarded = [];
 
     /**
      * Get the attributes that should be cast.
@@ -50,6 +51,6 @@ class SpectraAnnotationItem extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 }

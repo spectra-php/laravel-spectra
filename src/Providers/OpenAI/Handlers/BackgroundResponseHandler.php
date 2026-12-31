@@ -9,6 +9,7 @@ use Spectra\Contracts\HasProviderLatency;
 use Spectra\Contracts\ReportsJobFailure;
 use Spectra\Data\Metrics;
 use Spectra\Providers\OpenAI\MeasuresJobLatency;
+use Spectra\Support\Value;
 
 /**
  * Background responses: `GET /v1/responses/{id}` (polling, or resuming the
@@ -84,7 +85,7 @@ class BackgroundResponseHandler extends TextHandler implements HasProviderLatenc
             return null;
         }
 
-        $message = $responseData['error']['message'] ?? null;
+        $message = Value::stringOrNull(Value::get($responseData, 'error', 'message'));
 
         return filled($message) ? $message : 'Response failed';
     }

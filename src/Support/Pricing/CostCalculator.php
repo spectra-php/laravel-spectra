@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Spectra\Support\Pricing;
 
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\PricingTier;
 use Spectra\Enums\PricingUnit;
+use Spectra\Support\Value;
 
 /**
  * Turns usage into cost, in cents of the reporting currency
@@ -23,6 +25,7 @@ use Spectra\Enums\PricingUnit;
  *
  * @phpstan-import-type Price from PricingLookup
  */
+#[Singleton]
 class CostCalculator
 {
     /** @var array<string, true> Currencies we already warned about (once per process). */
@@ -366,7 +369,7 @@ class CostCalculator
     public function currencyFactor(string $currency): float
     {
         $currency = Str::upper($currency);
-        $target = Str::upper((string) config('spectra.costs.currency', 'USD'));
+        $target = Str::upper(Value::string(config('spectra.costs.currency', 'USD')));
 
         if ($currency === $target) {
             return 1.0;

@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Spectra\Support\Pricing\Feeds;
+namespace Workbench\App\Pricing\Feeds;
 
 use Illuminate\Support\Str;
 use RuntimeException;
 use Spectra\Enums\ModelType;
 use Spectra\Enums\PricingUnit;
 use Spectra\Pricing\ProviderPricing;
-use Spectra\Support\Pricing\Feeds\Concerns\DownloadsFeed;
 use Spectra\Support\Pricing\PricingLookup;
+use Workbench\App\Pricing\Feeds\Concerns\DownloadsFeed;
 
 /**
  * Reads LiteLLM's model cost map as price rows for spectra:pricing-sync.
@@ -96,13 +96,13 @@ class LiteLlmFeed
     ) {}
 
     /**
-     * Download the cost map from `spectra.costs.feeds.litellm`.
+     * Download the cost map.
      *
      * @throws RuntimeException When the cost map can't be reached or isn't JSON.
      */
     public static function fetch(): self
     {
-        return new self(static::download((string) (config('spectra.costs.feeds.litellm') ?: self::SOURCE), 'LiteLLM'));
+        return new self(static::download(self::SOURCE, 'LiteLLM'));
     }
 
     /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Spectra\Support\Pricing\Feeds\Concerns;
+namespace Workbench\App\Pricing\Feeds\Concerns;
 
 use Illuminate\Support\Facades\Http;
 use RuntimeException;

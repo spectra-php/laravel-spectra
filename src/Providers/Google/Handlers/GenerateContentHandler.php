@@ -17,6 +17,7 @@ use Spectra\Providers\Google\ExtractsModelFromGoogleEndpoint;
 use Spectra\Providers\Google\GeminiUsage;
 use Spectra\Providers\Google\Streaming\GenerateContentStreaming;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Gemini `generateContent` / `streamGenerateContent` text responses (the
@@ -71,7 +72,7 @@ class GenerateContentHandler implements ExtractsModelFromRequest, ExtractsModelF
      */
     public function extractModelFromResponse(array $response): ?string
     {
-        return $response['modelVersion'] ?? null;
+        return Value::stringOrNull($response['modelVersion'] ?? null);
     }
 
     /**
@@ -81,16 +82,20 @@ class GenerateContentHandler implements ExtractsModelFromRequest, ExtractsModelF
      */
     public function extractResponse(array $response): ?string
     {
-        if (! isset($response['candidates'][0]['content']['parts']) || ! is_array($response['candidates'][0]['content']['parts'])) {
+        $parts = Value::get($response, 'candidates', 0, 'content', 'parts');
+
+        if (! is_array($parts)) {
             return null;
         }
 
         $texts = [];
 
-        foreach ($response['candidates'][0]['content']['parts'] as $part) {
+        foreach ($parts as $part) {
+            $text = Value::stringOrNull(Value::get($part, 'text'));
+
             // Thought summaries are not part of the answer.
-            if (filled($part['text'] ?? null) && ! ($part['thought'] ?? false)) {
-                $texts[] = $part['text'];
+            if (filled($text) && ! Value::get($part, 'thought')) {
+                $texts[] = $text;
             }
         }
 
@@ -108,7 +113,7 @@ class GenerateContentHandler implements ExtractsModelFromRequest, ExtractsModelF
      */
     public function extractFinishReason(array $response): ?string
     {
-        return $response['candidates'][0]['finishReason'] ?? null;
+        return Value::stringOrNull(Value::get($response, 'candidates', 0, 'finishReason'));
     }
 
     /**

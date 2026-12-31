@@ -15,6 +15,7 @@ use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenAI\StoresOpenAiImageMedia;
 use Spectra\Providers\XAi\XAiUsage;
+use Spectra\Support\Value;
 
 /**
  * xAI image generation and editing (Grok Imagine Image).
@@ -72,7 +73,7 @@ class ImageHandler implements ExtractsModelFromResponse, Handler, HasMedia, Skip
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         return new Metrics(
             tokens: XAiUsage::mediaTokens($usage),

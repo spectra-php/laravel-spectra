@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Exceptions;
@@ -16,9 +17,10 @@ use Spectra\Support\Tracking\RequestPersister;
 use Spectra\Support\Tracking\ResponseProcessor;
 
 /**
- * Tracking never breaks the host app: a wrong option, a malformed provider
- * payload, a failing tracking step or a media download that fails is reported, and the request
- * is still recorded with whatever could be read, including its cost.
+ * Tracking never breaks the host app: a wrong option, a failing tracking step
+ * or a media download that fails is reported, a provider field of the wrong
+ * type is read as missing, and the request is still recorded with whatever
+ * could be read, including its cost.
  */
 describe('Spectra::track()', function () {
     it('returns the callback result when recording it fails', function () {
@@ -161,7 +163,8 @@ describe('ResponseProcessor', function () {
             ->and($row->finish_reason)->toBeNull()
             ->and($row->prompt_tokens)->toBe(19)
             ->and($row->total_cost_in_cents)->toEqualWithDelta(0.0118, 0.000001);
-        Exceptions::assertReported(TypeError::class);
+        // A field of the wrong type is read as missing, which is not an error.
+        Exceptions::assertNothingReported();
     });
 
     it('records a failed request with the raw body when the error message is not a string', function () {
@@ -195,7 +198,7 @@ describe('ResponseProcessor', function () {
         expect($row->model_type)->toBe('image')
             ->and($row->image_count)->toBe(1)
             ->and($row->total_cost_in_cents)->toEqualWithDelta(6.79, 0.000001);
-        Exceptions::assertReported(TypeError::class);
+        Exceptions::assertNothingReported();
     });
 
     it('records the request with its cost when a handler step throws', function () {
@@ -243,5 +246,22 @@ describe('media downloads', function () {
             ->and(Storage::disk('spectra-test')->get($row->media_storage_path[0]))->toBe('webp-bytes')
             ->and($row->total_cost_in_cents)->toBeGreaterThan(0);
         Exceptions::assertReported(ConnectionException::class);
+    });
+
+    it('records the request without a media path when the disk refuses the file', function () {
+        Exceptions::fake();
+        config()->set('spectra.storage.media.enabled', true);
+        config()->set('spectra.storage.media.disk', 'spectra-test');
+        // A disk that isn't set to throw answers false when it can't write.
+        Storage::set('spectra-test', Mockery::mock(Filesystem::class, ['put' => false]));
+        Http::fake(['api.groq.com/*' => Http::response('RIFF$'.str_repeat("\0", 64), 200, ['Content-Type' => 'audio/wav'])]);
+
+        Http::post('https://api.groq.com/openai/v1/audio/speech', ['model' => 'canopylabs/orpheus-v1-english', 'voice' => 'troy', 'input' => 'Hello there.', 'response_format' => 'wav']);
+
+        $row = SpectraRequest::query()->sole();
+
+        expect($row->media_storage_path)->toBeNull()
+            ->and($row->total_cost_in_cents)->toBeGreaterThan(0);
+        Exceptions::assertReported(RuntimeException::class);
     });
 });

@@ -45,6 +45,6 @@ class FormatTrackablesList
                 'trackable_email' => $metadata[$key]['email'] ?? null,
                 'has_budget' => isset($budgeted[$key]),
             ];
-        })->toArray();
+        })->all();
     }
 }

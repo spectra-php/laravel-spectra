@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Spectra\Support\Tracking\RecordingSwitch;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -13,12 +15,10 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * stored until spectra:resume.
  */
 #[AsCommand(name: 'spectra:pause')]
+#[Description('Pause recording AI requests until spectra:resume')]
+#[Signature('spectra:pause')]
 class PauseCommand extends Command
 {
-    protected $signature = 'spectra:pause';
-
-    protected $description = 'Pause recording AI requests until spectra:resume';
-
     /**
      * Pause recording.
      */

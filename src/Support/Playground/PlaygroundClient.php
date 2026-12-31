@@ -19,6 +19,7 @@ use Spectra\Support\MessageTextExtractor;
 use Spectra\Support\ProviderRegistry;
 use Spectra\Support\Redaction\Redactor;
 use Spectra\Support\Tracking\RecordingSwitch;
+use Spectra\Support\Value;
 
 /**
  * Sends a chat call to a provider for the dashboard's Playground: a stored call
@@ -231,7 +232,7 @@ class PlaygroundClient
             $body['stream'] = false;
         }
 
-        return $this->withEmptyObjects($body);
+        return Value::map($this->withEmptyObjects($body));
     }
 
     /**
@@ -300,7 +301,7 @@ class PlaygroundClient
 
         return Str::replaceMatches(
             self::GEMINI_ENDPOINT,
-            fn (array $matches): string => "/{$matches[1]}/models/".rawurlencode($model).':generateContent',
+            fn (array $matches): string => '/'.Value::string($matches[1]).'/models/'.rawurlencode($model).':generateContent',
             $endpoint,
         ) ?? $endpoint;
     }
@@ -315,7 +316,7 @@ class PlaygroundClient
         $request = Http::withAITracking($provider, $model, [
             'tags' => [self::TAG],
             'metadata' => array_filter([self::SOURCE_METADATA_KEY => $sourceId, self::SESSION_METADATA_KEY => $sessionId]),
-        ])->acceptJson()->timeout((int) config('spectra.dashboard.playground.timeout', 120));
+        ])->acceptJson()->timeout(Value::int(config('spectra.dashboard.playground.timeout', 120)));
 
         return match ($provider) {
             'anthropic' => $request->withHeaders(['x-api-key' => (string) $key, 'anthropic-version' => '2023-06-01']),
@@ -357,24 +358,24 @@ class PlaygroundClient
         $context = $this->spectra->getCurrentContext();
         $attributes = $context !== null ? $this->spectra->getPersister()->buildAttributes($context) : [];
         $decoded = $response?->json();
-        $responseBody = is_array($decoded) ? $decoded : null;
+        $responseBody = is_array($decoded) ? Value::map($decoded) : null;
         $statusCode = $response?->status();
-        $errorType = $attributes['error_type'] ?? null;
+        $errorType = Value::stringOrNull($attributes['error_type'] ?? null);
 
         return new PlaygroundRunResponse(
             succeeded: SpectraRequest::isSuccessfulOutcome($statusCode, $errorType),
             status_code: $statusCode,
             error_type: $errorType,
-            error_message: $attributes['error_message'] ?? $this->fallbackError($response),
+            error_message: Value::stringOrNull($attributes['error_message'] ?? null) ?? $this->fallbackError($response),
             reply: $this->reply($provider, $endpoint, $responseBody),
             response: $responseBody,
             model: $model,
-            finish_reason: $attributes['finish_reason'] ?? null,
+            finish_reason: Value::stringOrNull($attributes['finish_reason'] ?? null),
             has_tool_calls: (bool) ($attributes['has_tool_calls'] ?? false),
-            prompt_tokens: (int) ($attributes['prompt_tokens'] ?? 0),
-            completion_tokens: (int) ($attributes['completion_tokens'] ?? 0),
-            total_cost_in_cents: (float) ($attributes['total_cost_in_cents'] ?? 0),
-            latency_ms: $attributes['latency_ms'] ?? null,
+            prompt_tokens: Value::int($attributes['prompt_tokens'] ?? 0),
+            completion_tokens: Value::int($attributes['completion_tokens'] ?? 0),
+            total_cost_in_cents: Value::float($attributes['total_cost_in_cents'] ?? 0),
+            latency_ms: Value::intOrNull($attributes['latency_ms'] ?? null),
             request_id: $context !== null && $this->isRecorded() ? $context->id : null,
         );
     }

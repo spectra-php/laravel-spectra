@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Tests\Fixtures;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Foundation\Queue\Queueable;
 
 /**
  * A queued job that makes no AI call itself and queues one that does, like
@@ -14,8 +13,7 @@ use Illuminate\Queue\InteractsWithQueue;
  */
 class QueuesAiJob implements ShouldQueue
 {
-    use Dispatchable;
-    use InteractsWithQueue;
+    use Queueable;
 
     public function handle(): void
     {

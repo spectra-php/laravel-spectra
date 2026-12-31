@@ -13,6 +13,7 @@ use Spectra\Providers\Mistral\Handlers\OcrHandler;
 use Spectra\Providers\Mistral\Handlers\SpeechHandler;
 use Spectra\Providers\Mistral\Handlers\TranscriptionHandler;
 use Spectra\Providers\Provider;
+use Spectra\Support\Value;
 
 /**
  * Mistral AI: chat / FIM / agents, embeddings, Voxtral speech, and OCR.
@@ -69,7 +70,7 @@ class Mistral extends Provider implements ExtractsPricingTierFromRequest, Extrac
      */
     public function extractPricingTierFromResponse(array $responseData): ?string
     {
-        return $this->tier($responseData['usage']['service_tier'] ?? $responseData['service_tier'] ?? null);
+        return $this->tier(Value::get($responseData, 'usage', 'service_tier') ?? $responseData['service_tier'] ?? null);
     }
 
     /**

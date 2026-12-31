@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Spectra\Exceptions\BudgetExceededException;
 use Spectra\Support\Budget\BudgetEnforcer;
+use Spectra\Support\Value;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -32,6 +33,8 @@ class EnforceBudgetLimit
 
     /**
      * Block the request when the signed-in user's budget for the provider and model is used up.
+     *
+     * @param  Closure(Request): Response  $next
      */
     public function handle(Request $request, Closure $next, ?string $provider = null, ?string $model = null): Response
     {
@@ -48,8 +51,8 @@ class EnforceBudgetLimit
         try {
             $this->enforcer->enforce(
                 $user,
-                filled($provider) ? $provider : (string) config('spectra.budget.default_provider'),
-                filled($model) ? $model : (string) config('spectra.budget.default_model'),
+                filled($provider) ? $provider : Value::string(config('spectra.budget.default_provider')),
+                filled($model) ? $model : Value::string(config('spectra.budget.default_model')),
             );
         } catch (BudgetExceededException $e) {
             return $this->handleBudgetExceeded($request, $e);

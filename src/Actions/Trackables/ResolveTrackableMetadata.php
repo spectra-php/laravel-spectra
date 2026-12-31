@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * Names and emails for the trackables on one page of results, loaded with
@@ -31,7 +32,7 @@ class ResolveTrackableMetadata
         $idsByType = $pageItems
             ->filter(fn (SpectraRequest $item) => filled($item->trackable_type) && filled($item->trackable_id))
             ->groupBy('trackable_type')
-            ->map(fn (Collection $items) => $items->pluck('trackable_id')->map(fn ($id) => (string) $id)->unique()->values());
+            ->map(fn (Collection $items) => $items->pluck('trackable_id')->map(fn (mixed $id): string => Value::string($id))->unique()->values());
 
         $metadata = [];
 
@@ -45,7 +46,7 @@ class ResolveTrackableMetadata
             $records = $class::query()->whereKey($ids->all())->get();
 
             foreach ($records as $record) {
-                $metadata["{$type}:{$record->getKey()}"] = [
+                $metadata[$type.':'.Value::string($record->getKey())] = [
                     'name' => $record->name ?? null,
                     'email' => $record->email ?? null,
                 ];

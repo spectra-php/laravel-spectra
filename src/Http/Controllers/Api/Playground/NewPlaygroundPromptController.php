@@ -11,6 +11,7 @@ use Spectra\Data\Responses\PlaygroundCallResponse;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Support\Playground\PlaygroundAccess;
 use Spectra\Support\Playground\PlaygroundClient;
+use Spectra\Support\Value;
 
 /**
  * GET /api/playground/new: a new prompt to edit, for the `provider` asked for
@@ -29,6 +30,6 @@ class NewPlaygroundPromptController extends BaseApiController
             'provider' => ['nullable', 'string', Rule::in($client->providers())],
         ]);
 
-        return $getNewPlaygroundPrompt($input['provider'] ?? null);
+        return $getNewPlaygroundPrompt(Value::stringOrNull($input['provider'] ?? null));
     }
 }

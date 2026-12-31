@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Closure;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -18,6 +20,7 @@ use Spectra\Support\Annotations\AnnotationQueues;
 use Spectra\Support\Budget\BudgetEnforcer;
 use Spectra\Support\RequestTransformer;
 use Spectra\Support\StatsAggregator;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -39,6 +42,7 @@ use Throwable;
  *
  * Shared by the synchronous path and PersistSpectraRequestJob.
  */
+#[Singleton]
 class RequestWriter
 {
     /** Metrics compared to decide whether an update changed anything worth reporting. */
@@ -124,8 +128,10 @@ class RequestWriter
      */
     protected function writeInsideHostTransaction(Connection $connection, array $attributes, array $tags, bool $export, array $reviewQueues, bool $mayExist): SpectraRequest
     {
+        $save = fn (bool $conflicted): array => $this->save($attributes, $mayExist, $conflicted);
+
         try {
-            [$request, $previous] = $connection->transaction(fn () => $this->save($attributes, $mayExist));
+            [$request, $previous] = $this->transact($connection, $save);
         } catch (QueryException $e) {
             throw_unless($this->isMissingColumn($e) && $this->missingColumns === null, $e);
 
@@ -133,7 +139,7 @@ class RequestWriter
             // could not be looked up in there. It is rolled back now.
             $this->rememberMissingColumns();
 
-            [$request, $previous] = $connection->transaction(fn () => $this->save($attributes, $mayExist));
+            [$request, $previous] = $this->transact($connection, $save);
         }
 
         $connection->afterCommit(function () use ($request, $previous, $tags, $export, $reviewQueues): void {
@@ -161,8 +167,8 @@ class RequestWriter
     protected function saveWithStats(Connection $connection, array $attributes, bool $mayExist): array
     {
         try {
-            return $connection->transaction(function () use ($attributes, $mayExist): array {
-                [$request, $previous] = $this->save($attributes, $mayExist);
+            return $this->transact($connection, function (bool $conflicted) use ($attributes, $mayExist): array {
+                [$request, $previous] = $this->save($attributes, $mayExist, $conflicted);
 
                 $this->recordStats($request, $previous);
 
@@ -174,6 +180,27 @@ class RequestWriter
             rescue(fn () => $this->recordStats($request, $previous));
 
             return [$request, $previous];
+        }
+    }
+
+    /**
+     * Run a save in a transaction, and once more when another worker saved
+     * the same response id or row id first.
+     *
+     * PostgreSQL answers nothing more in a transaction after a failed insert,
+     * so the other worker's row can only be read once that transaction (a
+     * savepoint inside the host app's) is rolled back.
+     *
+     * @param  Closure(bool): array{0: SpectraRequest, 1: SpectraRequest|null}  $save  Given whether it runs after such a conflict
+     * @param  int<1, max>  $attempts  How many times each transaction is tried when it deadlocks
+     * @return array{0: SpectraRequest, 1: SpectraRequest|null}
+     */
+    protected function transact(Connection $connection, Closure $save, int $attempts = 1): array
+    {
+        try {
+            return $connection->transaction(fn (): array => $save(false), $attempts);
+        } catch (UniqueConstraintViolationException) {
+            return $connection->transaction(fn (): array => $save(true), $attempts);
         }
     }
 
@@ -210,7 +237,7 @@ class RequestWriter
             $queues = app(AnnotationQueues::class);
 
             foreach ($reviewQueues as $queue) {
-                rescue(fn () => $queues->add($queue, $request->trace_id, (string) $request->getKey()));
+                rescue(fn () => $queues->add($queue, $request->trace_id, Value::string($request->getKey())));
             }
         }
 
@@ -247,18 +274,21 @@ class RequestWriter
      *
      * The lookup comes before the insert on purpose: a failed insert aborts
      * the whole transaction on PostgreSQL, and the write may run inside the
-     * host app's.
+     * host app's. When the insert still meets another worker's row, that
+     * transaction has to end first, so the failure goes to transact().
      *
      * @param  array<string, mixed>  $attributes
+     * @param  bool  $conflicted  Whether an insert just failed on another worker's row,
+     *                            which is then looked up whatever $mayExist says.
      * @return array{0: SpectraRequest, 1: SpectraRequest|null}
      */
-    protected function save(array $attributes, bool $mayExist = true): array
+    protected function save(array $attributes, bool $mayExist = true, bool $conflicted = false): array
     {
         $store = app(PayloadStore::class);
-        $bodies = $store->isAvailable() ? Arr::only($attributes, PayloadStore::ATTRIBUTES) : [];
-        $columns = Arr::except($attributes, array_keys($bodies));
+        $bodies = $store->isAvailable() ? Value::map(Arr::only($attributes, PayloadStore::ATTRIBUTES)) : [];
+        $columns = Value::map(Arr::except($attributes, array_keys($bodies)));
 
-        $existing = $mayExist ? $this->findExisting($attributes) : null;
+        $existing = $mayExist || $conflicted ? $this->findExisting($attributes, $conflicted) : null;
 
         if ($existing === null) {
             try {
@@ -268,7 +298,9 @@ class RequestWriter
                 return [$request, null];
             } catch (UniqueConstraintViolationException $e) {
                 // Another worker saved the same response id or row id first.
-                $existing = $this->findExisting($attributes) ?? throw $e;
+                throw_if((new SpectraRequest)->getConnection()->transactionLevel() > 0, $e);
+
+                $existing = $this->findExisting($attributes, committed: true) ?? throw $e;
             }
         }
 
@@ -307,7 +339,7 @@ class RequestWriter
             }
         }
 
-        $existing->fill(Arr::except($this->withoutMissingColumns($columns), $keep))->save();
+        $existing->forceFill(Value::map(Arr::except($this->withoutMissingColumns($columns), $keep)))->save();
         $store->save($existing, $bodies);
 
         return [$existing, $previous];
@@ -326,7 +358,7 @@ class RequestWriter
     protected function create(array $attributes): SpectraRequest
     {
         try {
-            return SpectraRequest::query()->create($this->withoutMissingColumns($attributes));
+            return SpectraRequest::query()->forceCreate($this->withoutMissingColumns($attributes));
         } catch (QueryException $e) {
             throw_if($e instanceof UniqueConstraintViolationException || ! $this->isMissingColumn($e) || $this->missingColumns !== null, $e);
 
@@ -337,7 +369,7 @@ class RequestWriter
                 throw $e;
             }
 
-            return SpectraRequest::query()->create($this->withoutMissingColumns($attributes));
+            return SpectraRequest::query()->forceCreate($this->withoutMissingColumns($attributes));
         }
     }
 
@@ -363,7 +395,7 @@ class RequestWriter
      */
     protected function withoutMissingColumns(array $attributes): array
     {
-        return $this->missingColumns ? Arr::except($attributes, $this->missingColumns) : $attributes;
+        return $this->missingColumns ? Value::map(Arr::except($attributes, $this->missingColumns)) : $attributes;
     }
 
     /**
@@ -387,11 +419,11 @@ class RequestWriter
      */
     protected function isMissingColumn(QueryException $exception): bool
     {
-        $code = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+        $code = Value::string($exception->errorInfo[0] ?? $exception->getCode());
 
         // MySQL, MariaDB and SQL Server use 42S22, Postgres 42703; SQLite only says so in words.
         return in_array($code, ['42S22', '42703'], true)
-            || Str::contains((string) ($exception->errorInfo[2] ?? ''), 'has no column named');
+            || Str::contains(Value::string($exception->errorInfo[2] ?? ''), 'has no column named');
     }
 
     /**
@@ -400,8 +432,12 @@ class RequestWriter
      * another row id must update that row.
      *
      * @param  array<string, mixed>  $attributes
+     * @param  bool  $committed  Read the newest committed row, for a row another worker
+     *                           just saved: a locking read goes to the primary, not a
+     *                           read replica, and sees past the snapshot MySQL keeps
+     *                           for the host app's transaction.
      */
-    protected function findExisting(array $attributes): ?SpectraRequest
+    protected function findExisting(array $attributes, bool $committed = false): ?SpectraRequest
     {
         $responseId = $attributes['response_id'] ?? null;
         $id = $attributes['id'] ?? null;
@@ -414,6 +450,7 @@ class RequestWriter
             ->where(fn (Builder $match) => $match
                 ->when(filled($responseId), fn (Builder $byResponse) => $byResponse->orWhere('response_id', $responseId))
                 ->when(filled($id), fn (Builder $byId) => $byId->orWhere('id', $id)))
+            ->when($committed, fn (Builder $newest) => $newest->lockForUpdate())
             ->limit(2)
             ->get();
 
@@ -427,7 +464,7 @@ class RequestWriter
     protected function hasChanged(SpectraRequest $request, SpectraRequest $previous): bool
     {
         foreach (self::TRACKED_METRICS as $field) {
-            if ((string) $request->getAttribute($field) !== (string) $previous->getAttribute($field)) {
+            if (Value::string($request->getAttribute($field)) !== Value::string($previous->getAttribute($field))) {
                 return true;
             }
         }

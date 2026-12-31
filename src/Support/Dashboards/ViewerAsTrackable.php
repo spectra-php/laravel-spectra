@@ -7,6 +7,7 @@ namespace Spectra\Support\Dashboards;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Spectra\Contracts\DashboardTrackableResolver;
+use Spectra\Support\Value;
 
 /**
  * The default rule for shared dashboards: a viewer sees only their own data,
@@ -19,7 +20,7 @@ class ViewerAsTrackable implements DashboardTrackableResolver
      */
     public function resolve(Authenticatable $viewer, string $type, string $id): ?Model
     {
-        if (! $viewer instanceof Model || $viewer->getMorphClass() !== $type || (string) $viewer->getKey() !== $id) {
+        if (! $viewer instanceof Model || $viewer->getMorphClass() !== $type || Value::string($viewer->getKey()) !== $id) {
             return null;
         }
 

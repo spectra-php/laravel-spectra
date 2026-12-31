@@ -44,7 +44,7 @@ readonly class DateRange
         if ($request->filled('start_date') && $request->filled('end_date')) {
             // Dates that don't parse fall back to the preset period below.
             $range = rescue(
-                fn () => self::fromDates((string) $request->input('start_date'), (string) $request->input('end_date')),
+                fn () => self::fromDates($request->string('start_date')->toString(), $request->string('end_date')->toString()),
                 report: false,
             );
 

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Spectra\Actions\Dashboards\Sections;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
 use Spectra\Data\Responses\DashboardPageResponse;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -18,7 +20,7 @@ use stdClass;
 class GetDashboardConversations
 {
     /** ISO 8601 with milliseconds, as the screen reads it. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Get one page of the trackable's conversations in the date range.
@@ -43,7 +45,7 @@ class GetDashboardConversations
         $conversations = $paginated->items();
 
         $models = $scope->calls()
-            ->whereIn('conversation_id', array_map(fn (stdClass $conversation) => (string) $conversation->conversation_id, $conversations))
+            ->whereIn('conversation_id', array_map(fn (stdClass $conversation) => Value::string($conversation->conversation_id), $conversations))
             ->select(['conversation_id', 'provider', 'model'])
             ->distinct()
             ->get()
@@ -51,15 +53,15 @@ class GetDashboardConversations
 
         return new DashboardPageResponse(
             data: array_map(fn (stdClass $conversation) => [
-                'conversation_id' => (string) $conversation->conversation_id,
-                'request_count' => (int) $conversation->requests,
-                'turn_count' => (int) $conversation->turns,
-                'failed_count' => (int) $conversation->failed,
-                'total_cost_in_cents' => $showCosts ? (float) $conversation->cost : null,
-                'total_tokens' => (int) $conversation->tokens,
-                'started_at' => Date::parse((string) $conversation->first_started_at)->format(self::ISO_MILLISECONDS),
-                'last_activity_at' => Date::parse((string) $conversation->last_started_at)->format(self::ISO_MILLISECONDS),
-                'models' => $models->get((string) $conversation->conversation_id, collect())
+                'conversation_id' => Value::string($conversation->conversation_id),
+                'request_count' => Value::int($conversation->requests),
+                'turn_count' => Value::int($conversation->turns),
+                'failed_count' => Value::int($conversation->failed),
+                'total_cost_in_cents' => $showCosts ? Value::float($conversation->cost) : null,
+                'total_tokens' => Value::int($conversation->tokens),
+                'started_at' => Date::parse(Value::string($conversation->first_started_at))->format(self::ISO_MILLISECONDS),
+                'last_activity_at' => Date::parse(Value::string($conversation->last_started_at))->format(self::ISO_MILLISECONDS),
+                'models' => $models->get(Value::string($conversation->conversation_id), new Collection)
                     ->map(fn (SpectraRequest $call) => ['provider' => $call->provider, 'model' => $call->model])
                     ->values()
                     ->all(),

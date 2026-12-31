@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 
 /**
  * The one trackable a shared dashboard's viewer may see. Every query behind these
@@ -47,7 +48,7 @@ readonly class DashboardScope
     public function __construct(public Model $trackable)
     {
         $this->type = $trackable->getMorphClass();
-        $this->id = (string) $trackable->getKey();
+        $this->id = Value::string($trackable->getKey());
     }
 
     /**

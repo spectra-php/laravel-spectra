@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Http\Controllers\Dashboards;
 
-use Illuminate\Http\Request;
-use Illuminate\Routing\Controller;
+use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Spectra\Actions\Dashboards\Sections\GetDashboardTrace;
 use Spectra\Data\Responses\DashboardTraceResponse;
 use Spectra\Enums\DashboardSection;
@@ -18,17 +18,17 @@ use Spectra\Support\Dashboards\DashboardViewer;
  * viewers aren't dashboard users. The scope comes only from the saved dashboard
  * and the logged-in viewer, never from the request.
  */
-class DashboardTraceController extends Controller
+class DashboardTraceController
 {
     /**
      * Get the trace when every call in it is the viewer's.
      */
-    public function __invoke(string $id, string $traceId, Request $request, DashboardViewer $viewer, GetDashboardTrace $getTrace): DashboardTraceResponse
+    public function __invoke(string $id, string $traceId, #[CurrentUser] ?Authenticatable $user, DashboardViewer $viewer, GetDashboardTrace $getTrace): DashboardTraceResponse
     {
         abort_unless(DashboardAccess::enabled(), 404);
 
         $dashboard = SpectraDashboard::query()->where('is_active', true)->findOrFail($id);
-        $scope = $viewer->scope($dashboard, $request->user());
+        $scope = $viewer->scope($dashboard, $user);
 
         abort_if($scope === null, 403);
         abort_unless($dashboard->hasSection(DashboardSection::Traces), 404);

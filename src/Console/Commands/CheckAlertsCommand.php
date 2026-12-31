@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Spectra\Support\Alerts\AlertMonitor;
 use Spectra\Support\Alerts\AlertStatus;
@@ -15,12 +17,10 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * every few minutes.
  */
 #[AsCommand(name: 'spectra:check-alerts')]
+#[Description('Check the Spectra alert rules and notify when one fires or recovers')]
+#[Signature('spectra:check-alerts')]
 class CheckAlertsCommand extends Command
 {
-    protected $signature = 'spectra:check-alerts';
-
-    protected $description = 'Check the Spectra alert rules and notify when one fires or recovers';
-
     /**
      * Check every rule and print what each one measured.
      */

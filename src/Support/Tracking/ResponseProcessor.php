@@ -23,6 +23,7 @@ use Spectra\Support\AudioDurationExtractor;
 use Spectra\Support\Payload;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\ProviderRegistry;
+use Spectra\Support\Value;
 
 /**
  * Turns a provider's response body into the fields of a tracked request.
@@ -90,9 +91,9 @@ class ResponseProcessor
         $endpoint = $context->endpoint ?? '';
 
         // Every step below reads provider JSON that can change shape without
-        // notice. Each one runs under its own rescue(), so a field of the wrong
-        // type (a TypeError when it reaches a typed property or return) is
-        // reported and left empty while the request is still recorded.
+        // notice. A field of the wrong type is read as missing, and each step
+        // runs under its own rescue(), so one that still fails is reported
+        // and left empty while the request is recorded.
         $handler = rescue(fn () => $providerInstance?->resolveHandler($endpoint, $body));
 
         if ($handler instanceof SkipsResponse && rescue(fn () => $handler->shouldSkipResponse($body), false)) {
@@ -140,7 +141,8 @@ class ResponseProcessor
         rescue(function () use ($context, $providerInstance, $body, $endpoint) {
             $responseModel = $providerInstance?->extractModel($body, $endpoint) ?? data_get($body, 'model');
 
-            if (filled($responseModel) && $responseModel !== $context->model) {
+            // A model that isn't a string is read as missing.
+            if (is_string($responseModel) && filled($responseModel) && $responseModel !== $context->model) {
                 if ($context->model === 'unknown') {
                     $context->model = $responseModel;
                 } else {
@@ -158,7 +160,7 @@ class ResponseProcessor
                 ?? $context->requestData['model']
                 ?? null;
 
-            if (filled($requestModel)) {
+            if (is_string($requestModel) && filled($requestModel)) {
                 $context->model = $requestModel;
             }
         });
@@ -384,9 +386,11 @@ class ResponseProcessor
         // OpenAI Completions API: choices[*].message.tool_calls
         if (is_array($body['choices'] ?? null)) {
             foreach ($body['choices'] as $choice) {
-                if (filled($choice['message']['tool_calls'] ?? null) && is_array($choice['message']['tool_calls'])) {
-                    foreach ($choice['message']['tool_calls'] as $toolCall) {
-                        $type = $toolCall['type'] ?? 'function';
+                $toolCalls = Value::get($choice, 'message', 'tool_calls');
+
+                if (filled($toolCalls) && is_array($toolCalls)) {
+                    foreach ($toolCalls as $toolCall) {
+                        $type = Value::string(Value::get($toolCall, 'type'), 'function');
                         $counts[$type] = ($counts[$type] ?? 0) + 1;
                     }
                 }
@@ -422,7 +426,7 @@ class ResponseProcessor
         // Anthropic: content[*].type === 'tool_use'
         if (is_array($body['content'] ?? null)) {
             foreach ($body['content'] as $block) {
-                if (($block['type'] ?? null) === 'tool_use') {
+                if (Value::get($block, 'type') === 'tool_use') {
                     $counts['tool_use'] = ($counts['tool_use'] ?? 0) + 1;
                 }
             }
@@ -431,8 +435,8 @@ class ResponseProcessor
         // Google: candidates[*].content.parts[*].functionCall
         if (is_array($body['candidates'] ?? null)) {
             foreach ($body['candidates'] as $candidate) {
-                foreach ($candidate['content']['parts'] ?? [] as $part) {
-                    if (isset($part['functionCall'])) {
+                foreach (Value::array(Value::get($candidate, 'content', 'parts')) as $part) {
+                    if (Value::get($part, 'functionCall') !== null) {
                         $counts['function_call'] = ($counts['function_call'] ?? 0) + 1;
                     }
                 }
@@ -471,7 +475,7 @@ class ResponseProcessor
         // OpenAI Responses API: output[*].type === 'reasoning'
         if (is_array($body['output'] ?? null)) {
             foreach ($body['output'] as $item) {
-                if (($item['type'] ?? null) === 'reasoning') {
+                if (Value::get($item, 'type') === 'reasoning') {
                     return true;
                 }
             }
@@ -480,7 +484,7 @@ class ResponseProcessor
         // Anthropic: content[*].type === 'thinking'
         if (is_array($body['content'] ?? null)) {
             foreach ($body['content'] as $block) {
-                if (($block['type'] ?? null) === 'thinking') {
+                if (Value::get($block, 'type') === 'thinking') {
                     return true;
                 }
             }
@@ -512,32 +516,32 @@ class ResponseProcessor
     {
         // OpenAI/xAI/Groq Chat Completions: { "reasoning_effort": "high" }
         if (isset($requestData['reasoning_effort'])) {
-            return (string) $requestData['reasoning_effort'];
+            return Value::stringOrNull($requestData['reasoning_effort']);
         }
 
         // OpenAI/xAI/Groq/OpenRouter Responses API: { "reasoning": { "effort": "high" } }
-        if (isset($requestData['reasoning']['effort'])) {
-            return (string) $requestData['reasoning']['effort'];
+        if (($effort = Value::get($requestData, 'reasoning', 'effort')) !== null) {
+            return Value::stringOrNull($effort);
         }
 
         // OpenRouter: { "reasoning": { "max_tokens": 2000 } }
-        if (isset($requestData['reasoning']['max_tokens'])) {
-            return (string) $requestData['reasoning']['max_tokens'];
+        if (($budget = Value::get($requestData, 'reasoning', 'max_tokens')) !== null) {
+            return Value::stringOrNull($budget);
         }
 
         // Anthropic: { "thinking": { "type": "enabled", "budget_tokens": 10000 } }
-        if (isset($requestData['thinking']['budget_tokens'])) {
-            return (string) $requestData['thinking']['budget_tokens'];
+        if (($budget = Value::get($requestData, 'thinking', 'budget_tokens')) !== null) {
+            return Value::stringOrNull($budget);
         }
 
         // Cohere: { "thinking": { "type": "enabled", "token_budget": 5000 } }
-        if (isset($requestData['thinking']['token_budget'])) {
-            return (string) $requestData['thinking']['token_budget'];
+        if (($budget = Value::get($requestData, 'thinking', 'token_budget')) !== null) {
+            return Value::stringOrNull($budget);
         }
 
         // Google: { "generationConfig": { "thinkingConfig": { "thinkingBudget": 8192 } } }
-        if (isset($requestData['generationConfig']['thinkingConfig']['thinkingBudget'])) {
-            return (string) $requestData['generationConfig']['thinkingConfig']['thinkingBudget'];
+        if (($budget = Value::get($requestData, 'generationConfig', 'thinkingConfig', 'thinkingBudget')) !== null) {
+            return Value::stringOrNull($budget);
         }
 
         // Ollama: { "think": true } or { "think": "high" }
@@ -552,8 +556,8 @@ class ResponseProcessor
 
         // Fallback: Responses API echoes reasoning config in the response body
         // e.g. { "reasoning": { "effort": "medium", "summary": null } }
-        if (isset($responseData['reasoning']['effort'])) {
-            return (string) $responseData['reasoning']['effort'];
+        if (($effort = Value::get($responseData, 'reasoning', 'effort')) !== null) {
+            return Value::stringOrNull($effort);
         }
 
         return null;
@@ -647,8 +651,9 @@ class ResponseProcessor
         // OpenAI DALL-E: data[].b64_json
         if (is_array($body['data'] ?? null)) {
             foreach ($body['data'] as $i => $item) {
-                if (isset($item['b64_json'])) {
-                    $body['data'][$i]['b64_json'] = RequestDataFilter::STRIPPED;
+                if (is_array($item) && isset($item['b64_json'])) {
+                    $item['b64_json'] = RequestDataFilter::STRIPPED;
+                    $body['data'][$i] = $item;
                 }
             }
         }
@@ -656,8 +661,9 @@ class ResponseProcessor
         // OpenAI Responses API: output[].result (image_generation_call base64)
         if (is_array($body['output'] ?? null)) {
             foreach ($body['output'] as $i => $item) {
-                if (($item['type'] ?? null) === 'image_generation_call' && isset($item['result']) && is_string($item['result']) && strlen($item['result']) > 1000) {
-                    $body['output'][$i]['result'] = RequestDataFilter::STRIPPED;
+                if (is_array($item) && ($item['type'] ?? null) === 'image_generation_call' && isset($item['result']) && is_string($item['result']) && strlen($item['result']) > 1000) {
+                    $item['result'] = RequestDataFilter::STRIPPED;
+                    $body['output'][$i] = $item;
                 }
             }
         }
@@ -665,19 +671,27 @@ class ResponseProcessor
         // Google Gemini: candidates[].content.parts[].inlineData.data (images/audio)
         if (is_array($body['candidates'] ?? null)) {
             foreach ($body['candidates'] as $candidateIndex => $candidate) {
-                foreach ($candidate['content']['parts'] ?? [] as $partIndex => $part) {
-                    if (isset($part['inlineData']['data'])) {
-                        $body['candidates'][$candidateIndex]['content']['parts'][$partIndex]['inlineData']['data'] = RequestDataFilter::STRIPPED;
+                if (! is_array($candidate) || ! is_array($candidate['content'] ?? null) || ! is_array($candidate['content']['parts'] ?? null)) {
+                    continue;
+                }
+
+                foreach ($candidate['content']['parts'] as $partIndex => $part) {
+                    if (is_array($part) && is_array($part['inlineData'] ?? null) && isset($part['inlineData']['data'])) {
+                        $part['inlineData']['data'] = RequestDataFilter::STRIPPED;
+                        $candidate['content']['parts'][$partIndex] = $part;
                     }
                 }
+
+                $body['candidates'][$candidateIndex] = $candidate;
             }
         }
 
         // Google Imagen: generatedImages[].image.imageBytes
         if (is_array($body['generatedImages'] ?? null)) {
             foreach ($body['generatedImages'] as $i => $image) {
-                if (isset($image['image']['imageBytes'])) {
-                    $body['generatedImages'][$i]['image']['imageBytes'] = RequestDataFilter::STRIPPED;
+                if (is_array($image) && is_array($image['image'] ?? null) && isset($image['image']['imageBytes'])) {
+                    $image['image']['imageBytes'] = RequestDataFilter::STRIPPED;
+                    $body['generatedImages'][$i] = $image;
                 }
             }
         }
@@ -690,12 +704,19 @@ class ResponseProcessor
         // OpenRouter image generation: choices[].message.images[].image_url.url (base64 data URLs)
         if (is_array($body['choices'] ?? null)) {
             foreach ($body['choices'] as $choiceIndex => $choice) {
-                foreach ($choice['message']['images'] ?? [] as $imageIndex => $image) {
-                    $url = $image['image_url']['url'] ?? null;
-                    if (is_string($url) && Str::startsWith($url, 'data:') && strlen($url) > 1000) {
-                        $body['choices'][$choiceIndex]['message']['images'][$imageIndex]['image_url']['url'] = RequestDataFilter::STRIPPED;
+                if (! is_array($choice) || ! is_array($choice['message'] ?? null) || ! is_array($choice['message']['images'] ?? null)) {
+                    continue;
+                }
+
+                foreach ($choice['message']['images'] as $imageIndex => $image) {
+                    $url = Value::get($image, 'image_url', 'url');
+                    if (is_array($image) && is_array($image['image_url'] ?? null) && is_string($url) && Str::startsWith($url, 'data:') && strlen($url) > 1000) {
+                        $image['image_url']['url'] = RequestDataFilter::STRIPPED;
+                        $choice['message']['images'][$imageIndex] = $image;
                     }
                 }
+
+                $body['choices'][$choiceIndex] = $choice;
             }
         }
 

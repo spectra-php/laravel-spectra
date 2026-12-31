@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Schema;
 use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraRequestPayload;
+use Spectra\Support\Value;
 
 /**
  * Saves and loads a call's bodies in spectra_request_payloads.
@@ -16,6 +18,7 @@ use Spectra\Models\SpectraRequestPayload;
  * Until the migration that creates that table has run, bodies stay on the row
  * in spectra_requests, where rows saved before it keep them too.
  */
+#[Singleton]
 class PayloadStore
 {
     /** The attributes that hold bodies. */
@@ -47,13 +50,13 @@ class PayloadStore
      */
     public function save(SpectraRequest $request, array $attributes): void
     {
-        $bodies = Arr::where(Arr::only($attributes, self::ATTRIBUTES), fn (mixed $body) => filled($body));
+        $bodies = Arr::where(Value::map(Arr::only($attributes, self::ATTRIBUTES)), fn (mixed $body) => filled($body));
 
         if ($bodies === []) {
             return;
         }
 
-        $encoded = Arr::map($bodies, fn (mixed $body) => json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $encoded = array_map(fn (mixed $body) => json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $bodies);
 
         SpectraRequestPayload::query()->upsert(
             [[
@@ -89,7 +92,7 @@ class PayloadStore
         $payloads = SpectraRequestPayload::query()->whereKey($missing->modelKeys())->get()->keyBy('request_id');
 
         foreach ($missing as $request) {
-            $request->setPayload($payloads->get($request->getKey()));
+            $request->setPayload($payloads->get(Value::string($request->getKey())));
         }
     }
 }

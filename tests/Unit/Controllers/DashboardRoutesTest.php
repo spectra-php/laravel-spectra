@@ -66,7 +66,7 @@ it('refuses a list where a screen filters by one text value', function (string $
 ]);
 
 it('refuses a trackable type that is a list', function (string $uri) {
-    $this->getJson("/spectra/api/trackables/view/1{$uri}?type[]=user")->assertBadRequest();
+    $this->getJson("/spectra/api/trackables/view/1{$uri}?type[]=user")->assertJsonValidationErrors('type');
 })->with([
     'details' => '',
     'requests by date' => '/requests-by-date',

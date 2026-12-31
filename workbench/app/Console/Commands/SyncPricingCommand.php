@@ -2,76 +2,50 @@
 
 declare(strict_types=1);
 
-namespace Spectra\Console\Commands;
+namespace Workbench\App\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use RuntimeException;
-use Spectra\Actions\Pricing\SyncPricingFile;
 use Spectra\Enums\PricingUnit;
 use Spectra\Pricing\ProviderPricing;
-use Spectra\Support\Pricing\Feeds\FeedPriceMapper;
-use Spectra\Support\Pricing\Feeds\LiteLlmFeed;
-use Spectra\Support\Pricing\Feeds\PriceChange;
-use Spectra\Support\Pricing\Feeds\ProviderSync;
 use Spectra\Support\Pricing\PricingCatalog;
-use Spectra\Support\Pricing\PricingFile;
-use Symfony\Component\Console\Attribute\AsCommand;
+use Workbench\App\Pricing\Feeds\FeedPriceMapper;
+use Workbench\App\Pricing\Feeds\LiteLlmFeed;
+use Workbench\App\Pricing\Feeds\PriceChange;
+use Workbench\App\Pricing\Feeds\ProviderSync;
+use Workbench\App\Pricing\SyncPricingFile;
 
 /**
- * Reads LiteLLM's cost map, a public price feed, and saves the prices that
- * differ from the bundled catalog to the app's pricing file. No key and no
- * page scraping.
+ * Maintainer tool: reads LiteLLM's cost map, a public price feed, and writes
+ * the prices that differ to the pricing catalog
+ * (resources/pricing/catalog.json), changing its models in place. No key.
+ *
+ * Run with `composer pricing-sync`. The daily pricing-sync workflow runs it
+ * and opens a pull request with the result; apps read the catalog from the
+ * main branch, so merging that pull request publishes the prices.
  *
  * The feed covers every provider in the catalog except Scaleway, whose
- * prices come with each release. OpenRouter is not in the catalog at all: it
+ * prices are kept by hand. OpenRouter is not in the catalog at all: it
  * reports each request's cost in the response, and Spectra records that.
- *
- * Written to the bundled catalog itself (how the catalog is maintained), it
- * changes that file's models in place. Written to any other file, it saves
- * only the changed and new models, so the file stays a short overlay that
- * keeps following the bundled catalog when the package is updated.
- *
- * `spectra:pricing-scrape`, the command that read pricing pages with
- * Firecrawl before 4.3, is an alias of this one, so scripts that call it
- * keep working. Its --all and --url options are accepted and do nothing.
  */
-#[AsCommand(name: 'spectra:pricing-sync', aliases: ['spectra:pricing-scrape'])]
+#[Description('Write the prices that differ from LiteLLM\'s cost map to the pricing catalog')]
+#[Signature('spectra:pricing-sync
+                            {provider?* : Providers to sync (default: every provider the feed covers)}
+                            {--dry-run : Show the changes without writing the file}
+                            {--declined= : The file of declined feed changes (default: resources/pricing/declined.json)}
+                            {--decline : Record every change the feed would make to the catalog now as declined, and write no prices}')]
 class SyncPricingCommand extends Command
 {
-    protected $signature = 'spectra:pricing-sync
-                            {provider?* : Providers to sync (default: every provider the feed covers)}
-                            {--path= : The pricing file to write (default: spectra.costs.pricing_path, else resources/spectra/pricing.json)}
-                            {--dry-run : Show the changes without writing the file}
-                            {--all : Does nothing: every provider the feed covers is synced unless you name some}
-                            {--url=* : Does nothing: prices come from the feed, not from pricing pages}
-                            {--declined= : The file of declined feed changes (default: the one bundled with the package)}
-                            {--decline : Record every change the feed would make to the bundled catalog now as declined, and write no prices}';
-
-    /** @var list<string> The name the command had while it read pricing pages with Firecrawl. */
-    protected $aliases = ['spectra:pricing-scrape'];
-
-    protected $description = 'Save the prices that differ from the bundled catalog to your pricing file, from LiteLLM\'s cost map';
-
     /**
-     * Compare each provider's feed with the bundled catalog and save the prices that differ.
+     * Compare each provider's feed with the catalog and write the prices that differ.
      */
     public function handle(SyncPricingFile $syncPricingFile, FeedPriceMapper $mapper): int
     {
-        if ($this->option('url') !== []) {
-            $this->components->warn('--url is ignored: prices come from the price feed now, not from pricing pages.');
-        }
-
-        $file = $this->targetFile();
-        $updatesBundled = PricingCatalog::isBundledFile($file);
-        $declines = $this->option('decline') === true;
-
-        if ($declines && ! $updatesBundled) {
-            $this->components->error('--decline records what the bundled catalog keeps as it is, so it needs --path to be the bundled catalog.');
-
-            return self::FAILURE;
-        }
+        $file = PricingCatalog::bundledFile();
 
         try {
             $file->read();
@@ -90,7 +64,7 @@ class SyncPricingCommand extends Command
         $declinedPath = $this->declinedPath();
 
         try {
-            $result = $syncPricingFile($file, $providers, dryRun: $this->option('dry-run') === true, decline: $declines, declinedPath: $declinedPath);
+            $result = $syncPricingFile($providers, dryRun: $this->option('dry-run') === true, decline: $this->option('decline') === true, declinedPath: $declinedPath);
         } catch (RuntimeException $e) {
             $this->components->error($e->getMessage());
             $this->components->error('Nothing was written.');
@@ -122,14 +96,12 @@ class SyncPricingCommand extends Command
             return self::SUCCESS;
         }
 
-        if ($result->staleDeclines > 0 && $updatesBundled && $providers === []) {
+        if ($result->staleDeclines > 0 && $providers === []) {
             $this->components->warn("{$result->staleDeclines} declined changes no longer apply. Run with --decline to drop them.");
         }
 
         if (! $result->changed) {
-            $this->components->info($updatesBundled || $result->fileExisted
-                ? 'The file already has every price the feed has. Nothing was written.'
-                : 'The bundled catalog already has every price the feed has. Nothing was written.');
+            $this->components->info('The catalog already has every price the feed has. Nothing was written.');
 
             return self::SUCCESS;
         }
@@ -140,8 +112,7 @@ class SyncPricingCommand extends Command
             return self::SUCCESS;
         }
 
-        $this->components->info("Saved to {$file->path()}. Review the changes before you deploy them.");
-        $this->warnWhenFileIsNotActive($file);
+        $this->components->info("Saved to {$this->displayPath($file->path())}. Check each change against the provider's pricing page before you merge it.");
 
         return self::SUCCESS;
     }
@@ -170,13 +141,13 @@ class SyncPricingCommand extends Command
 
     /**
      * Get the path of the declined changes file: --declined, else the one
-     * bundled next to the catalog.
+     * kept next to the catalog.
      */
     protected function declinedPath(): string
     {
         $path = $this->option('declined');
 
-        return is_string($path) && filled($path) ? $path : dirname(__DIR__, 3).'/resources/pricing/declined.json';
+        return is_string($path) && filled($path) ? $path : SyncPricingFile::declinedPath();
     }
 
     /**
@@ -206,31 +177,6 @@ class SyncPricingCommand extends Command
 
         foreach ($result->skipped as $reason) {
             $this->components->warn($reason);
-        }
-    }
-
-    /**
-     * Get the file to write: --path, else `spectra.costs.pricing_path`, else
-     * the default location of the app's pricing file.
-     */
-    protected function targetFile(): PricingFile
-    {
-        $path = $this->option('path');
-
-        if (is_string($path) && $path !== '') {
-            return new PricingFile(PricingFile::isAbsolutePath($path) ? $path : getcwd().DIRECTORY_SEPARATOR.$path);
-        }
-
-        return PricingCatalog::userFile() ?? new PricingFile(resource_path('spectra/pricing.json'));
-    }
-
-    /**
-     * Warn when Spectra isn't billing with the file that was just written.
-     */
-    protected function warnWhenFileIsNotActive(PricingFile $file): void
-    {
-        if (! PricingCatalog::isBundledFile($file) && PricingCatalog::userFile()?->path() !== $file->path()) {
-            $this->components->warn("Spectra is billing with the bundled catalog alone. Set SPECTRA_PRICING_PATH={$this->displayPath($file->path())} to bill with this file.");
         }
     }
 

@@ -6,6 +6,7 @@ namespace Spectra\Data;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * One day's request count on a requests-per-day chart, failures included.
@@ -29,8 +30,8 @@ readonly class RequestByDate extends DataTransferObject
     public static function fromCollection(Collection $items): Collection
     {
         return $items->map(fn (SpectraRequest $item) => new self(
-            date: $item->date,
-            count: $item->count,
+            date: Value::string($item->date),
+            count: Value::int($item->count),
         ));
     }
 }

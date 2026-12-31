@@ -21,10 +21,10 @@ use Spectra\Support\Tracking\PayloadStore;
 class GetPlaygroundGroups
 {
     /** Rows listed. */
-    private const LIMIT = 20;
+    private const int LIMIT = 20;
 
     /** Latest runs read to group them. The metadata that groups them can't be grouped in SQL on every driver. */
-    private const SCAN_LIMIT = 1000;
+    private const int SCAN_LIMIT = 1000;
 
     /**
      * Create a new get playground groups action instance.

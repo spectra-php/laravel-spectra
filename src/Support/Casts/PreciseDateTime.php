@@ -9,6 +9,7 @@ use DateTimeInterface;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
+use Spectra\Support\Value;
 
 /**
  * A date cast that keeps milliseconds.
@@ -34,7 +35,7 @@ class PreciseDateTime implements CastsAttributes
             return null;
         }
 
-        return $value instanceof DateTimeInterface ? Date::instance($value) : Date::parse((string) $value);
+        return $value instanceof DateTimeInterface ? Date::instance($value) : Date::parse(Value::string($value));
     }
 
     /**

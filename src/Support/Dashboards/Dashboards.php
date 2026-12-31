@@ -13,6 +13,7 @@ use Spectra\Enums\DashboardPeriod;
 use Spectra\Enums\DashboardSection;
 use Spectra\Enums\DashboardWidget;
 use Spectra\Models\SpectraDashboard;
+use Spectra\Support\Value;
 
 /**
  * Shared dashboards from code, behind Spectra::dashboard(). It holds the same
@@ -154,7 +155,7 @@ class Dashboards
             throw_if($trackableId !== null, InvalidArgumentException::class, 'Pass a trackable model or a type with an id, not both.');
             throw_if($trackable->getKey() === null, InvalidArgumentException::class, 'A dashboard can only be for a saved trackable.');
 
-            return [$trackable->getMorphClass(), (string) $trackable->getKey()];
+            return [$trackable->getMorphClass(), Value::string($trackable->getKey())];
         }
 
         $class = $this->trackables->classFor($trackable);

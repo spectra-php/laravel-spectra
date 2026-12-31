@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Providers\Scaleway\Streaming;
 
 use Spectra\Providers\Concerns\OpenAiCompatibleStreaming;
+use Spectra\Support\Value;
 
 /**
  * Scaleway streams: OpenAI-style `chat/completions` chunks, plus the
@@ -37,7 +38,7 @@ class ScalewayStreaming extends OpenAiCompatibleStreaming
     public function finishReason(array $data): ?string
     {
         if (in_array($data['type'] ?? null, ['response.completed', 'response.incomplete', 'response.failed'], true)) {
-            $status = $data['response']['status'] ?? null;
+            $status = Value::get($data, 'response', 'status');
 
             return is_string($status) ? $status : null;
         }
@@ -54,7 +55,7 @@ class ScalewayStreaming extends OpenAiCompatibleStreaming
     public function model(array $data): ?array
     {
         if (is_array($data['response'] ?? null)) {
-            return parent::model($data['response']);
+            return parent::model(Value::map($data['response']));
         }
 
         return parent::model($data);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
@@ -19,14 +21,12 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * Evals screen.
  */
 #[AsCommand(name: 'spectra:eval')]
+#[Description('Run an evaluation over its dataset')]
+#[Signature('spectra:eval
+                            {evaluation : The evaluation class, or its name in App\\Evals}
+                            {--limit= : Run only the first N examples}')]
 class EvalCommand extends Command
 {
-    protected $signature = 'spectra:eval
-                            {evaluation : The evaluation class, or its name in App\\Evals}
-                            {--limit= : Run only the first N examples}';
-
-    protected $description = 'Run an evaluation over its dataset';
-
     /**
      * Run the evaluation and print its summary.
      */

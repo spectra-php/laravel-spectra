@@ -14,6 +14,7 @@ use Spectra\Data\AudioMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * ElevenLabs text to speech (`/v1/text-to-speech/{voice_id}` and its
@@ -80,7 +81,7 @@ class TextToSpeechHandler implements ExtractsModelFromRequest, Handler, HasMedia
     {
         $model = $requestData['model_id'] ?? null;
 
-        return filled($model) ? $model : self::DEFAULT_MODEL;
+        return filled($model) ? Value::stringOrNull($model) : self::DEFAULT_MODEL;
     }
 
     /**
@@ -109,7 +110,7 @@ class TextToSpeechHandler implements ExtractsModelFromRequest, Handler, HasMedia
      */
     protected function audioExtension(array $responseData): string
     {
-        $format = $responseData['_request_data']['output_format'] ?? null;
+        $format = Value::get($responseData, '_request_data', 'output_format');
         $codec = is_string($format) ? Str::before($format, '_') : 'mp3';
 
         return in_array($codec, ['pcm', 'wav', 'opus', 'ulaw', 'alaw'], true) ? $codec : 'mp3';

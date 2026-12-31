@@ -19,38 +19,40 @@ use Spectra\Support\Relations\StringKeyedMorphOne;
  * model's key as a string whether it is an integer, a UUID or a ULID.
  *
  * @phpstan-require-extends Model
- *
- * @phpstan-ignore trait.unused
  */
 trait HasAiRelationships
 {
     /**
      * Get the AI requests this model made.
+     *
+     * @return MorphMany<SpectraRequest, $this>
      */
     public function aiRequests(): MorphMany
     {
         $requests = $this->newRelatedInstance(SpectraRequest::class);
-        [$type, $id] = $this->getMorphs('trackable', null, null);
 
-        return new StringKeyedMorphMany($requests->newQuery(), $this, $requests->qualifyColumn($type), $requests->qualifyColumn($id), $this->getKeyName());
+        return new StringKeyedMorphMany($requests->newQuery(), $this, $requests->qualifyColumn('trackable_type'), $requests->qualifyColumn('trackable_id'), $this->getKeyName());
     }
 
     /**
      * Get this model's AI budget, active or not.
+     *
+     * @return MorphOne<SpectraBudget, $this>
      */
     public function aiBudget(): MorphOne
     {
         $budgets = $this->newRelatedInstance(SpectraBudget::class);
-        [$type, $id] = $this->getMorphs('budgetable', null, null);
 
-        return new StringKeyedMorphOne($budgets->newQuery(), $this, $budgets->qualifyColumn($type), $budgets->qualifyColumn($id), $this->getKeyName());
+        return new StringKeyedMorphOne($budgets->newQuery(), $this, $budgets->qualifyColumn('budgetable_type'), $budgets->qualifyColumn('budgetable_id'), $this->getKeyName());
     }
 
     /**
      * Get this model's AI budget when it is active.
+     *
+     * @return MorphOne<SpectraBudget, $this>
      */
     public function activeAiBudget(): MorphOne
     {
-        return $this->aiBudget()->where('is_active', true);
+        return $this->aiBudget()->active();
     }
 }

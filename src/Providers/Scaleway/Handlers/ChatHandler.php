@@ -10,6 +10,7 @@ use Spectra\Providers\Concerns\OpenAiCompatibleChatHandler;
 use Spectra\Providers\Scaleway\Streaming\ScalewayStreaming;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Scaleway Generative APIs chat: `chat/completions` and `responses`, streamed
@@ -47,9 +48,9 @@ class ChatHandler extends OpenAiCompatibleChatHandler
      */
     public function usageFrom(array $data): ?array
     {
-        $usage = $data['usage'] ?? $data['response']['usage'] ?? null;
+        $usage = $data['usage'] ?? Value::get($data, 'response', 'usage');
 
-        return is_array($usage) ? $usage : null;
+        return is_array($usage) ? Value::map($usage) : null;
     }
 
     /**
@@ -67,8 +68,8 @@ class ChatHandler extends OpenAiCompatibleChatHandler
         return new TokenMetrics(
             promptTokens: Payload::int($usage['input_tokens'] ?? null),
             completionTokens: Payload::int($usage['output_tokens'] ?? null),
-            cachedTokens: Payload::int($usage['input_tokens_details']['cached_tokens'] ?? null),
-            reasoningTokens: Payload::int($usage['output_tokens_details']['reasoning_tokens'] ?? null),
+            cachedTokens: Payload::int(Value::get($usage, 'input_tokens_details', 'cached_tokens')),
+            reasoningTokens: Payload::int(Value::get($usage, 'output_tokens_details', 'reasoning_tokens')),
         );
     }
 
@@ -83,7 +84,7 @@ class ChatHandler extends OpenAiCompatibleChatHandler
             $contents = [];
 
             foreach ($response['choices'] as $choice) {
-                $content = data_get($choice, 'message.content') ?? data_get($choice, 'text');
+                $content = Value::stringOrNull(data_get($choice, 'message.content') ?? data_get($choice, 'text'));
 
                 if (filled($content)) {
                     $contents[] = $content;
@@ -102,8 +103,10 @@ class ChatHandler extends OpenAiCompatibleChatHandler
                 $contentItems = data_get($outputItem, 'content');
 
                 foreach (is_array($contentItems) ? $contentItems : [] as $contentItem) {
-                    if (filled($contentItem['text'] ?? null)) {
-                        $texts[] = $contentItem['text'];
+                    $text = Value::stringOrNull(Value::get($contentItem, 'text'));
+
+                    if (filled($text)) {
+                        $texts[] = $text;
                     }
                 }
             }
@@ -123,7 +126,7 @@ class ChatHandler extends OpenAiCompatibleChatHandler
      */
     public function extractFinishReason(array $response): ?string
     {
-        return data_get($response, 'choices.0.finish_reason') ?? $response['status'] ?? null;
+        return Value::stringOrNull(data_get($response, 'choices.0.finish_reason') ?? $response['status'] ?? null);
     }
 
     /**

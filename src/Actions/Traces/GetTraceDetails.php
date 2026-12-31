@@ -16,6 +16,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraSpan;
 use Spectra\Models\SpectraTag;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 
 /**
  * Everything about one trace: its totals, its calls in the order they
@@ -30,10 +31,10 @@ use Spectra\Support\Query\RequestAggregateQuery;
 class GetTraceDetails
 {
     /** Spans the trace screen shows; a trace rarely has more. */
-    private const SPAN_LIMIT = 500;
+    private const int SPAN_LIMIT = 500;
 
     /** ISO 8601 with milliseconds: calls of one trace are often under a second apart. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Create a new get trace details action instance.
@@ -55,14 +56,15 @@ class GetTraceDetails
             return null;
         }
 
-        $requestCount = $totals->request_count;
+        $requestCount = Value::int($totals->request_count);
 
         $spans = $this->getSpans($traceId);
 
         // The timeline starts at the earliest call or span: a request's span starts before its first call.
-        $traceStart = collect([$this->parseDate($totals->first_started_at), $spans->min('started_at')])
+        $earliest = collect([$this->parseDate($totals->first_started_at), $spans->min('started_at')])
             ->filter()
             ->min();
+        $traceStart = $earliest instanceof CarbonInterface ? $earliest : null;
 
         $calls = SpectraRequest::query()
             ->forTrace($traceId)
@@ -116,12 +118,12 @@ class GetTraceDetails
             parent_span_id: $this->findUpstreamParentSpanId($requests, $spanRows),
             origin: $calls->first(fn (SpectraRequest $call) => filled($call->origin))?->origin,
             request_count: $requestCount,
-            failed_count: $totals->failed_count,
+            failed_count: Value::int($totals->failed_count),
             position: $this->getPosition($traceId, $currentRequestId, $requests),
-            total_cost_in_cents: $totals->cost,
-            total_tokens: $totals->tokens,
+            total_cost_in_cents: Value::float($totals->cost),
+            total_tokens: Value::int($totals->tokens),
             started_at: $traceStart?->format(self::ISO_MILLISECONDS),
-            duration_ms: max(0, (int) round($totals->duration_ms)),
+            duration_ms: max(0, (int) round(Value::float($totals->duration_ms))),
             timeline_ms: $this->getTimelineMs($requests, $spanRows),
             truncated: $requestCount > count($requests),
             requests: $requests,
@@ -177,6 +179,8 @@ class GetTraceDetails
             ->whereHas('requests', fn ($requests) => $requests->forTrace($traceId))
             ->orderBy('name')
             ->pluck('name')
+            ->map(fn ($name) => Value::string($name))
+            ->values()
             ->all();
     }
 
@@ -208,7 +212,7 @@ class GetTraceDetails
 
         foreach ([...$spans, ...$requests] as $node) {
             if (filled($node['parent_span_id']) && ! in_array($node['parent_span_id'], $ownSpanIds, true)) {
-                return $node['parent_span_id'];
+                return Value::stringOrNull($node['parent_span_id']);
             }
         }
 
@@ -226,8 +230,8 @@ class GetTraceDetails
     {
         $ends = [
             0,
-            ...Arr::map($requests, fn (array $call) => ($call['offset_ms'] ?? 0) + ($call['latency_ms'] ?? 0)),
-            ...Arr::map($spans, fn (array $span) => ($span['offset_ms'] ?? 0) + $span['duration_ms']),
+            ...Arr::map($requests, fn (array $call) => Value::int($call['offset_ms'] ?? 0) + Value::int($call['latency_ms'] ?? 0)),
+            ...Arr::map($spans, fn (array $span) => Value::int($span['offset_ms'] ?? 0) + Value::int($span['duration_ms'])),
         ];
 
         return max($ends);
@@ -246,7 +250,7 @@ class GetTraceDetails
      */
     private function parseDate(mixed $value): ?CarbonInterface
     {
-        return blank($value) ? null : Date::parse((string) $value);
+        return blank($value) ? null : Date::parse(Value::string($value));
     }
 
     /**

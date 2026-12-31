@@ -13,7 +13,7 @@ use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Tests\Fixtures\FakeCatalogs;
 
 /**
- * Prices come from the bundled catalog. With spectra.costs.pricing_path
+ * Prices come from the bundled catalog. With spectra.costs.catalog.path
  * set, the models in that file replace bundled models with the same id;
  * everything else keeps its bundled price.
  */
@@ -22,8 +22,8 @@ beforeEach(function () {
     $this->path = storage_path('framework/testing/pricing-'.uniqid().'.json');
 
     config([
-        'spectra.costs.pricing_path' => $this->path,
-        'spectra.costs.cache.enabled' => false,
+        'spectra.costs.catalog.path' => $this->path,
+        'spectra.costs.catalog.index_cache' => false,
     ]);
 
     $this->writePricingFile = function (array $providers, ?string $path = null): void {
@@ -57,7 +57,7 @@ afterEach(function () {
 });
 
 it('bills with the bundled catalog alone when no pricing path is set', function () {
-    config(['spectra.costs.pricing_path' => null]);
+    config(['spectra.costs.catalog.path' => null]);
     ($this->writePricingFile)($this->overrides);
 
     $lookup = app(PricingLookup::class);
@@ -86,7 +86,7 @@ it('replaces bundled models with the file and keeps the rest', function () {
 
 it('resolves a relative pricing path from the app root', function () {
     $relative = 'spectra-test/pricing-'.uniqid().'.json';
-    config(['spectra.costs.pricing_path' => $relative]);
+    config(['spectra.costs.catalog.path' => $relative]);
     ($this->writePricingFile)($this->overrides, base_path($relative));
 
     try {
@@ -94,17 +94,6 @@ it('resolves a relative pricing path from the app root', function () {
     } finally {
         File::deleteDirectory(base_path('spectra-test'));
     }
-});
-
-it('reads the 3.x scraped prices keys of a published config when pricing_path is not set', function () {
-    config([
-        'spectra.costs.pricing_path' => null,
-        'spectra.costs.use_scraped_prices' => true,
-        'spectra.costs.scraped_prices_path' => $this->path,
-    ]);
-    ($this->writePricingFile)($this->overrides);
-
-    expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(90);
 });
 
 it('adds providers that have no bundled catalog', function () {
@@ -234,28 +223,45 @@ it('fills the pricing keys into a config published before they existed', functio
         putenv('SPECTRA_PRICING_PATH');
     }
 
-    expect(config('spectra.costs.pricing_path'))->toBe('prices/mine.json')
-        ->and(config('spectra.costs.cache'))->toBe(['enabled' => true, 'store' => null, 'ttl' => 86400])
-        ->and(config('spectra.costs.feeds.models_dev'))->toBe('https://models.dev/api.json');
+    expect(config('spectra.costs.catalog.path'))->toBe('prices/mine.json')
+        ->and(config('spectra.costs.catalog.index_cache'))->toBeTrue()
+        ->and(config('spectra.costs.catalog.ttl'))->toBe(86400);
 });
 
 it('keeps pricing keys the app config already has', function () {
-    config(['spectra.costs.cache' => ['enabled' => false], 'spectra.costs.feeds' => ['litellm' => 'https://mirror.test/prices.json']]);
+    config(['spectra.costs.catalog' => ['index_cache' => false]]);
 
     (new SpectraServiceProvider($this->app))->register();
 
-    expect(config('spectra.costs.cache'))->toBe(['enabled' => false])
-        ->and(config('spectra.costs.feeds'))->toBe(['litellm' => 'https://mirror.test/prices.json']);
+    expect(config('spectra.costs.catalog'))->toBe(['index_cache' => false]);
 });
 
-it('warns once when a published config still maps pricing classes, and prices as usual', function () {
+it('warns once when a published config still sets a pricing key that moved, and prices with the catalog', function (array $config, string $key) {
     PricingCatalog::resetWarnings();
-    config(['spectra.costs.pricing_path' => null, 'spectra.costs.pricing' => ['openai' => 'App\\Pricing\\MyOpenAIPricing']]);
+    config(['spectra.costs.catalog.path' => null, ...$config]);
     Log::spy();
 
     expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(100);
     $this->app->forgetInstance(PricingLookup::class);
     expect(app(PricingLookup::class)->get('openai', 'gpt-y')['input'])->toBe(30);
 
-    Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => Str::contains($message, 'costs.pricing'))->once();
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => Str::contains($message, "`{$key}`") && Str::contains($message, 'costs.catalog'))->once();
+})->with([
+    'its own pricing file' => [['spectra.costs.pricing_path' => 'prices/mine.json'], 'costs.pricing_path'],
+    'the cache store' => [['spectra.costs.cache.store' => 'redis'], 'costs.cache.store'],
+    'the cache turned off' => [['spectra.costs.cache.enabled' => false, 'spectra.costs.catalog.index_cache' => true], 'costs.cache.enabled'],
+]);
+
+it('says nothing about the old keys of a published config that set what the catalog keys set', function () {
+    PricingCatalog::resetWarnings();
+    config([
+        'spectra.costs.pricing_path' => $this->path,
+        'spectra.costs.cache' => ['enabled' => false, 'store' => 'array', 'ttl' => 86400],
+        'spectra.costs.catalog.store' => 'array',
+    ]);
+    ($this->writePricingFile)($this->overrides);
+    Log::spy();
+
+    expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(90);
+    Log::shouldNotHaveReceived('warning');
 });

@@ -42,7 +42,7 @@ trait MeasuresJobLatency
             return (int) round(Payload::float($value) * 1000);
         }
 
-        if (blank($value)) {
+        if (! is_string($value) || blank($value)) {
             return null;
         }
 

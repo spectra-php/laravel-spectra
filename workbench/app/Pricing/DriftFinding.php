@@ -10,9 +10,9 @@ namespace Workbench\App\Pricing;
  */
 final class DriftFinding
 {
-    public const PRICE = 'price';
+    public const string PRICE = 'price';
 
-    public const MISSING = 'missing';
+    public const string MISSING = 'missing';
 
     private function __construct(
         public readonly string $kind,

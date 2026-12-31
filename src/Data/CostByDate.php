@@ -6,6 +6,7 @@ namespace Spectra\Data;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * One day's cost on a cost-per-day chart, in cents over successful requests.
@@ -29,8 +30,8 @@ readonly class CostByDate extends DataTransferObject
     public static function fromCollection(Collection $items): Collection
     {
         return $items->map(fn (SpectraRequest $item) => new self(
-            date: $item->date,
-            cost: $item->cost,
+            date: Value::string($item->date),
+            cost: Value::float($item->cost),
         ));
     }
 }

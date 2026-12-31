@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Spectra\Support\Tracking;
 
 use GuzzleHttp\Promise\PromiseInterface;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
@@ -19,6 +18,7 @@ use Spectra\Contracts\SkipsResponse;
 use Spectra\Providers\Provider;
 use Spectra\Spectra;
 use Spectra\Support\ProviderRegistry;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -82,7 +82,7 @@ class GuzzleMiddleware
     ): callable {
         $middleware = new self($provider, $defaultModel, $options, $manual);
 
-        return fn (callable $handler) => fn (RequestInterface $request, array $requestOptions) => $middleware($handler, $request, $requestOptions);
+        return fn (callable $handler) => fn (RequestInterface $request, array $requestOptions) => $middleware($handler, $request, Value::map($requestOptions));
     }
 
     /**
@@ -96,6 +96,7 @@ class GuzzleMiddleware
     /**
      * Track the AI request through the handler, never letting a tracking failure reach the app.
      *
+     * @param  callable(RequestInterface, array<string, mixed>): PromiseInterface  $handler
      * @param  array<string, mixed>  $options
      */
     public function __invoke(callable $handler, RequestInterface $request, array $options): PromiseInterface
@@ -191,7 +192,17 @@ class GuzzleMiddleware
     {
         parse_str($request->getUri()->getQuery(), $query);
 
-        return Arr::where(Arr::only($query, ['output_format']), fn (mixed $value) => is_string($value));
+        $options = [];
+
+        foreach (['output_format'] as $name) {
+            $value = $query[$name] ?? null;
+
+            if (is_string($value)) {
+                $options[$name] = $value;
+            }
+        }
+
+        return $options;
     }
 
     /**
@@ -330,7 +341,7 @@ class GuzzleMiddleware
                 $decoded = null;
             }
 
-            $body = is_array($decoded) ? $decoded : [];
+            $body = Value::map($decoded);
         }
 
         // A body of an unexpected shape must still be recorded, so these reads
@@ -442,7 +453,21 @@ class GuzzleMiddleware
             $job = Crypt::decrypt($job['encrypted']);
         }
 
-        return is_array($job) ? $job : [];
+        if (! is_array($job)) {
+            return [];
+        }
+
+        $remembered = [];
+
+        if (is_string($job['model'] ?? null)) {
+            $remembered['model'] = $job['model'];
+        }
+
+        if (is_array($job['request'] ?? null)) {
+            $remembered['request'] = Value::map($job['request']);
+        }
+
+        return $remembered;
     }
 
     /**
@@ -480,8 +505,8 @@ class GuzzleMiddleware
     /**
      * Get the message field of a JSON error body.
      *
-     * A message of another type fails the return type, and errorMessage()
-     * falls back to the raw body.
+     * A message of another type gives null, and errorMessage() falls back
+     * to the raw body.
      */
     protected static function providerErrorMessage(string $body): ?string
     {
@@ -500,7 +525,7 @@ class GuzzleMiddleware
             ? ($error['message'] ?? $error['detail'] ?? $decoded['message'] ?? $decoded['detail'] ?? null)
             : $error;
 
-        return filled($message) ? $message : null;
+        return filled($message) && is_string($message) ? $message : null;
     }
 
     /**

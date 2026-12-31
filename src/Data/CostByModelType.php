@@ -7,6 +7,7 @@ namespace Spectra\Data;
 use Illuminate\Support\Collection;
 use Spectra\Enums\ModelType;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * One row of the costs screen's per-model-type table: requests (failures
@@ -40,13 +41,13 @@ readonly class CostByModelType extends DataTransferObject
         return $items->map(fn (SpectraRequest $item) => new self(
             model_type: $item->model_type ?? 'unknown',
             label: ModelType::labelFor($item->model_type),
-            requests: $item->requests,
-            tokens: $item->tokens_sum,
-            images: $item->images_sum,
-            videos: $item->videos_sum,
-            input_characters: $item->input_characters_sum,
-            duration_seconds: $item->duration_seconds_sum,
-            cost: $item->cost,
+            requests: Value::int($item->requests),
+            tokens: Value::int($item->tokens_sum),
+            images: Value::int($item->images_sum),
+            videos: Value::int($item->videos_sum),
+            input_characters: Value::int($item->input_characters_sum),
+            duration_seconds: Value::float($item->duration_seconds_sum),
+            cost: Value::float($item->cost),
         ));
     }
 }

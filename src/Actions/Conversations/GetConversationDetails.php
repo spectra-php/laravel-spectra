@@ -17,6 +17,7 @@ use Spectra\Models\SpectraTag;
 use Spectra\Support\MessageTextExtractor;
 use Spectra\Support\Query\RequestAggregateQuery;
 use Spectra\Support\Tracking\PayloadStore;
+use Spectra\Support\Value;
 
 /**
  * A conversation as the transcript screen shows it: its calls grouped into
@@ -32,7 +33,7 @@ use Spectra\Support\Tracking\PayloadStore;
 class GetConversationDetails
 {
     /** ISO 8601 with milliseconds, as the screen reads it. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Create a new get conversation details action instance.
@@ -72,11 +73,11 @@ class GetConversationDetails
 
         return new ConversationDetailsResponse(
             conversation_id: $conversationId,
-            request_count: $totals->request_count,
-            turn_count: $totals->turn_count,
-            failed_count: $totals->failed_count,
-            total_cost_in_cents: $totals->cost,
-            total_tokens: $totals->tokens,
+            request_count: Value::int($totals->request_count),
+            turn_count: Value::int($totals->turn_count),
+            failed_count: Value::int($totals->failed_count),
+            total_cost_in_cents: Value::float($totals->cost),
+            total_tokens: Value::int($totals->tokens),
             started_at: $this->format($totals->first_started_at),
             last_activity_at: $this->format($totals->last_started_at),
             truncated: $totals->request_count > $calls->count(),
@@ -85,9 +86,11 @@ class GetConversationDetails
             turns: $this->buildTurns($calls),
             models: ($this->buildModelBreakdown)(RequestAggregateQuery::make()->forConversation($conversationId)),
             tags: SpectraTag::query()
-                ->whereHas('requests', fn ($requests) => $requests->where('conversation_id', $conversationId))
+                ->whereRelation('requests', 'conversation_id', $conversationId)
                 ->orderBy('name')
                 ->pluck('name')
+                ->map(fn ($name) => Value::string($name))
+                ->values()
                 ->all(),
             trackable: ($this->resolveSoleTrackable)(RequestAggregateQuery::make()->forConversation($conversationId)),
             scores: ($this->getScores)(conversationId: $conversationId),
@@ -108,7 +111,7 @@ class GetConversationDetails
             ->groupBy(fn (SpectraRequest $call) => $call->conversation_turn === null ? "call:{$call->id}" : "turn:{$call->conversation_turn}")
             ->map(function (Collection $turnCalls) use (&$runningCost) {
                 /** @var Collection<int, SpectraRequest> $turnCalls */
-                $cost = (float) $turnCalls->filter(fn (SpectraRequest $call) => $call->isSuccessful())->sum('total_cost_in_cents');
+                $cost = Value::float($turnCalls->filter(fn (SpectraRequest $call) => $call->isSuccessful())->sum('total_cost_in_cents'));
                 $runningCost += $cost;
 
                 /** @var SpectraRequest $first */
@@ -197,12 +200,12 @@ class GetConversationDetails
     {
         $formats = [
             // OpenAI Chat Completions and the APIs that copy it (Mistral, Groq, xAI, OpenRouter, Cohere v2).
-            $request['response_format']['type'] ?? null,
+            Value::get($request, 'response_format', 'type'),
             // OpenAI Responses.
-            $request['text']['format']['type'] ?? null,
+            Value::get($request, 'text', 'format', 'type'),
             // Anthropic structured outputs, the beta and the current field.
-            $request['output_format']['type'] ?? null,
-            $request['output_config']['format']['type'] ?? null,
+            Value::get($request, 'output_format', 'type'),
+            Value::get($request, 'output_config', 'format', 'type'),
         ];
 
         foreach ($formats as $format) {
@@ -275,6 +278,6 @@ class GetConversationDetails
      */
     private function format(mixed $value): ?string
     {
-        return blank($value) ? null : Date::parse((string) $value)->format(self::ISO_MILLISECONDS);
+        return blank($value) ? null : Date::parse(Value::string($value))->format(self::ISO_MILLISECONDS);
     }
 }

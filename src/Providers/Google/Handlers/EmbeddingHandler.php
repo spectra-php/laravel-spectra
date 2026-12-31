@@ -14,6 +14,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Providers\Google\ExtractsModelFromGoogleEndpoint;
 use Spectra\Providers\Google\GoogleTokenCounter;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Gemini embeddings (`embedContent`, `batchEmbedContents`). The response has
@@ -60,7 +61,7 @@ class EmbeddingHandler implements ExtractsModelFromRequest, Handler, MatchesResp
     {
         // The embedContent response does not include usageMetadata.
         // When available (future-proofing), use it; otherwise call countTokens API.
-        $promptTokens = Payload::int($responseData['usageMetadata']['promptTokenCount'] ?? null);
+        $promptTokens = Payload::int(Value::get($responseData, 'usageMetadata', 'promptTokenCount'));
 
         if ($promptTokens === 0) {
             $promptTokens = $this->countTokensViaApi($requestData) ?? 0;
@@ -84,22 +85,24 @@ class EmbeddingHandler implements ExtractsModelFromRequest, Handler, MatchesResp
      */
     protected function countTokensViaApi(array $requestData): ?int
     {
-        $model = $requestData['_spectra_model'] ?? null;
+        $model = Value::stringOrNull($requestData['_spectra_model'] ?? null);
 
         if (blank($model)) {
             return null;
         }
 
         // Single embedContent: { "content": { "parts": [...] } }
-        if (isset($requestData['content']['parts'])) {
-            return $this->tokenCounter->count($model, $requestData['content']['parts']);
+        $parts = Value::get($requestData, 'content', 'parts');
+
+        if (is_array($parts)) {
+            return $this->tokenCounter->count($model, $parts);
         }
 
         // batchEmbedContents: { "requests": [{ "content": { "parts": [...] } }] }
         if (is_array($requestData['requests'] ?? null)) {
             $batchParts = [];
             foreach ($requestData['requests'] as $request) {
-                $batchParts[] = $request['content']['parts'] ?? [];
+                $batchParts[] = Value::array(Value::get($request, 'content', 'parts'));
             }
 
             return $this->tokenCounter->countBatch($model, $batchParts);
@@ -115,7 +118,7 @@ class EmbeddingHandler implements ExtractsModelFromRequest, Handler, MatchesResp
      */
     public function extractResponse(array $response): ?string
     {
-        $values = $response['embedding']['values'] ?? null;
+        $values = Value::get($response, 'embedding', 'values');
 
         // A stored response has its vectors stripped unless `store_embeddings` is on.
         if (is_array($values)) {
@@ -140,6 +143,6 @@ class EmbeddingHandler implements ExtractsModelFromRequest, Handler, MatchesResp
      */
     public function matchesResponse(array $data): bool
     {
-        return isset($data['embedding']['values']) || isset($data['embeddings']);
+        return Value::get($data, 'embedding', 'values') !== null || isset($data['embeddings']);
     }
 }

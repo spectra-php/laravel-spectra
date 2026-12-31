@@ -7,9 +7,10 @@ declare(strict_types=1);
  * in, whose data they see (only the saved dashboard and the logged-in viewer
  * decide that, never the request), and what a response may never contain.
  */
-
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\QueryExecuted;
@@ -29,16 +30,15 @@ use Spectra\Models\SpectraDashboard;
 use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraScore;
 use Spectra\Models\SpectraSpan;
+use Spectra\SpectraServiceProvider;
 use Spectra\Support\DashboardAssets;
 use Workbench\App\Models\User;
 
 /** A trackable that isn't the logged-in user, with an id that can collide with a user's. */
+#[Unguarded]
+#[Table(name: 'users')]
 class DashboardTeam extends Model
 {
-    protected $table = 'users';
-
-    protected $guarded = [];
-
     public function getMorphClass(): string
     {
         return 'team';
@@ -104,6 +104,20 @@ describe('who gets in', function () {
 
         $response->assertOk();
         expect(dashboardWidgetData($response, 'stats')['total_requests'])->toBe(1);
+    });
+
+    it('shows the trackable its dashboard on the domain Spectra\'s own dashboard is served on', function () {
+        // Laravel 13 tries a route with a domain first, so the admin page's catch-all must leave these paths alone.
+        config()->set('spectra.dashboard.domain', 'spectra.example.test');
+        app()->register(SpectraServiceProvider::class, force: true);
+        $user = dashboardViewer();
+        $dashboard = dashboardFor($user);
+        dashboardCall($user);
+
+        $this->actingAs($user);
+
+        $this->get("http://spectra.example.test/spectra/dashboards/{$dashboard->id}")->assertOk()->assertViewIs('spectra::viewer');
+        expect(dashboardWidgetData($this->getJson("http://spectra.example.test/spectra/dashboards/{$dashboard->id}/data"), 'stats')['total_requests'])->toBe(1);
     });
 
     it('refuses a logged-in user the dashboard is not for', function () {
@@ -235,9 +249,9 @@ describe('whose data', function () {
         $team = (new DashboardTeam)->forceFill(['id' => 900, 'name' => 'Acme']);
         dashboardCall($team);
 
-        $this->app->bind(DashboardTrackableResolver::class, fn () => new class($team) implements DashboardTrackableResolver
+        $this->app->bind(DashboardTrackableResolver::class, fn () => new readonly class($team) implements DashboardTrackableResolver
         {
-            public function __construct(private readonly Model $team) {}
+            public function __construct(private Model $team) {}
 
             public function resolve(Authenticatable $viewer, string $type, string $id): Model
             {
@@ -257,9 +271,9 @@ describe('whose data', function () {
         $intended = (new DashboardTeam)->forceFill(['id' => 900]);
         $wrong = (new DashboardTeam)->forceFill(['id' => 901]);
 
-        $this->app->bind(DashboardTrackableResolver::class, fn () => new class($wrong) implements DashboardTrackableResolver
+        $this->app->bind(DashboardTrackableResolver::class, fn () => new readonly class($wrong) implements DashboardTrackableResolver
         {
-            public function __construct(private readonly Model $wrong) {}
+            public function __construct(private Model $wrong) {}
 
             public function resolve(Authenticatable $viewer, string $type, string $id): Model
             {

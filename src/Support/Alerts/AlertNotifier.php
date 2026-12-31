@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Spectra\Mail\AlertMail;
+use Spectra\Support\Value;
 
 /**
  * Sends a firing or resolved alert to the channels in `spectra.alerts.notify`:
@@ -24,7 +25,7 @@ class AlertNotifier
     public function send(AlertRule $rule, ?float $value, bool $resolved): void
     {
         // The route knows the dashboard's own domain; it isn't there when the dashboard is off.
-        $dashboardUrl = Route::has('spectra.dashboard') ? route('spectra.dashboard') : url()->to(config('spectra.dashboard.path', 'spectra'));
+        $dashboardUrl = Route::has('spectra.dashboard') ? route('spectra.dashboard') : url()->to(Value::string(config('spectra.dashboard.path', 'spectra')));
 
         $recipients = $this->recipients(config('spectra.alerts.notify.mail'));
 
@@ -32,11 +33,11 @@ class AlertNotifier
             rescue(fn () => Mail::to($recipients)->send(new AlertMail($rule, $value, $resolved, $dashboardUrl)));
         }
 
-        if (filled($slack = config('spectra.alerts.notify.slack_webhook_url'))) {
+        if (filled($slack = Value::stringOrNull(config('spectra.alerts.notify.slack_webhook_url')))) {
             rescue(fn () => Http::timeout(10)->post($slack, ['text' => $this->text($rule, $value, $resolved, $dashboardUrl)])->throw());
         }
 
-        if (filled($webhook = config('spectra.alerts.notify.webhook_url'))) {
+        if (filled($webhook = Value::stringOrNull(config('spectra.alerts.notify.webhook_url')))) {
             rescue(fn () => Http::timeout(10)->post($webhook, [
                 'alert' => $rule->name,
                 'status' => $resolved ? 'resolved' : 'firing',

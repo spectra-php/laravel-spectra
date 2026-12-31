@@ -6,6 +6,7 @@ namespace Spectra\Data;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * One provider's cost on the costs screen, in cents over successful requests.
@@ -30,7 +31,7 @@ readonly class CostByProvider extends DataTransferObject
     {
         return $items->map(fn (SpectraRequest $item) => new self(
             provider: $item->provider,
-            cost: $item->cost,
+            cost: Value::float($item->cost),
         ));
     }
 }

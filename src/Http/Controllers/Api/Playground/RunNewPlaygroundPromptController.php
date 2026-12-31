@@ -11,6 +11,7 @@ use Spectra\Data\Responses\PlaygroundRunResponse;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Support\Playground\PlaygroundAccess;
 use Spectra\Support\Playground\PlaygroundClient;
+use Spectra\Support\Value;
 
 /**
  * POST /api/playground/run: send a new prompt to the chat endpoint of a built-in
@@ -36,16 +37,17 @@ class RunNewPlaygroundPromptController extends BaseApiController
             'session' => ['nullable', 'uuid'],
         ]);
 
-        $body = json_decode($input['body'], true, 512, JSON_THROW_ON_ERROR);
+        $body = json_decode(Value::string($input['body']), true, 512, JSON_THROW_ON_ERROR);
 
         if (! is_array($body) || array_is_list($body)) {
             throw ValidationException::withMessages(['body' => 'The body must be a JSON object.']);
         }
 
-        $reason = $client->missingKeyReason($input['provider']);
+        $provider = Value::string($input['provider']);
+        $reason = $client->missingKeyReason($provider);
 
         abort_if($reason !== null, 422, (string) $reason);
 
-        return $client->run($input['provider'], $client->newPromptEndpoint($input['provider']), $input['model'], $body, sessionId: $input['session'] ?? null);
+        return $client->run($provider, $client->newPromptEndpoint($provider), Value::string($input['model']), Value::map($body), sessionId: Value::stringOrNull($input['session'] ?? null));
     }
 }

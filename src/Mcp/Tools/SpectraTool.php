@@ -6,7 +6,6 @@ namespace Spectra\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\Request as HttpRequest;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -14,6 +13,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Tool;
 use Spectra\Enums\DashboardPeriod;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 
 /**
  * What every Spectra MCP tool shares: the `viewSpectra` gate, the period
@@ -73,7 +73,7 @@ abstract class SpectraTool extends Tool
      */
     protected function periods(): array
     {
-        return [...Arr::pluck(DashboardPeriod::cases(), 'value'), 'all'];
+        return [...array_map(fn (DashboardPeriod $period): string => $period->value, DashboardPeriod::cases()), 'all'];
     }
 
     /**
@@ -104,7 +104,7 @@ abstract class SpectraTool extends Tool
         return [
             'start' => $dateRange->start?->toDateString(),
             'end' => ($dateRange->end ?? now())->toDateString(),
-            'timezone' => (string) config('app.timezone', 'UTC'),
+            'timezone' => Value::string(config('app.timezone', 'UTC')),
         ];
     }
 
@@ -123,7 +123,7 @@ abstract class SpectraTool extends Tool
      */
     protected function formatCost(float $cents): string
     {
-        $symbol = (string) config('spectra.costs.currency_symbol', '$');
+        $symbol = Value::string(config('spectra.costs.currency_symbol', '$'));
         $amount = $cents / 100;
 
         if ($amount > 0 && $amount < 0.0001) {

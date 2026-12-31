@@ -17,11 +17,16 @@ return new class extends Migration
     {
         $schema = Schema::connection($this->getConnection());
 
-        if ($schema->hasTable('spectra_requests')) {
-            return;
-        }
+        // Each table on its own: a dedicated Spectra database keeps its tables
+        // through the app's migrate:fresh, and MySQL keeps the ones a failed
+        // run had created, so any of them may be there already.
+        $create = function (string $table, Closure $blueprint) use ($schema): void {
+            if (! $schema->hasTable($table)) {
+                $schema->create($table, $blueprint);
+            }
+        };
 
-        $schema->create('spectra_requests', function (Blueprint $table) {
+        $create('spectra_requests', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('batch_id')->nullable();
             $table->uuid('trace_id')->nullable();
@@ -82,7 +87,7 @@ return new class extends Migration
             $table->index(['trackable_type', 'trackable_id', 'created_at'], 'spectra_requests_trackable_created_index');
         });
 
-        $schema->create('spectra_budgets', function (Blueprint $table) {
+        $create('spectra_budgets', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuidMorphs('budgetable');
             $table->string('name')->nullable();
@@ -115,7 +120,7 @@ return new class extends Migration
             $table->index(['budgetable_type', 'budgetable_id', 'is_active']);
         });
 
-        $schema->create('spectra_daily_stats', function (Blueprint $table) {
+        $create('spectra_daily_stats', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->date('date');
 
@@ -152,12 +157,12 @@ return new class extends Migration
             $table->index(['trackable_type', 'trackable_id', 'date'], 'spectra_daily_stats_trackable_date');
         });
 
-        $schema->create('spectra_tags', function (Blueprint $table) {
+        $create('spectra_tags', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('name')->unique();
         });
 
-        $schema->create('spectra_requests_tags', function (Blueprint $table) {
+        $create('spectra_requests_tags', function (Blueprint $table) {
             $table->uuid('request_id');
             $table->uuid('tag_id');
 

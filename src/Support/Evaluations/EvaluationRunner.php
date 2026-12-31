@@ -218,7 +218,7 @@ class EvaluationRunner
      * the count per category.
      *
      * @param  Collection<int, SpectraEvalResult>  $results
-     * @return array<string, array{type: string, count: int, average: float|null, labels?: array<string, int>}>
+     * @return array<string, array{type: string, count: int, average: float|null, labels?: array<array-key, int>}> A label that is a number is an integer key.
      */
     protected function summary(Collection $results): array
     {

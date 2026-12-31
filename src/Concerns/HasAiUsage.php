@@ -12,8 +12,6 @@ use Illuminate\Database\Eloquent\Model;
  * opts in with a single `use HasAiUsage;`.
  *
  * @phpstan-require-extends Model
- *
- * @phpstan-ignore trait.unused
  */
 trait HasAiUsage
 {

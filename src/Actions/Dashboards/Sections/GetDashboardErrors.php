@@ -11,6 +11,7 @@ use Spectra\Data\Responses\DashboardErrorsResponse;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -22,13 +23,13 @@ use stdClass;
 class GetDashboardErrors
 {
     /** Groups listed. */
-    private const LIMIT = 50;
+    private const int LIMIT = 50;
 
     /** Models listed per group. */
-    private const MODELS = 3;
+    private const int MODELS = 3;
 
     /** Days in each group's trend. */
-    private const TREND_DAYS = 14;
+    private const int TREND_DAYS = 14;
 
     /**
      * Get the trackable's failure totals and groups in the date range.
@@ -41,8 +42,8 @@ class GetDashboardErrors
             ->selectRaw(DashboardScope::FAILED_SQL.' as failed')
             ->first();
 
-        $requests = (int) $totals->requests;
-        $failed = (int) $totals->failed;
+        $requests = Value::int($totals->requests);
+        $failed = Value::int($totals->failed);
 
         return new DashboardErrorsResponse(
             request_count: $requests,
@@ -69,11 +70,11 @@ class GetDashboardErrors
             ->limit(self::LIMIT)
             ->get();
 
-        $trends = $this->trends($failures, $dateRange, $rows->map(fn (stdClass $row) => (string) $row->error_fingerprint)->all());
+        $trends = $this->trends($failures, $dateRange, $rows->map(fn (stdClass $row) => Value::string($row->error_fingerprint))->all());
 
         return $rows
             ->map(function (stdClass $row) use ($failures, $trends, $failed, $showMessages): array {
-                $fingerprint = (string) $row->error_fingerprint;
+                $fingerprint = Value::string($row->error_fingerprint);
                 $inGroup = fn (): Builder => $failures()->where('error_fingerprint', $fingerprint);
 
                 /** @var SpectraRequest $latest */
@@ -89,8 +90,8 @@ class GetDashboardErrors
                     'status_code' => $latest->status_code,
                     'error_type' => $showMessages ? $latest->error_type : null,
                     'message' => $showMessages ? $latest->error_message : null,
-                    'failure_count' => (int) $row->failures,
-                    'share' => $failed > 0 ? round((int) $row->failures / $failed, 4) : 0.0,
+                    'failure_count' => Value::int($row->failures),
+                    'share' => $failed > 0 ? round(Value::int($row->failures) / $failed, 4) : 0.0,
                     'models' => $inGroup()->toBase()
                         ->select('model')
                         ->selectRaw('COUNT(*) as failures')
@@ -98,10 +99,10 @@ class GetDashboardErrors
                         ->orderByDesc('failures')
                         ->limit(self::MODELS)
                         ->get()
-                        ->map(fn (stdClass $model) => ['model' => (string) $model->model, 'count' => (int) $model->failures])
+                        ->map(fn (stdClass $model) => ['model' => Value::string($model->model), 'count' => Value::int($model->failures)])
                         ->all(),
-                    'first_seen_at' => Date::parse((string) $row->first_seen_at)->toIso8601String(),
-                    'last_seen_at' => Date::parse((string) $row->last_seen_at)->toIso8601String(),
+                    'first_seen_at' => Date::parse(Value::string($row->first_seen_at))->toIso8601String(),
+                    'last_seen_at' => Date::parse(Value::string($row->last_seen_at))->toIso8601String(),
                     'trend' => $trends[$fingerprint],
                 ];
             })
@@ -133,7 +134,7 @@ class GetDashboardErrors
             ->selectRaw('DATE(created_at) as day, COUNT(*) as failures')
             ->groupBy('error_fingerprint', 'day')
             ->get()
-            ->mapWithKeys(fn (stdClass $row) => ["{$row->error_fingerprint}|".Date::parse((string) $row->day)->toDateString() => (int) $row->failures]);
+            ->mapWithKeys(fn (stdClass $row) => [Value::string($row->error_fingerprint).'|'.Date::parse(Value::string($row->day))->toDateString() => Value::int($row->failures)]);
 
         return collect($fingerprints)
             ->mapWithKeys(fn (string $fingerprint) => [$fingerprint => $days->map(fn (string $day) => $counts->get("{$fingerprint}|{$day}", 0))->all()])

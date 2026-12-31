@@ -9,23 +9,24 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Spectra\Actions\Stats\GetOverviewStats;
 use Spectra\Actions\Stats\GetTopModels;
 use Spectra\Actions\Stats\GetUnpricedRequests;
+use Spectra\Support\Value;
 
 /**
  * The period at a glance, as the dashboard's overview shows it: calls,
  * tokens, cost, latency, the most used models and the models without a price.
  */
+#[Name('get-overview')]
 #[Description('Get a period at a glance: the number of AI calls, tokens, cost and average latency, the most used models, and the models that have no price (their calls are recorded at 0).')]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetOverviewTool extends SpectraTool
 {
-    protected string $name = 'get-overview';
-
     /**
      * Get the tool's inputs.
      *
@@ -48,12 +49,12 @@ class GetOverviewTool extends SpectraTool
         $request->validate($this->periodRules());
 
         $dateRange = $this->dateRange($request);
-        $layout = (string) config('spectra.dashboard.layout', 'full');
+        $layout = Value::string(config('spectra.dashboard.layout', 'full'));
         $stats = $getOverviewStats($dateRange, $layout);
 
         return Response::structured([
             'range' => $this->describeRange($dateRange),
-            'currency' => (string) config('spectra.costs.currency', 'USD'),
+            'currency' => Value::string(config('spectra.costs.currency', 'USD')),
             ...$stats->toArray(),
             'total_cost' => $this->cost($stats->total_cost_in_cents),
             'top_models' => $getTopModels($dateRange, $layout)->toArray(),

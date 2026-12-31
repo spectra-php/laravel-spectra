@@ -7,6 +7,7 @@ namespace Spectra\Jobs;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Attributes\UniqueFor;
 use Spectra\Actions\Maintenance\RecalculateCosts;
 use Spectra\Support\Maintenance\MaintenanceHistory;
 use Throwable;
@@ -16,14 +17,10 @@ use Throwable;
  * request, as started from the dashboard's Prices card when Spectra's queue
  * is on. It writes the database only. Only one is queued at a time.
  */
+#[UniqueFor(3600)]
 class RecalculateCostsJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
-
-    /**
-     * How long, in seconds, a second recalculation can't be queued while this one is.
-     */
-    public int $uniqueFor = 3600;
 
     /**
      * Recalculate the stored requests' costs.

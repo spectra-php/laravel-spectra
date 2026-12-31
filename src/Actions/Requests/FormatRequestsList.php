@@ -29,6 +29,6 @@ class FormatRequestsList
             $row['tags'] = $item->tags->pluck('name')->toArray();
 
             return $row;
-        })->toArray();
+        })->all();
     }
 }

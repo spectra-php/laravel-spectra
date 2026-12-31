@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Query;
 
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Facades\Schema;
 use Spectra\Models\SpectraDailyStat;
 use Spectra\Support\DateRange;
@@ -17,6 +18,7 @@ use Spectra\Support\DateRange;
  * row holds one calendar day, so a range that starts or ends mid-day has to
  * read the requests themselves.
  */
+#[Singleton]
 class RollupSchema
 {
     /**

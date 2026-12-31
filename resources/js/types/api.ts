@@ -995,6 +995,15 @@ export interface PricingFileSummary {
 
 export interface PricingStatusResponse {
     bundled: PricingFileSummary;
+    remote: {
+        url: string;
+        cached: boolean;
+        used: boolean;
+        generated_at: string | null;
+        fetched_at: string | null;
+        models: number;
+        error: string | null;
+    } | null;
     file: PricingFileSummary | null;
     cache: {
         enabled: boolean;

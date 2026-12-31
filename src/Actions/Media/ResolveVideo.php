@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Spectra\Enums\ModelType;
 use Spectra\Exceptions\MediaUnavailableException;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -49,7 +50,7 @@ class ResolveVideo
 
         // OpenAI Sora: stream from API
         if ($request->provider === 'openai') {
-            $videoId = $request->response['id'] ?? null;
+            $videoId = Value::stringOrNull($request->response['id'] ?? null);
             throw_unless(filled($videoId), MediaUnavailableException::class);
 
             return ($this->streamOpenAiVideo)($videoId);
@@ -63,13 +64,9 @@ class ResolveVideo
      */
     private function streamFromStorage(string $path, string $requestId): StreamedResponse
     {
-        $disk = config('spectra.storage.media.disk', 'local');
+        $disk = Value::stringOrNull(config('spectra.storage.media.disk', 'local'));
 
         throw_unless(Storage::disk($disk)->exists($path), MediaUnavailableException::class);
-
-        $stream = Storage::disk($disk)->readStream($path);
-
-        throw_if($stream === null, MediaUnavailableException::class);
 
         // Handlers store videos under their real extension (mp4, webm, mov, …).
         $extension = Str::lower(pathinfo($path, PATHINFO_EXTENSION)) ?: 'mp4';
@@ -80,12 +77,6 @@ class ResolveVideo
             default => 'video/mp4',
         };
 
-        return response()->stream(function () use ($stream) {
-            fpassthru($stream);
-            fclose($stream);
-        }, 200, [
-            'Content-Type' => $mimeType,
-            'Content-Disposition' => "attachment; filename=\"{$requestId}.{$extension}\"",
-        ]);
+        return Storage::disk($disk)->download($path, "{$requestId}.{$extension}", ['Content-Type' => $mimeType]);
     }
 }

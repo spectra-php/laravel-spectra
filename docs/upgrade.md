@@ -1,6 +1,109 @@
 # Upgrade Guide
 
-What to do when you move to a new major version of Spectra. The newest version comes first. If you skip a version, start at the section for the version you are on and work up the page: an app on 2.x follows [From 2.x to 3.0](#from-2x-to-3), then [From 3.x to 4.0](#from-3x-to-4).
+What to do when you move to a new major version of Spectra. The newest version comes first. If you skip a version, start at the section for the version you are on and work up the page: an app on 3.x follows [From 3.x to 4.0](#from-3x-to-4), then [From 4.x to 5.0](#from-4x-to-5).
+
+<a name="from-4x-to-5"></a>
+## From 4.x to 5.0 {#from-4x-to-5}
+
+Spectra 5.0 reads its prices from GitHub once a day, needs Laravel 13.5 and PHP 8.3, and has a much shorter config file. There is no migration, and most apps only need to update the package. Read the rest of this section if your servers can't reach GitHub, if your published `config/spectra.php` sets pricing keys, if a script runs `spectra:pricing-sync`, or if you extend one of Spectra's models or commands.
+
+**Quick checklist:**
+
+1. [Move your app to Laravel 13.5 or newer and PHP 8.3](#v5-requirements) first.
+2. Decide whether your servers may [download prices from GitHub](#v5-latest-prices). It is on by default.
+3. If your published config sets pricing keys, [move them to `costs.catalog`](#v5-config).
+4. If a script or the scheduler runs `spectra:pricing-sync` or `spectra:pricing-scrape`, [remove it](#v5-sync).
+5. If you extend a Spectra model or command, [check your subclass](#v5-attributes).
+
+<a name="v5-requirements"></a>
+### Requirements {#v5-requirements}
+
+5.0 needs **PHP 8.3 or newer** and **Laravel 13.5 or newer**. Laravel 12 and PHP 8.2 are no longer supported. Upgrade your app first, then Spectra:
+
+```shell
+composer require spectra-php/laravel-spectra:^5.0
+```
+
+<a name="v5-latest-prices"></a>
+### Prices Come from GitHub {#v5-latest-prices}
+
+Until 4.x, prices reached you with a package update. In 5.0, Spectra downloads [the latest reviewed catalog](/pricing#latest-prices) from its repository on GitHub and keeps it in your cache for 24 hours. A price change reaches your app within about a day of its review, and no release is made for it.
+
+This is on as soon as you update, also under an older published config. What to check:
+
+- **Your servers call `raw.githubusercontent.com` once a day.** The download runs after a response is sent, so no request waits for it, and nothing about your app is sent. If your servers can't or shouldn't make that call, set `SPECTRA_PRICING_URL=` in your `.env` file. Spectra then bills with the catalog bundled with the package, and you get new prices with `composer update`. You can also point the variable at a copy you host.
+- **The copy needs a cache store that outlives a request.** With the `array` or `null` store nothing is downloaded. Name another store with `SPECTRA_PRICING_CACHE_STORE`.
+- **GitHub being down never stops tracking.** Spectra bills with the last copy it has, or with the bundled catalog, and logs a warning.
+
+The Maintenance screen's Prices card shows when the prices were last checked. To download them now, for example in a deploy script that clears the cache, run [`spectra:pricing-fetch`](/commands#spectra-pricing-fetch).
+
+<a name="v5-config"></a>
+### The Pricing Keys Moved to `costs.catalog` {#v5-config}
+
+The pricing settings are now one block:
+
+| 4.x | 5.0 | Env variable (unchanged) |
+| --- | --- | --- |
+| `costs.pricing_path` | `costs.catalog.path` | `SPECTRA_PRICING_PATH` |
+| `costs.cache.store` | `costs.catalog.store` | `SPECTRA_PRICING_CACHE_STORE` |
+| `costs.cache.enabled` | `costs.catalog.index_cache` | `SPECTRA_PRICING_CACHE` |
+| `costs.cache.ttl` | Removed: the index is kept until the prices change | `SPECTRA_PRICING_CACHE_TTL` (not read) |
+| `costs.feeds.*` | Removed with [the sync command](#v5-sync) | `SPECTRA_PRICING_FEED_*` (not read) |
+| none | `costs.catalog.url`, `.ttl`, `.timeout` | `SPECTRA_PRICING_URL`, `SPECTRA_PRICING_URL_TTL`, `SPECTRA_PRICING_URL_TIMEOUT` |
+
+**If you set these with env variables, there is nothing to do**: the variables keep their names, and the new block is read from the package's config even when your published file doesn't have it.
+
+If your published `config/spectra.php` sets one of the old keys to a value of its own (a hard-coded path, for example), move that value to the new key. Add the block from the package's config file and delete `pricing_path`, `cache` and `feeds` from the `costs` section:
+
+```php
+'costs' => [
+    // ...
+
+    'catalog' => [
+        'url' => env('SPECTRA_PRICING_URL', 'https://raw.githubusercontent.com/spectra-php/laravel-spectra/main/resources/pricing/catalog.json'),
+        'ttl' => (int) env('SPECTRA_PRICING_URL_TTL', 86400),
+        'timeout' => (int) env('SPECTRA_PRICING_URL_TIMEOUT', 5),
+        'store' => env('SPECTRA_PRICING_CACHE_STORE'),
+        'index_cache' => (bool) env('SPECTRA_PRICING_CACHE', true),
+        'path' => env('SPECTRA_PRICING_PATH'),
+    ],
+],
+```
+
+While an old key is still set and the new one isn't, Spectra logs a warning once per process that names the key, because the setting no longer applies.
+
+The 3.x keys that 4.x still read are gone too: `costs.use_scraped_prices`, `costs.scraped_prices_path` and `costs.pricing` are not looked at. Set `SPECTRA_PRICING_PATH` to your pricing file instead.
+
+The rest of the config file has the same keys as before, with shorter comments. You don't have to publish it again. To get the shorter file, publish it with `--force` and put your changes back:
+
+```shell
+php artisan vendor:publish --tag=spectra-config --force
+```
+
+<a name="v5-sync"></a>
+### `spectra:pricing-sync` Is Gone {#v5-sync}
+
+`spectra:pricing-sync` and its alias `spectra:pricing-scrape` are no longer part of the package. Reading the price feeds is now a script in Spectra's repository: a workflow runs it every 24 hours and opens a pull request, a maintainer checks each change against the provider's pricing page, and merging it publishes the prices to every app. See [Keeping Prices Current](/pricing#keeping-prices-current).
+
+- Remove both commands from your deploy scripts and the scheduler. They now fail with "command not found".
+- **Clean up a pricing file the sync wrote.** A model in [your own file](/pricing#your-own-prices) replaces the catalog's model with the same id, so a price the sync saved months ago would keep winning over newer ones. Delete the models you didn't price yourself, and keep the ones you did (a negotiated rate, a fine-tune, a provider of your own). If nothing is left, delete the file and unset `SPECTRA_PRICING_PATH`.
+- To bill a new price before it is reviewed, write it in your own file by hand.
+
+<a name="v5-attributes"></a>
+### Classes You Extend {#v5-attributes}
+
+Spectra's commands, models, jobs and controllers now use Laravel 13's attributes in place of properties and methods: `#[Signature]` and `#[Description]` on commands, `#[Guarded]`, `#[Hidden]`, `#[Appends]`, `#[WithoutTimestamps]` and `#[Scope]` on models, `#[UniqueFor]` on jobs, `#[Authorize]` on controllers. Calling them is unchanged: `SpectraRequest::query()->successful()->withTag('billing')` works as it did.
+
+It matters only if you extend one of these classes:
+
+- **A model's scopes are `#[Scope]` methods.** `scopeSuccessful()` is now a protected `successful()` with the attribute, and the same goes for `failed`, `withTag`, `withAnyTags`, `forTrace`, `modelType`, `finishReason`, `withToolCalls` and `forTrackable` on `SpectraRequest`, `dateRange`, `forTrackable`, `global` and `modelType` on `SpectraDailyStat`, and `active` on `SpectraBudget`. If your subclass overrides one, rename the override and add `#[Scope]`. A direct call such as `$model->scopeFailed($query)` no longer works: call `$query->failed()`. `scopeProvider()` and `scopeModel()` keep their names.
+- **A model's accessors are `Attribute` methods.** `getSlugAttribute()` on `SpectraTag` is now a protected `slug()`, and the same goes for `avg_latency_ms`, `success_rate` and `total_cost_in_dollars` on `SpectraDailyStat` and the four limits and their `_in_dollars` values on `SpectraBudget`. Reading `$tag->slug` or setting `$budget->daily_limit` is unchanged. If you override one, or call `getSlugAttribute()` yourself, switch to the new method or read the property.
+- **A model's settings are inherited from the attributes**, so a subclass needs no change, with one exception: a subclass of `SpectraRequest` that calls `factory()` needs its own `#[UseFactory(SpectraRequestFactory::class)]`. One difference: a `$hidden` list on your subclass is now added to Spectra's (`request` and `response` on `SpectraRequest`) instead of replacing it. Use `makeVisible()` to show a hidden column.
+- **A command's `#[Signature]` is not inherited.** If you extend a Spectra command, put `#[Signature('...')]` and `#[Description('...')]` on your subclass.
+- **Controllers have no framework parent.** They no longer extend `Illuminate\Routing\Controller`, so a subclass that calls `$this->middleware()` or `callAction()` needs its own.
+- **`MediaUnavailableException` is an `HttpException`.** It extended `RuntimeException`. Read its status with `getStatusCode()`; `getCode()` is 0.
+
+One change reaches code that only uses the models: **a model's `id` is no longer mass-assignable.** `SpectraRequest::create(['id' => $id, ...])` leaves the id out and the model gets a new one (with `Model::shouldBeStrict()` it throws a `MassAssignmentException`). Every other column is filled as before. If you set an id yourself, use `forceFill()` or `forceCreate()`.
 
 <a name="from-3x-to-4"></a>
 ## From 3.x to 4.0 {#from-3x-to-4}
@@ -93,10 +196,10 @@ The pricing catalog is no longer a set of PHP classes but a JSON file bundled wi
 
 - If you only used the built-in prices, nothing changes. A published config that still lists `costs.pricing` keeps working; Spectra logs one warning per process until you remove the key.
 - If you extended a pricing class, or wrote one for a custom provider, move its models to [your own pricing file](/pricing#your-own-prices) and set `SPECTRA_PRICING_PATH`. The file's fields are the builder's parameters in snake_case (`inputPrice` is `input_price`, `aliases()` is `aliases`, `retiredOn()` is `retired_on`), and `toolCallPricing()` becomes the provider's `tool_calls`. A model in your file replaces the bundled model with the same id, so list every tier row it needs.
-- If you billed with the scraped prices file, set `SPECTRA_PRICING_PATH` to its path. Until you do, a published config with `use_scraped_prices` on still reads `scraped_prices_path`.
-- [`spectra:pricing-scrape`](/commands#spectra-pricing-scrape) writes to `SPECTRA_PRICING_PATH` (default `resources/spectra/pricing.json`). There is no switch to bill with the file any more: setting the path is the switch.
+- If you billed with the scraped prices file, set `SPECTRA_PRICING_PATH` to its path. Until you do, a published config with `use_scraped_prices` on still reads `scraped_prices_path` on 4.x. 5.0 no longer does.
+- `spectra:pricing-scrape` writes to `SPECTRA_PRICING_PATH` (default `resources/spectra/pricing.json`). There is no switch to bill with the file any more: setting the path is the switch. The command is [gone in 5.0](#v5-sync).
 
-The lookup's index is now kept in your cache store (`costs.cache`, on by default) and rebuilt when a pricing file changes. Set `SPECTRA_PRICING_CACHE=false` to parse the files once per process instead, as before. See [Caching](/pricing#caching).
+The lookup's index is now kept in your cache store (`costs.catalog.index_cache`, on by default) and rebuilt when a pricing file changes. Set `SPECTRA_PRICING_CACHE=false` to parse the files once per process instead, as before. See [Caching](/pricing#caching).
 
 <a name="v4-other-changes"></a>
 ### Other Changes {#v4-other-changes}
@@ -232,7 +335,7 @@ Older rows keep their old values. Nothing is rewritten.
 - `SpectraRequest::$trackable_id` is always a string, also on a row just created from an integer key.
 - A whitespace-only API key in config counts as unset.
 - Pricing: dated ids that only add a date to a model id (`claude-sonnet-4-20250514`) are no longer listed by `getAliases()`. They still resolve to the same price.
-- The Firecrawl settings read `SPECTRA_FIRECRAWL_API_KEY`, `SPECTRA_FIRECRAWL_API_URL` and `SPECTRA_FIRECRAWL_TIMEOUT`. The unprefixed `FIRECRAWL_*` names still work. Since 4.3 none of them is read: `spectra:pricing-scrape` is an alias of [`spectra:pricing-sync`](/commands#spectra-pricing-sync), which reads price feeds and needs no key.
+- The Firecrawl settings read `SPECTRA_FIRECRAWL_API_KEY`, `SPECTRA_FIRECRAWL_API_URL` and `SPECTRA_FIRECRAWL_TIMEOUT`. The unprefixed `FIRECRAWL_*` names still work. Since 4.3 none of them is read: `spectra:pricing-scrape` is an alias of `spectra:pricing-sync`, which reads price feeds and needs no key.
 
 <a name="from-1x-to-2"></a>
 ## From 1.x to 2.0 {#from-1x-to-2}

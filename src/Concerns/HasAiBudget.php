@@ -10,6 +10,7 @@ use Spectra\Data\RemainingBudget;
 use Spectra\Models\SpectraBudget;
 use Spectra\Support\Budget\BudgetBuilder;
 use Spectra\Support\Budget\BudgetEnforcer;
+use Spectra\Support\Value;
 
 /**
  * Budget helpers for a trackable model: set or configure its AI budget and
@@ -17,8 +18,6 @@ use Spectra\Support\Budget\BudgetEnforcer;
  * itself lives in BudgetEnforcer; this is the model-facing entry point.
  *
  * @phpstan-require-extends Model
- *
- * @phpstan-ignore trait.unused
  */
 trait HasAiBudget
 {
@@ -32,6 +31,8 @@ trait HasAiBudget
 
     /**
      * Create or update this model's AI budget with the given attributes.
+     *
+     * @param  array<string, mixed>  $attributes
      */
     public function setAiBudget(array $attributes): SpectraBudget
     {
@@ -61,8 +62,8 @@ trait HasAiBudget
 
         return $enforcer->check(
             $this,
-            $provider ?? config('spectra.budget.default_provider', 'openai'),
-            $model ?? config('spectra.budget.default_model', 'gpt-5.2')
+            $provider ?? Value::string(config('spectra.budget.default_provider'), 'openai'),
+            $model ?? Value::string(config('spectra.budget.default_model'), 'gpt-5.2')
         );
     }
 

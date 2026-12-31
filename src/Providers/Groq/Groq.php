@@ -12,6 +12,7 @@ use Spectra\Providers\Groq\Handlers\ResponsesHandler;
 use Spectra\Providers\Groq\Handlers\SpeechHandler;
 use Spectra\Providers\Groq\Handlers\TranscriptionHandler;
 use Spectra\Providers\Provider;
+use Spectra\Support\Value;
 
 /**
  * Groq: OpenAI-compatible chat, Responses, Whisper and Orpheus speech, all
@@ -58,9 +59,9 @@ class Groq extends Provider implements ExtractsPricingTierFromRequest, ExtractsP
     public function extractResponseId(mixed $response, string $endpoint = ''): ?string
     {
         $responseData = $this->toArray($response);
-        $id = $responseData['id'] ?? $responseData['x_groq']['id'] ?? null;
+        $id = $responseData['id'] ?? Value::get($responseData, 'x_groq', 'id');
 
-        return filled($id) ? $id : null;
+        return filled($id) ? Value::stringOrNull($id) : null;
     }
 
     /**

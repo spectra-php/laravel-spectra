@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Spectra\Support\Pricing\Feeds;
+namespace Workbench\App\Pricing\Feeds;
 
 /**
  * What a price feed changes in a provider's catalog.

@@ -14,7 +14,7 @@ use Spectra\Support\Query\TraceSchema;
 class ShowConversationController extends BaseApiController
 {
     /** Calls the transcript shows; the requests list has the rest. */
-    private const CALL_LIMIT = 200;
+    private const int CALL_LIMIT = 200;
 
     /**
      * Get the conversation transcript, or a 404 when it has no calls.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Str;
@@ -22,6 +23,7 @@ use Throwable;
  * HTTP requests are named by their route pattern (`POST /chats/{chat}`),
  * never the URL itself, so ids and query strings are not stored.
  */
+#[Scoped]
 class TraceOrigin
 {
     /** Longest origin stored (the column is a string). */

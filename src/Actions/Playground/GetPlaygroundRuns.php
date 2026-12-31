@@ -19,7 +19,7 @@ use Spectra\Support\Tracking\PayloadStore;
 class GetPlaygroundRuns
 {
     /** Runs brought back, since each one carries a whole response. */
-    private const LIMIT = 20;
+    private const int LIMIT = 20;
 
     /**
      * Create a new get playground runs action instance.

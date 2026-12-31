@@ -11,6 +11,7 @@ use JsonException;
 use Spectra\Contracts\SpanBuilder;
 use Spectra\Enums\SpanKind;
 use Spectra\Enums\SpanStatus;
+use Spectra\Support\Value;
 
 /**
  * OpenTelemetry span exporter — coordinates span building and OTLP envelope wrapping.
@@ -25,7 +26,7 @@ class SpanExporter
 
     protected string $serviceVersion;
 
-    /** @var array<string, scalar> */
+    /** @var array<string, scalar|null> */
     protected array $resourceAttributes = [];
 
     protected SpanBuilder $spanBuilder;
@@ -33,7 +34,7 @@ class SpanExporter
     /**
      * Create a new span exporter instance for the given service.
      *
-     * @param  array<string, scalar>  $resourceAttributes
+     * @param  array<string, scalar|null>  $resourceAttributes
      */
     public function __construct(
         ?string $serviceName = null,
@@ -41,8 +42,8 @@ class SpanExporter
         array $resourceAttributes = [],
         ?SpanBuilder $spanBuilder = null
     ) {
-        $this->serviceName = $serviceName ?? config('app.name', 'laravel-app');
-        $this->serviceVersion = $serviceVersion ?? config('spectra.integrations.opentelemetry.service_version', '1.0.0');
+        $this->serviceName = $serviceName ?? Value::string(config('app.name', 'laravel-app'));
+        $this->serviceVersion = $serviceVersion ?? Value::string(config('spectra.integrations.opentelemetry.service_version', '1.0.0'));
         $this->resourceAttributes = $resourceAttributes;
         $this->spanBuilder = $spanBuilder ?? new DefaultSpanBuilder;
     }
@@ -69,7 +70,7 @@ class SpanExporter
      */
     public function createSpectraSpan(array $span): array
     {
-        $kind = SpanKind::tryFrom((string) ($span['kind'] ?? '')) ?? SpanKind::Span;
+        $kind = SpanKind::tryFrom(Value::string($span['kind'] ?? '')) ?? SpanKind::Span;
         $failed = ($span['status'] ?? null) === SpanStatus::Error->value;
 
         $attributes = [
@@ -81,7 +82,7 @@ class SpanExporter
         }
 
         if (filled($span['origin'] ?? null)) {
-            $attributes[] = ['key' => 'spectra.origin', 'value' => ['stringValue' => (string) $span['origin']]];
+            $attributes[] = ['key' => 'spectra.origin', 'value' => ['stringValue' => Value::string($span['origin'])]];
         }
 
         foreach ((array) ($span['attributes'] ?? []) as $key => $value) {
@@ -89,16 +90,16 @@ class SpanExporter
         }
 
         return [
-            'traceId' => Str::replace('-', '', (string) $span['trace_id']),
-            'spanId' => (string) $span['span_id'],
-            'parentSpanId' => (string) ($span['parent_span_id'] ?? ''),
-            'name' => $kind === SpanKind::Tool ? "execute_tool {$span['name']}" : (string) $span['name'],
+            'traceId' => Str::replace('-', '', Value::string($span['trace_id'])),
+            'spanId' => Value::string($span['span_id']),
+            'parentSpanId' => Value::string($span['parent_span_id'] ?? ''),
+            'name' => $kind === SpanKind::Tool ? 'execute_tool '.Value::string($span['name']) : Value::string($span['name']),
             'kind' => $kind->otlpKind(),
             'startTimeUnixNano' => $this->toNano($span['started_at'] ?? null),
             'endTimeUnixNano' => $this->toNano($span['ended_at'] ?? null),
             'attributes' => $attributes,
             'status' => $failed
-                ? ['code' => 2, 'message' => (string) ($span['error_message'] ?? null ?: 'Span failed')]
+                ? ['code' => 2, 'message' => Value::string($span['error_message'] ?? null ?: 'Span failed')]
                 : ['code' => 1],
             'events' => [],
             'links' => [],
@@ -186,7 +187,7 @@ class SpanExporter
             ['key' => 'telemetry.sdk.version', 'value' => ['stringValue' => $this->getSpectraVersion()]],
         ];
 
-        $environment = config('app.env', 'production');
+        $environment = app()->environment();
         $attributes[] = ['key' => 'deployment.environment', 'value' => ['stringValue' => $environment]];
 
         foreach ($this->resourceAttributes as $key => $value) {

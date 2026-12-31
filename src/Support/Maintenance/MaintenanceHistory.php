@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Support\Maintenance;
 
 use Illuminate\Support\Facades\Cache;
+use Spectra\Support\Value;
 
 /**
  * Remembers the last prune, stats rebuild and cost recalculation, and which of them is queued, so
@@ -46,7 +47,7 @@ class MaintenanceHistory
     {
         $value = rescue(fn () => Cache::get(self::key($task)), null, report: false);
 
-        return is_array($value) ? $value : null;
+        return is_array($value) ? Value::map($value) : null;
     }
 
     /**

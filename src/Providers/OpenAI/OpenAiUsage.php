@@ -6,6 +6,7 @@ namespace Spectra\Providers\OpenAI;
 
 use Spectra\Data\TokenMetrics;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Turns the usage objects of OpenAI's APIs into TokenMetrics.
@@ -157,7 +158,7 @@ final class OpenAiUsage
      */
     private static function readDetails(array $data, string $key): array
     {
-        return is_array($data[$key] ?? null) ? $data[$key] : [];
+        return Value::map($data[$key] ?? null);
     }
 
     /**

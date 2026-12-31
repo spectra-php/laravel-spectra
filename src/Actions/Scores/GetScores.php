@@ -18,7 +18,7 @@ use Spectra\Models\SpectraScore;
 class GetScores
 {
     /** Scores shown on one screen. */
-    private const LIMIT = 200;
+    private const int LIMIT = 200;
 
     /**
      * Get the scores of one call, trace or conversation.

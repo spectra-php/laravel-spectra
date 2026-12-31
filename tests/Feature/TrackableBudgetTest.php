@@ -85,7 +85,7 @@ describe('showing', function () {
     });
 
     it('refuses a request that names no trackable type', function () {
-        $this->getJson(budgetUri($this->user))->assertStatus(400);
+        $this->getJson(budgetUri($this->user))->assertJsonValidationErrors('type');
     });
 });
 
@@ -100,7 +100,7 @@ describe('saving', function () {
 
         expect($this->user->getBudgetStatus()->allowed)->toBeFalse();
         $this->actingAs($this->user)->postJson('/ai/generate')
-            ->assertStatus(429)
+            ->assertTooManyRequests()
             ->assertJsonPath('limit', 2);
     });
 

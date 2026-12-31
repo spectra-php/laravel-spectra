@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Spectra\Support\Casts\PreciseDateTime;
+use Spectra\Support\Value;
 
 /**
  * What one run of an evaluation did with one example: the input and the
@@ -26,13 +29,11 @@ use Spectra\Support\Casts\PreciseDateTime;
  * @property int $latency_ms
  * @property CarbonInterface|null $created_at
  */
+#[Guarded(['id'])]
+#[WithoutTimestamps]
 class SpectraEvalResult extends Model
 {
     use HasUuids;
-
-    public $timestamps = false;
-
-    protected $guarded = [];
 
     /**
      * Get the attributes that should be cast.
@@ -40,10 +41,10 @@ class SpectraEvalResult extends Model
     protected function casts(): array
     {
         return [
-            'input' => 'json',
-            'expected' => 'json',
-            'output' => 'json',
-            'scores' => 'json',
+            'input' => 'array',
+            'expected' => 'array',
+            'output' => 'array',
+            'scores' => 'array',
             'latency_ms' => 'integer',
             'created_at' => PreciseDateTime::class,
         ];
@@ -54,6 +55,6 @@ class SpectraEvalResult extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 }

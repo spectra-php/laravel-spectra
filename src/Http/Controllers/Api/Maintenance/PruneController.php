@@ -10,6 +10,7 @@ use Spectra\Actions\Maintenance\QueueMaintenanceJob;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Jobs\PruneEntriesJob;
 use Spectra\Support\Maintenance\MaintenanceAccess;
+use Spectra\Support\Value;
 
 /**
  * POST /api/maintenance/prune: queue a prune that keeps the last `hours` of
@@ -30,10 +31,10 @@ class PruneController extends BaseApiController
         ]);
 
         $queue(new PruneEntriesJob(
-            hours: (int) $validated['hours'],
-            statsDays: isset($validated['stats_days']) ? (int) $validated['stats_days'] : null,
+            hours: Value::int($validated['hours']),
+            statsDays: isset($validated['stats_days']) ? Value::int($validated['stats_days']) : null,
         ));
 
-        return new JsonResponse(['queued' => true], 202);
+        return response()->json(['queued' => true], 202);
     }
 }

@@ -6,6 +6,7 @@ namespace Spectra\Data;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * One of the overview's most used models: its request count and the cost of
@@ -34,8 +35,8 @@ readonly class TopModel extends DataTransferObject
         return $items->map(fn (SpectraRequest $item) => new self(
             model: $item->model,
             provider: $item->provider,
-            count: $item->count,
-            cost: $item->cost,
+            count: Value::int($item->count),
+            cost: Value::float($item->cost),
         ));
     }
 }

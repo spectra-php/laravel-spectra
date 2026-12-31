@@ -24,7 +24,7 @@ class GoogleTokenCounter
     /**
      * Call Google's countTokens API to get the exact token count, or return null when the call fails.
      *
-     * @param  array<string, mixed>  $content  The content object from the embedding request (parts array)
+     * @param  array<mixed>  $content  The content object from the embedding request (parts array)
      */
     public function count(string $model, array $content): ?int
     {
@@ -58,7 +58,7 @@ class GoogleTokenCounter
     /**
      * Count the tokens of a batch of content arrays, or return null when any count fails.
      *
-     * @param  array<int, array<string, mixed>>  $contentParts  Array of parts arrays, one per batch request
+     * @param  array<int, array<mixed>>  $contentParts  Array of parts arrays, one per batch request
      */
     public function countBatch(string $model, array $contentParts): ?int
     {

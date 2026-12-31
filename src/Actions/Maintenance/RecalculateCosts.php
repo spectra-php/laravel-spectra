@@ -19,6 +19,7 @@ use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Pricing\RequestCostCalculator;
 use Spectra\Support\ProviderRegistry;
 use Spectra\Support\Tracking\RequestContext;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -42,10 +43,10 @@ use stdClass;
 class RecalculateCosts
 {
     /** Requests read at a time. */
-    private const CHUNK = 1000;
+    private const int CHUNK = 1000;
 
     /** The columns a cost is made from. Those a migration added later are read when they exist. */
-    private const COLUMNS = [
+    private const array COLUMNS = [
         'id', 'provider', 'model', 'snapshot', 'pricing_tier', 'status_code', 'error_type',
         'prompt_tokens', 'completion_tokens', 'reasoning_tokens', 'cached_tokens', 'cache_write_tokens',
         'tool_call_counts', 'duration_seconds', 'input_characters', 'image_count', 'video_count', 'page_count',
@@ -53,7 +54,7 @@ class RecalculateCosts
     ];
 
     /** Units billed by a quantity the row doesn't keep. */
-    private const UNSTORED_UNITS = [PricingUnit::Megapixel, PricingUnit::Search];
+    private const array UNSTORED_UNITS = [PricingUnit::Megapixel, PricingUnit::Search];
 
     /**
      * Create a new recalculate costs action instance.
@@ -77,7 +78,7 @@ class RecalculateCosts
         $result = ['requests' => 0, 'updated' => 0, 'difference' => 0.0];
 
         if (config('spectra.costs.enabled', true)) {
-            $currency = Str::upper((string) config('spectra.costs.currency', 'USD'));
+            $currency = Str::upper(Value::string(config('spectra.costs.currency', 'USD')));
             $request = new SpectraRequest;
             $columns = array_values(array_intersect(self::COLUMNS, $request->getConnection()->getSchemaBuilder()->getColumnListing($request->getTable())));
 
@@ -143,16 +144,16 @@ class RecalculateCosts
      */
     protected function recalculated(stdClass $row, string $currency): ?array
     {
-        $provider = (string) $row->provider;
+        $provider = Value::string($row->provider);
         $model = $this->pricedModel($provider, $row);
         $recorded = Payload::float($row->total_cost_in_cents);
 
-        if ($model === null || (filled($row->currency ?? null) && Str::upper((string) $row->currency) !== $currency)) {
+        if ($model === null || (filled($row->currency ?? null) && Str::upper(Value::string($row->currency)) !== $currency)) {
             return null;
         }
 
         $context = $this->context($row, $model);
-        $tier = filled($row->pricing_tier) ? (string) $row->pricing_tier : null;
+        $tier = filled($row->pricing_tier) ? Value::string($row->pricing_tier) : null;
         $price = $this->costs->getPricing($provider, $model, $tier, $context->promptTokens, $context->getStartedAt());
 
         if ($price === null || (! $this->rowHoldsEveryInput($row, $provider, $model, $price) && $recorded > 0.0)) {
@@ -225,8 +226,8 @@ class RecalculateCosts
         $toolCalls = is_string($row->tool_call_counts ?? null) ? json_decode($row->tool_call_counts, true, flags: JSON_THROW_ON_ERROR) : null;
 
         return new RequestContext([
-            'started_at' => Date::parse($row->started_at ?? $row->created_at),
-            'provider' => (string) $row->provider,
+            'started_at' => Date::parse(Value::stringOrNull($row->started_at ?? $row->created_at)),
+            'provider' => Value::string($row->provider),
             'model' => $model,
             'prompt_tokens' => Payload::int($row->prompt_tokens),
             'completion_tokens' => Payload::int($row->completion_tokens),

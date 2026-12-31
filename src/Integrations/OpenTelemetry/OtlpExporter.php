@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Spectra\Contracts\ExportsSpans;
 use Spectra\Contracts\RequestExporter;
+use Spectra\Support\Value;
 
 /**
  * Sends tracked requests, and the spans around them, to an OpenTelemetry
@@ -21,7 +22,7 @@ class OtlpExporter implements ExportsSpans, RequestExporter
 {
     protected string $endpoint;
 
-    /** @var array<string, string> */
+    /** @var array<string, string|list<string>> */
     protected array $headers;
 
     protected SpanExporter $spanExporter;
@@ -29,18 +30,34 @@ class OtlpExporter implements ExportsSpans, RequestExporter
     /**
      * Create a new OTLP exporter instance, reading the endpoint and headers from config.
      *
-     * @param  array<string, string>  $headers
+     * @param  array<string, string|list<string>>  $headers
      */
     public function __construct(
         ?string $endpoint = null,
         array $headers = [],
         ?SpanExporter $spanExporter = null
     ) {
-        $this->endpoint = $endpoint ?? config('spectra.integrations.opentelemetry.endpoint', 'http://localhost:4318/v1/traces');
+        $this->endpoint = $endpoint ?? Value::string(config('spectra.integrations.opentelemetry.endpoint', 'http://localhost:4318/v1/traces'));
         $this->headers = array_merge([
             'Content-Type' => 'application/json',
-        ], $headers, config('spectra.integrations.opentelemetry.headers', []));
+        ], $headers, static::headersFrom(config('spectra.integrations.opentelemetry.headers', [])));
         $this->spanExporter = $spanExporter ?? new SpanExporter;
+    }
+
+    /**
+     * Get the headers of a config value: each one a string, or a list of
+     * strings for a header sent more than once.
+     *
+     * @return array<string, string|list<string>>
+     */
+    public static function headersFrom(mixed $headers): array
+    {
+        return Arr::map(
+            Value::map($headers),
+            fn (mixed $value): string|array => is_array($value)
+                ? array_values(Arr::map($value, fn (mixed $one): string => Value::string($one)))
+                : Value::string($value),
+        );
     }
 
     /**
@@ -79,10 +96,10 @@ class OtlpExporter implements ExportsSpans, RequestExporter
             return;
         }
 
-        $spans = Arr::map(
+        $spans = array_values(Arr::map(
             $requests,
             fn (array $data) => $this->spanExporter->createSpan($data),
-        );
+        ));
 
         $payload = $this->spanExporter->exportBatch($spans);
 

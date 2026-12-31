@@ -23,9 +23,9 @@ class TrackableRequestsByDateController extends BaseApiController
         string $id,
         GetTrackableRequestsByDate $getTrackableRequestsByDate,
     ): RequestsByDateResponse {
-        $type = $request->input('type');
+        $request->validate(['type' => ['required', 'string', 'max:255']]);
 
-        abort_unless(is_string($type) && filled($type), 400, 'Missing type parameter.');
+        $type = $request->string('type')->toString();
 
         $dateRange = DateRange::fromRequest($request);
 

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Support\Arr;
 use Spectra\Pricing\ProviderPricing;
-use Spectra\Support\Pricing\Feeds\FeedPriceMapper;
-use Spectra\Support\Pricing\Feeds\PriceChange;
 use Spectra\Tests\Fixtures\FakeCatalogs;
+use Workbench\App\Pricing\Feeds\FeedPriceMapper;
+use Workbench\App\Pricing\Feeds\PriceChange;
 
 /**
  * FeedPriceMapper turns a price feed's rows (currency units) into pricing

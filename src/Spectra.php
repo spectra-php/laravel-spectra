@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra;
 
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -30,7 +31,9 @@ use Spectra\Support\Tracking\SpanStack;
 use Spectra\Support\Tracking\StreamingTracker;
 use Spectra\Support\Tracking\ToolSpanRecorder;
 use Spectra\Support\Tracking\TraceContext;
+use Spectra\Support\Value;
 use Throwable;
+use TypeError;
 
 /**
  * The scoped tracking manager behind the `Spectra` facade.
@@ -41,6 +44,7 @@ use Throwable;
  * of the current request, job or command. It is scoped, not a singleton, so
  * those globals never leak between Octane requests or queued jobs.
  */
+#[Scoped]
 class Spectra
 {
     use Macroable;
@@ -111,24 +115,30 @@ class Spectra
         // below are not overwritten by the raw per-request values.
         // A trace id the call is given is cut to the column's 64 characters.
         $traceId = isset($options['trace_id'])
-            ? Str::limit((string) $options['trace_id'], 64, '')
+            ? Str::limit(Value::string($options['trace_id']), 64, '')
             : ($this->globalTraceId ?? $this->requestTraceId());
+
+        $tags = $options['tags'] ?? [];
+        $metadata = $options['metadata'] ?? [];
+
+        // The caller's guard reports this and tracks the call without its options.
+        throw_if(! is_array($tags) || ! is_array($metadata), TypeError::class, 'The tags and metadata options must be arrays.');
 
         $context = new RequestContext([
             ...$options,
             'provider' => $provider,
             'model' => $model,
-            'tags' => $this->mergedTags($options['tags'] ?? []),
-            'metadata' => array_merge($this->globalMetadata, $options['metadata'] ?? []),
+            'tags' => $this->mergedTags(array_map(Value::string(...), array_values($tags))),
+            'metadata' => array_merge($this->globalMetadata, $metadata),
             'trackable_type' => $options['trackable_type'] ?? $this->globalTrackableType,
             'trackable_id' => $options['trackable_id'] ?? $this->globalTrackableId,
             // A conversation given for the call wins, with its own turn.
-            'conversation_id' => isset($options['conversation_id']) ? (string) $options['conversation_id'] : $this->globalConversationId,
+            'conversation_id' => isset($options['conversation_id']) ? Value::string($options['conversation_id']) : $this->globalConversationId,
             'conversation_turn' => isset($options['conversation_id']) ? ($options['conversation_turn'] ?? null) : ($options['conversation_turn'] ?? $this->globalConversationTurn),
             'trace_id' => $traceId,
             'parent_span_id' => $options['parent_span_id'] ?? $this->parentSpanIdFor($traceId, $options),
             'prompt_name' => $options['prompt_name'] ?? $this->scopedPrompt['name'] ?? null,
-            'prompt_version' => isset($options['prompt_version']) ? (string) $options['prompt_version'] : $this->scopedPrompt['version'] ?? null,
+            'prompt_version' => isset($options['prompt_version']) ? Value::string($options['prompt_version']) : $this->scopedPrompt['version'] ?? null,
         ]);
 
         if ($this->globalPricingTier && $context->pricingTier === null) {
@@ -679,7 +689,8 @@ class Spectra
     public function forTrackable(Model $trackable): self
     {
         $this->globalTrackableType = $trackable->getMorphClass();
-        $this->globalTrackableId = $trackable->getKey();
+        $key = $trackable->getKey();
+        $this->globalTrackableId = is_int($key) ? $key : Value::stringOrNull($key);
 
         return $this;
     }
@@ -699,7 +710,7 @@ class Spectra
      */
     public function forConversation(Model|string|int $conversation, ?int $turn = null): self
     {
-        $id = (string) ($conversation instanceof Model ? $conversation->getKey() : $conversation);
+        $id = Value::string($conversation instanceof Model ? $conversation->getKey() : $conversation);
 
         throw_if(blank(Str::trim($id)), InvalidArgumentException::class, 'A conversation needs an id.');
 

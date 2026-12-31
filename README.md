@@ -15,7 +15,7 @@
 <a href="https://packagist.org/packages/spectra-php/laravel-spectra"><img src="https://img.shields.io/packagist/v/spectra-php/laravel-spectra?style=flat" alt="Latest Stable Version"></a>
 <a href="https://packagist.org/packages/spectra-php/laravel-spectra"><img src="https://img.shields.io/packagist/dt/spectra-php/laravel-spectra?style=flat" alt="Total Downloads"></a>
 <a href="https://packagist.org/packages/spectra-php/laravel-spectra"><img src="https://img.shields.io/packagist/dependency-v/spectra-php/laravel-spectra/php?style=flat" alt="PHP Version"></a>
-<a href="https://laravel.com"><img src="https://img.shields.io/badge/laravel-12%20%7C%2013-FF2D20?style=flat&logo=laravel&logoColor=white" alt="Laravel Version"></a>
+<a href="https://laravel.com"><img src="https://img.shields.io/badge/laravel-13-FF2D20?style=flat&logo=laravel&logoColor=white" alt="Laravel Version"></a>
 <a href="https://spectraphp.com"><img src="https://img.shields.io/badge/docs-spectraphp.com-6366F1?style=flat" alt="Documentation"></a>
 </p>
 
@@ -39,9 +39,9 @@ Track every AI call, see what it costs, enforce budgets and test your prompts.
 
 Official documentation can be found on [spectraphp.com](https://spectraphp.com).
 
-## Upgrading to 4.0
+## Upgrading to 5.0
 
-Spectra 4.0 adds scores, alerts, redaction, payload sampling, prompt versions, tool spans, error grouping, review queues, evaluations, a playground and a maintenance screen. Most apps only need to run `php artisan spectra:install` once. Check the guide if `spectra:install` runs in a deploy script, if others use your dashboard in production, if your code reads `RequestContext::$id`, or if you wrote a pricing class. See the [upgrade guide](UPGRADE.md) and the [changelog](CHANGELOG.md).
+Spectra 5.0 reads its prices from GitHub once a day, so you bill with a new price without updating the package. It needs Laravel 13.5 and PHP 8.3, and has no migration: most apps only need to update the package. Check the guide if your servers can't reach GitHub, if your published config sets pricing keys, if you call `spectra:pricing-sync`, or if you extend a Spectra model or command. See the [upgrade guide](UPGRADE.md) and the [changelog](CHANGELOG.md).
 
 ## Code of Conduct
 

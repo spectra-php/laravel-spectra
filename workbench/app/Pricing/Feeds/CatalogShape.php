@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Spectra\Support\Pricing\Feeds;
+namespace Workbench\App\Pricing\Feeds;
 
 use Illuminate\Support\Arr;
 use Spectra\Enums\PricingTier;
@@ -19,7 +19,7 @@ use Spectra\Pricing\ProviderPricing;
 final class CatalogShape
 {
     /** Feed row field => tier field. */
-    public const FIELDS = [
+    public const array FIELDS = [
         'input' => 'input_price',
         'output' => 'output_price',
         'cached_input' => 'cached_input_price',
@@ -33,7 +33,7 @@ final class CatalogShape
     ];
 
     /** Tiers that are the same thing under another name, depending on the provider. */
-    protected const TIER_SYNONYMS = [
+    protected const array TIER_SYNONYMS = [
         'fast' => 'priority',
         'priority' => 'fast',
     ];

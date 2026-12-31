@@ -13,6 +13,7 @@ use Spectra\Data\AudioMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Text to speech (`/v1/audio/speech`). The response is the audio file itself.
@@ -82,7 +83,7 @@ class SpeechHandler implements Handler, HasMedia, ReturnsBinaryResponse
         }
 
         $persister = app(MediaPersister::class);
-        $format = $responseData['_request_data']['response_format'] ?? 'mp3';
+        $format = Value::string(Value::get($responseData, '_request_data', 'response_format'), 'mp3');
 
         return [
             $persister->store($requestId, 0, $rawBody, $format),

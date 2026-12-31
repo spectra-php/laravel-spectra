@@ -10,6 +10,7 @@ use Spectra\Data\MediaContent;
 use Spectra\Enums\ModelType;
 use Spectra\Exceptions\MediaUnavailableException;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * The stored text-to-speech audio for one request, with its mime type and a
@@ -34,7 +35,7 @@ class ResolveAudio
 
         /** @var string $path */
         $path = $media[array_key_first($media)];
-        $disk = config('spectra.storage.media.disk', 'local');
+        $disk = Value::stringOrNull(config('spectra.storage.media.disk', 'local'));
         $content = Storage::disk($disk)->get($path);
 
         throw_unless(filled($content), MediaUnavailableException::class);

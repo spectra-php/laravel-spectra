@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Console\Commands;
 
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -19,12 +21,10 @@ use function Laravel\Prompts\confirm;
  * today's date, so publishing twice would copy the old ones again.)
  */
 #[AsCommand(name: 'spectra:install')]
+#[Description('Install all of the Spectra resources (safe to run again after upgrading)')]
+#[Signature('spectra:install')]
 class InstallCommand extends Command
 {
-    protected $signature = 'spectra:install';
-
-    protected $description = 'Install all of the Spectra resources (safe to run again after upgrading)';
-
     /**
      * Publish the config and new migrations, then offer to run the migrations.
      * Without a terminal (--no-interaction, a Composer script) it never runs

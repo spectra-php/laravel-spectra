@@ -18,6 +18,7 @@ use Spectra\Support\Playground\PlaygroundClient;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Query\TraceSchema;
 use Spectra\Support\Tracking\RequestDataFilter;
+use Spectra\Support\Value;
 
 /**
  * Everything the request detail screen shows for one request: its payloads
@@ -27,7 +28,7 @@ use Spectra\Support\Tracking\RequestDataFilter;
 class GetRequestDetails
 {
     /** Trace calls returned with a request; the requests list shows the rest. */
-    private const TRACE_LIMIT = 100;
+    private const int TRACE_LIMIT = 100;
 
     /**
      * Create a new get request details action instance.
@@ -59,7 +60,7 @@ class GetRequestDetails
         }
 
         if ($request->model_type === ModelType::Tts->value && filled($request->media_storage_path)) {
-            $basePath = config('spectra.dashboard.path', 'spectra');
+            $basePath = Value::string(config('spectra.dashboard.path', 'spectra'));
             $details['audio_url'] = "/{$basePath}/api/requests/{$id}/audio";
             $details['audio_download_url'] = "/{$basePath}/api/requests/{$id}/audio/download";
         }
@@ -94,7 +95,7 @@ class GetRequestDetails
      */
     private function resolveImageUrls(string $requestId, SpectraRequest $request): array
     {
-        $basePath = config('spectra.dashboard.path', 'spectra');
+        $basePath = Value::string(config('spectra.dashboard.path', 'spectra'));
 
         $media = $request->media_storage_path ?? [];
 
@@ -127,11 +128,14 @@ class GetRequestDetails
             ->values()
             ->all();
 
-        foreach ($response['data'] ?? [] as $index => $item) {
-            if (filled($item['b64_json'] ?? null) && $item['b64_json'] !== RequestDataFilter::STRIPPED) {
+        foreach (Value::array($response['data'] ?? []) as $index => $item) {
+            $encoded = Value::get($item, 'b64_json');
+            $url = Value::stringOrNull(Value::get($item, 'url'));
+
+            if (filled($encoded) && $encoded !== RequestDataFilter::STRIPPED) {
                 $urls[] = "/{$basePath}/api/requests/{$requestId}/images/{$index}";
-            } elseif (filled($item['url'] ?? null)) {
-                $urls[] = $item['url'];
+            } elseif (filled($url)) {
+                $urls[] = $url;
             }
         }
 

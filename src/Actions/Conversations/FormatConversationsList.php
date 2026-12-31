@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Date;
 use Spectra\Actions\Trackables\ResolveTrackableMetadata;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 
 /**
  * Shapes a page of conversation totals into the rows the conversations
@@ -22,7 +23,7 @@ use Spectra\Support\Query\RequestAggregateQuery;
 class FormatConversationsList
 {
     /** ISO 8601 with milliseconds, as the screen reads it. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Create a new format conversations list action instance.
@@ -46,15 +47,16 @@ class FormatConversationsList
             return [];
         }
 
-        $callsByConversation = RequestAggregateQuery::make()
-            ->forConversations($conversations->pluck('conversation_id')->map(fn ($id) => (string) $id)->all())
+        $allCalls = RequestAggregateQuery::make()
+            ->forConversations($conversations->map(fn (SpectraRequest $conversation) => (string) $conversation->conversation_id)->all())
             ->groupByColumns('conversation_id', 'provider', 'model', 'trackable_type', 'trackable_id')
             ->selectRaw('MIN(COALESCE(started_at, created_at)) as first_started_at')
             ->get()
-            ->sortBy(fn (SpectraRequest $call) => (string) $call->first_started_at)
-            ->groupBy('conversation_id');
+            ->sortBy(fn (SpectraRequest $call) => Value::string($call->first_started_at));
 
-        $metadata = ($this->resolveTrackableMetadata)($callsByConversation->flatten(1));
+        $callsByConversation = $allCalls->groupBy('conversation_id');
+
+        $metadata = ($this->resolveTrackableMetadata)($allCalls);
 
         return $conversations->map(function (SpectraRequest $conversation) use ($callsByConversation, $metadata) {
             /** @var Collection<int, SpectraRequest> $calls */
@@ -117,6 +119,6 @@ class FormatConversationsList
      */
     private function format(mixed $value): ?string
     {
-        return blank($value) ? null : Date::parse((string) $value)->format(self::ISO_MILLISECONDS);
+        return blank($value) ? null : Date::parse(Value::string($value))->format(self::ISO_MILLISECONDS);
     }
 }

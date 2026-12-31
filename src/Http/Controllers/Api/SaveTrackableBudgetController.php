@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Spectra\Support\Budget\BudgetAccess;
 use Spectra\Support\Budget\TrackableBudgets;
+use Spectra\Support\Value;
 
 /**
  * PUT /api/trackables/view/{id}/budget: set the trackable's budget to the
@@ -44,10 +45,12 @@ class SaveTrackableBudgetController extends BaseApiController
 
         $seen = [];
 
-        foreach ($input['limits'] as $index => $limit) {
-            $pair = "{$limit['metric']}.{$limit['period']}";
+        foreach (Value::array($input['limits']) as $index => $limit) {
+            $metric = Value::string(Value::get($limit, 'metric'));
+            $period = Value::string(Value::get($limit, 'period'));
+            $pair = "{$metric}.{$period}";
 
-            if (! isset(TrackableBudgets::LIMITS[$limit['metric']][$limit['period']])) {
+            if (! isset(TrackableBudgets::LIMITS[$metric][$period])) {
                 throw ValidationException::withMessages(["limits.{$index}.period" => 'Requests can be limited per day, week or month, not for all time.']);
             }
 
@@ -55,7 +58,7 @@ class SaveTrackableBudgetController extends BaseApiController
                 throw ValidationException::withMessages(["limits.{$index}.period" => 'Each kind of limit can be set once per period.']);
             }
 
-            if ($limit['metric'] === 'requests' && $limit['limit'] > self::MAX_REQUEST_LIMIT) {
+            if ($metric === 'requests' && Value::get($limit, 'limit') > self::MAX_REQUEST_LIMIT) {
                 throw ValidationException::withMessages(["limits.{$index}.limit" => 'A request limit can be at most '.self::MAX_REQUEST_LIMIT.'.']);
             }
 
@@ -63,13 +66,13 @@ class SaveTrackableBudgetController extends BaseApiController
         }
 
         $budgets->save(
-            $input['type'],
+            Value::string($input['type']),
             $id,
-            array_map(fn (array $limit) => ['metric' => $limit['metric'], 'period' => $limit['period'], 'limit' => (int) $limit['limit']], array_values($input['limits'])),
+            array_map(fn (array $limit) => ['metric' => Value::string($limit['metric']), 'period' => Value::string($limit['period']), 'limit' => Value::int($limit['limit'])], Value::maps($input['limits'])),
             $request->boolean('hard_limit'),
             $request->boolean('is_active'),
         );
 
-        return new JsonResponse(['saved' => true]);
+        return response()->json(['saved' => true]);
     }
 }

@@ -2,13 +2,27 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Spectra\Providers\OpenAI\Handlers\VideoHandler;
 
 /**
  * The OpenAI video handler: the content download it leaves untracked, the
- * unfinished jobs it skips, and the duration, expiry and generation time it
- * reads from a job.
+ * unfinished jobs it skips, the duration, expiry and generation time it
+ * reads from a job, and where it downloads the video it stores.
  */
+it('downloads the video it stores from the configured OpenAI base URL', function () {
+    config(['spectra.api_keys.openai' => 'sk-test', 'spectra.endpoint_urls.openai' => 'https://gateway.example.com/openai/v1/', 'spectra.storage.media.disk' => 'local']);
+    Storage::fake('local');
+    Http::fake(['gateway.example.com/*' => Http::response('mp4-bytes')]);
+
+    $stored = (new VideoHandler)->storeMedia('req-1', ['id' => 'video_123']);
+
+    expect($stored)->toHaveCount(1)
+        ->and(Storage::disk('local')->get($stored[0]))->toBe('mp4-bytes');
+    Http::assertSent(fn ($sent) => $sent->url() === 'https://gateway.example.com/openai/v1/videos/video_123/content');
+});
+
 it('leaves the /v1/videos/{id}/content download untracked', function () {
     $handler = new VideoHandler;
 

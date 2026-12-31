@@ -78,3 +78,15 @@ it('starts spans of rows saved before started_at existed at created_at', functio
     expect($data['started_at']->format('H:i:s'))->toBe('10:00:00')
         ->and($data['completed_at']->format('H:i:s'))->toBe('10:00:02');
 });
+
+it('leaves the row it was given with every attribute it had', function () {
+    $request = SpectraRequest::factory()->make([
+        'model' => 'gpt-4o',
+        'media_storage_path' => ['path/to/file.png'],
+        'batch_id' => 'batch-123',
+    ]);
+
+    (new RequestTransformer)->transform($request);
+
+    expect($request->toArray())->toHaveKeys(['media_storage_path', 'batch_id', 'provider_display_name']);
+});

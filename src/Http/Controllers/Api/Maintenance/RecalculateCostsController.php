@@ -28,11 +28,11 @@ class RecalculateCostsController extends BaseApiController
         abort_unless(MaintenanceAccess::allowed(), 403);
 
         if (! config('spectra.queue.enabled')) {
-            return new JsonResponse(['queued' => false, ...$recalculate()]);
+            return response()->json(['queued' => false, ...$recalculate()]);
         }
 
         $queue(new RecalculateCostsJob);
 
-        return new JsonResponse(['queued' => true], 202);
+        return response()->json(['queued' => true], 202);
     }
 }

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Arr;
-use Spectra\Support\Pricing\Feeds\LiteLlmFeed;
 use Spectra\Tests\Fixtures\FakeCatalogs;
+use Workbench\App\Pricing\Feeds\LiteLlmFeed;
 
 /**
  * LiteLlmFeed turns LiteLLM's cost map (USD per token, the tier and the

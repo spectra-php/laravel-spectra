@@ -11,6 +11,7 @@ use Spectra\Enums\ScoreType;
 use Spectra\Models\SpectraScore;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -22,10 +23,10 @@ use stdClass;
 class GetDashboardScores
 {
     /** Labels listed per categorical score. */
-    private const TOP_LABELS = 3;
+    private const int TOP_LABELS = 3;
 
     /** Score names listed. */
-    private const LIMIT = 20;
+    private const int LIMIT = 20;
 
     /**
      * Get one row per score name and type, most given first.
@@ -72,16 +73,16 @@ class GetDashboardScores
             ->limit(self::LIMIT)
             ->get()
             ->map(fn (stdClass $row) => new ScoreSummary(
-                name: (string) $row->name,
-                type: (string) $row->type,
-                count: (int) $row->score_count,
-                average: $row->average !== null ? round((float) $row->average, 4) : null,
-                minimum: $row->minimum !== null ? (float) $row->minimum : null,
-                maximum: $row->maximum !== null ? (float) $row->maximum : null,
+                name: Value::string($row->name),
+                type: Value::string($row->type),
+                count: Value::int($row->score_count),
+                average: $row->average !== null ? round(Value::float($row->average), 4) : null,
+                minimum: $row->minimum !== null ? Value::float($row->minimum) : null,
+                maximum: $row->maximum !== null ? Value::float($row->maximum) : null,
                 labels: $row->type === ScoreType::Categorical->value
-                    ? collect($labels->get($row->name, []))
+                    ? $labels->get(Value::string($row->name), new Collection)
                         ->take(self::TOP_LABELS)
-                        ->map(fn (stdClass $label) => ['label' => (string) $label->label, 'count' => (int) $label->label_count])
+                        ->map(fn (stdClass $label) => ['label' => Value::string($label->label), 'count' => Value::int($label->label_count)])
                         ->values()
                         ->all()
                     : [],

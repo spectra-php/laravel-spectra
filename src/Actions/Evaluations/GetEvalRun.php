@@ -8,6 +8,7 @@ use Illuminate\Support\Collection;
 use Spectra\Models\SpectraEvalResult;
 use Spectra\Models\SpectraEvalRun;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -18,10 +19,10 @@ use stdClass;
 class GetEvalRun
 {
     /** Results shown on the screen. */
-    private const RESULTS = 500;
+    private const int RESULTS = 500;
 
     /** Traces added up per query, within every database's limit on bound values. */
-    private const TRACES_PER_QUERY = 1000;
+    private const int TRACES_PER_QUERY = 1000;
 
     /**
      * Get the run, its results, the runs it can be compared with, and the compared run.
@@ -37,7 +38,7 @@ class GetEvalRun
             'run' => GetEvaluations::run($run) + ['total_cost_in_cents' => $this->getTotalCost($run)],
             'baseline' => $baseline !== null ? GetEvaluations::run($baseline) + ['total_cost_in_cents' => $this->getTotalCost($baseline)] : null,
             'results' => $results->map(fn (array $result) => $result + [
-                'baseline' => $result['example_id'] !== null ? $baselineResults->get($result['example_id']) : null,
+                'baseline' => $result['example_id'] !== null ? $baselineResults->get(Value::string($result['example_id'])) : null,
             ])->values()->all(),
             'runs' => SpectraEvalRun::query()->where('evaluation', $run->evaluation)->whereKeyNot($run->id)
                 ->latest('started_at')->limit(20)->get()
@@ -74,7 +75,7 @@ class GetEvalRun
             'error' => $result->error,
             'latency_ms' => $result->latency_ms,
             'total_cost_in_cents' => $this->readCost($costs->get($result->trace_id)),
-            'call_count' => (int) ($costs->get($result->trace_id)->call_count ?? 0),
+            'call_count' => Value::int($costs->get($result->trace_id)->call_count ?? 0),
         ])->all();
     }
 

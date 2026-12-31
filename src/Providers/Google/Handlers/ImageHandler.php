@@ -19,6 +19,7 @@ use Spectra\Providers\Google\ExtractsModelFromGoogleEndpoint;
 use Spectra\Providers\Google\GeminiUsage;
 use Spectra\Providers\Google\ReadsGeminiParts;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Gemini image generation (inline image parts of `generateContent`) and
@@ -96,7 +97,9 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function extractModelFromResponse(array $response): ?string
     {
-        return filled($response['modelVersion'] ?? null) ? $response['modelVersion'] : null;
+        $model = Value::stringOrNull($response['modelVersion'] ?? null);
+
+        return filled($model) ? $model : null;
     }
 
     /**
@@ -109,10 +112,12 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
         $parts = [];
 
         foreach ($this->firstCandidateParts($response) as $part) {
+            $text = Value::stringOrNull($part['text'] ?? null);
+
             if ($this->isInlinePart($part, 'image/')) {
                 $parts[] = '[generated image]';
-            } elseif (filled($part['text'] ?? null)) {
-                $parts[] = $part['text'];
+            } elseif (filled($text)) {
+                $parts[] = $text;
             }
         }
 

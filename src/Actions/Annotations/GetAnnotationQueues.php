@@ -10,6 +10,7 @@ use Spectra\Enums\AnnotationStatus;
 use Spectra\Models\SpectraAnnotationItem;
 use Spectra\Support\Annotations\AnnotationQueue;
 use Spectra\Support\Annotations\AnnotationQueues;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -58,7 +59,7 @@ class GetAnnotationQueues
             ->selectRaw('COUNT(*) as item_count')
             ->groupBy('queue', 'status')
             ->get()
-            ->mapWithKeys(fn (stdClass $row) => ["{$row->queue}|{$row->status}" => (int) $row->item_count])
+            ->mapWithKeys(fn (stdClass $row) => [Value::string($row->queue).'|'.Value::string($row->status) => Value::int($row->item_count)])
             ->all();
     }
 

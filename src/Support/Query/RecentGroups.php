@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 
 /**
  * Traces and conversations of a range too large to add up on every page load.
@@ -20,13 +21,13 @@ use Spectra\Support\DateRange;
 class RecentGroups
 {
     /** Calls read per group wanted, as most groups hold a few. */
-    private const CALLS_PER_GROUP = 4;
+    private const int CALLS_PER_GROUP = 4;
 
     /** The most calls one page reads, which ends how deep the list goes. */
-    private const MAX_CALLS = 50000;
+    private const int MAX_CALLS = 50000;
 
     /** The calls a count and the totals above a list scale up from. */
-    private const SAMPLE_CALLS = 2000;
+    private const int SAMPLE_CALLS = 2000;
 
     /**
      * Determine if the range holds too many calls to add up. Without the daily
@@ -40,7 +41,7 @@ class RecentGroups
             return false;
         }
 
-        return ($range->countAs('calls')->first()->calls ?? 0) > (int) config('spectra.dashboard.exact_row_limit', 50000);
+        return ($range->countAs('calls')->first()->calls ?? 0) > Value::int(config('spectra.dashboard.exact_row_limit', 50000));
     }
 
     /**
@@ -65,7 +66,7 @@ class RecentGroups
     public function sample(Builder $calls, string $column, int $callsInRange): array
     {
         $values = $calls->clone()->reorder()->latest()->limit(self::SAMPLE_CALLS)->pluck($column);
-        $ids = $values->map(fn (mixed $id) => (string) $id)->unique()->values()->all();
+        $ids = $values->map(fn (mixed $id) => Value::string($id))->unique()->values()->all();
 
         if ($values->count() < self::SAMPLE_CALLS) {
             return ['ids' => $ids, 'estimate' => count($ids)];
@@ -83,7 +84,7 @@ class RecentGroups
     protected function latestIds(Builder $calls, string $column, int $limit): Collection
     {
         return $calls->clone()->reorder()->latest()->limit($limit)->pluck($column)
-            ->map(fn (mixed $id) => (string) $id)
+            ->map(fn (mixed $id) => Value::string($id))
             ->unique()
             ->values();
     }

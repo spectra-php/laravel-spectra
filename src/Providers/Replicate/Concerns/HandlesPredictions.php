@@ -12,6 +12,7 @@ use Spectra\Concerns\MatchesParametricEndpoints;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
 use Spectra\Support\Pricing\PricingLookup;
+use Spectra\Support\Value;
 
 /**
  * What every Replicate prediction handler shares: the prediction endpoints,
@@ -96,7 +97,7 @@ trait HandlesPredictions
             return null;
         }
 
-        $error = $responseData['error'] ?? null;
+        $error = Value::stringOrNull($responseData['error'] ?? null);
 
         return filled($error) ? $error : "Prediction {$status}";
     }
@@ -129,7 +130,7 @@ trait HandlesPredictions
             return (int) round($started->diffInMilliseconds($completed));
         }
 
-        $predictTime = $responseData['metrics']['predict_time'] ?? null;
+        $predictTime = Value::get($responseData, 'metrics', 'predict_time');
 
         return is_numeric($predictTime) ? (int) round(Payload::float($predictTime) * 1000) : null;
     }
@@ -210,7 +211,7 @@ trait HandlesPredictions
     {
         $input = $responseData['input'] ?? $requestData['input'] ?? [];
 
-        return is_array($input) ? $input : [];
+        return Value::map($input);
     }
 
     /**
@@ -242,6 +243,8 @@ trait HandlesPredictions
      */
     protected function timestamp(mixed $value): ?CarbonInterface
     {
-        return filled($value) ? rescue(fn () => Date::parse($value), report: false) : null;
+        return filled($value) && (is_string($value) || is_numeric($value))
+            ? rescue(fn () => Date::parse($value), report: false)
+            : null;
     }
 }

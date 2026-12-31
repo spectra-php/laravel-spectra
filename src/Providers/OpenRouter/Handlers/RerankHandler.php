@@ -15,6 +15,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenRouter\Concerns\ReadsReportedCost;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * OpenRouter reranking (`/api/v1/rerank`). Cohere models bill search units
@@ -51,7 +52,7 @@ class RerankHandler implements ExtractsModelFromResponse, Handler, MatchesRespon
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
         $tokens = Payload::int($usage['total_tokens'] ?? null);
 
         return new Metrics(
@@ -86,6 +87,6 @@ class RerankHandler implements ExtractsModelFromResponse, Handler, MatchesRespon
      */
     public function matchesResponse(array $data): bool
     {
-        return isset($data['results'][0]['relevance_score']);
+        return Value::get($data, 'results', 0, 'relevance_score') !== null;
     }
 }

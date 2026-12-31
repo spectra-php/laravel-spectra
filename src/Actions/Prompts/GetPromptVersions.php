@@ -14,6 +14,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraScore;
 use Spectra\Support\DateRange;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -24,7 +25,7 @@ use stdClass;
 class GetPromptVersions
 {
     /** Versions listed. */
-    private const LIMIT = 100;
+    private const int LIMIT = 100;
 
     /**
      * Get one row per prompt template and version, none until the prompt
@@ -35,7 +36,7 @@ class GetPromptVersions
         $isMigrated = $this->hasPromptColumns();
 
         return new PromptsResponse(
-            versions: $isMigrated ? $this->getVersions($dateRange) : collect(),
+            versions: $isMigrated ? $this->getVersions($dateRange) : new Collection,
             migrated: $isMigrated,
         );
     }
@@ -65,18 +66,18 @@ class GetPromptVersions
             ->limit(self::LIMIT)
             ->get()
             ->map(fn (SpectraRequest $row) => new PromptVersion(
-                prompt_name: (string) $row->prompt_name,
+                prompt_name: Value::string($row->prompt_name),
                 prompt_version: $row->prompt_version,
-                request_count: $row->request_count,
-                failed_count: $row->failed_count,
-                error_rate: $row->request_count > 0 ? round($row->failed_count / $row->request_count, 4) : 0.0,
-                total_cost_in_cents: $row->cost,
-                avg_cost_in_cents: $row->request_count > 0 ? $row->cost / $row->request_count : 0.0,
-                avg_tokens: $row->request_count > 0 ? (int) round($row->tokens_sum / $row->request_count) : 0,
-                avg_latency_ms: round($row->avg_latency, 1),
+                request_count: Value::int($row->request_count),
+                failed_count: Value::int($row->failed_count),
+                error_rate: $row->request_count > 0 ? round(Value::int($row->failed_count) / Value::int($row->request_count), 4) : 0.0,
+                total_cost_in_cents: Value::float($row->cost),
+                avg_cost_in_cents: $row->request_count > 0 ? Value::float($row->cost) / Value::int($row->request_count) : 0.0,
+                avg_tokens: $row->request_count > 0 ? (int) round(Value::float($row->tokens_sum) / Value::int($row->request_count)) : 0,
+                avg_latency_ms: round(Value::float($row->avg_latency), 1),
                 first_seen_at: $this->formatIso($row->getRawOriginal('first_seen_at')),
                 last_seen_at: $this->formatIso($row->getRawOriginal('last_seen_at')),
-                scores: $hasScores ? $this->getScores($dateRange, (string) $row->prompt_name, $row->prompt_version) : [],
+                scores: $hasScores ? $this->getScores($dateRange, Value::string($row->prompt_name), $row->prompt_version) : [],
             ))
             ->values();
     }
@@ -105,10 +106,10 @@ class GetPromptVersions
             ->limit(3)
             ->get()
             ->map(fn (stdClass $score) => [
-                'name' => (string) $score->name,
-                'type' => (string) $score->type,
-                'count' => (int) $score->score_count,
-                'average' => $score->average !== null ? round((float) $score->average, 4) : null,
+                'name' => Value::string($score->name),
+                'type' => Value::string($score->type),
+                'count' => Value::int($score->score_count),
+                'average' => $score->average !== null ? round(Value::float($score->average), 4) : null,
             ])
             ->all(), [], report: false);
     }
@@ -132,6 +133,6 @@ class GetPromptVersions
      */
     private function formatIso(mixed $value): ?string
     {
-        return filled($value) ? Date::parse((string) $value)->toIso8601String() : null;
+        return filled($value) ? Date::parse(Value::string($value))->toIso8601String() : null;
     }
 }

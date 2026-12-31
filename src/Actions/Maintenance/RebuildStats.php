@@ -10,6 +10,7 @@ use Spectra\Models\SpectraDailyStat;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Maintenance\MaintenanceHistory;
 use Spectra\Support\StatsAggregator;
+use Spectra\Support\Value;
 
 /**
  * Recomputes the daily stats from the stored requests, for a date range or
@@ -60,7 +61,7 @@ class RebuildStats
             return 0;
         }
 
-        $from = Date::parse($oldest)->startOfDay();
+        $from = Date::parse(Value::string($oldest))->startOfDay();
 
         // whereDate: SQLite stores the date cast as "Y-m-d 00:00:00".
         if (SpectraDailyStat::query()->whereDate('date', '<', $from->format('Y-m-d'))->exists()) {

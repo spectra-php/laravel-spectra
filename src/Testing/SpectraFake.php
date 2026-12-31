@@ -6,6 +6,7 @@ namespace Spectra\Testing;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Testing\Fakes\Fake;
 use PHPUnit\Framework\Assert;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ScoreSource;
@@ -23,14 +24,13 @@ use Spectra\Support\Tracking\ResponseProcessor;
  * Records tracked requests in memory instead of the database, so tests of
  * the user's own code can assert what was tracked without migrations or
  * real provider calls.
+ *
+ * @phpstan-type RecordedRequest array{type: string, context: RequestContext, response?: mixed, usage?: mixed, exception?: \Throwable, http_status?: int|null}
  */
-class SpectraFake extends Spectra
+class SpectraFake extends Spectra implements Fake
 {
-    /** @var array<int, array<string, mixed>> */
+    /** @var array<int, RecordedRequest> */
     protected array $recorded = [];
-
-    /** @var array<string, mixed> */
-    protected array $fakeResponses = [];
 
     /**
      * Spans opened with span() and tool(), in the order they ended. A tool's
@@ -63,14 +63,10 @@ class SpectraFake extends Spectra
 
     /**
      * Create a new Spectra fake instance.
-     *
-     * @param  array<string, mixed>  $responses
      */
-    public function __construct(array $responses = [])
+    public function __construct()
     {
         parent::__construct(app());
-
-        $this->fakeResponses = $responses;
     }
 
     /**
@@ -258,7 +254,7 @@ class SpectraFake extends Spectra
 
         $this->scores[] = $attributes;
 
-        return new SpectraScore($attributes);
+        return (new SpectraScore)->forceFill($attributes);
     }
 
     /**
@@ -377,7 +373,7 @@ class SpectraFake extends Spectra
             'usage' => $usage,
         ];
 
-        return new SpectraRequest($context->toArray());
+        return (new SpectraRequest)->forceFill($context->toArray());
     }
 
     /**
@@ -397,7 +393,7 @@ class SpectraFake extends Spectra
             'http_status' => $httpStatus,
         ];
 
-        return new SpectraRequest($context->toArray());
+        return (new SpectraRequest)->forceFill($context->toArray());
     }
 
     /**
@@ -444,6 +440,8 @@ class SpectraFake extends Spectra
 
     /**
      * Assert a tracked request passes the given callback.
+     *
+     * @param  callable(RecordedRequest): bool  $callback
      */
     public function assertTracked(callable $callback): void
     {

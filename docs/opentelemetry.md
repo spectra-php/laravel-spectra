@@ -203,7 +203,7 @@ $result = Spectra::track('openai', 'gpt-4o', function ($ctx) use ($myTraceId) {
 | System | Location |
 | --- | --- |
 | Spectra Dashboard | The **Trace** card on the request page, and the requests list filter |
-| OpenTelemetry | The span's `trace_id` attribute, visible in your backend's trace view |
+| OpenTelemetry | The span's `spectra.trace_id` attribute, visible in your backend's trace view |
 
 This gives you end-to-end tracing. A user clicks "Generate Summary", which triggers an API route that calls an AI model, writes to the database, and dispatches a queue job. All of these steps share one trace id, which you can see in both Spectra and your observability platform.
 
@@ -283,7 +283,7 @@ class MySpanBuilder extends DefaultSpanBuilder
         $attrs[] = ['key' => 'myapp.team', 'value' => ['stringValue' => 'ml-platform']];
 
         // Remove attributes you don't want exported
-        $attrs = array_filter($attrs, fn ($a) => $a['key'] !== 'spectra.cost_cents');
+        $attrs = array_values(array_filter($attrs, fn ($a) => $a['key'] !== 'spectra.cost_cents'));
 
         return $attrs;
     }
@@ -420,24 +420,23 @@ Spectra dispatches a `RequestTracked` event after every AI request is persisted.
 <a name="listening-to-the-event"></a>
 ### Listening to the Event
 
-Register a listener in your `EventServiceProvider` or use a closure:
+Laravel finds a listener in `app/Listeners` on its own, from the event its `handle()` method type-hints, so the class in the next section needs no registration. To listen with a closure instead, register it in the `boot()` method of your `AppServiceProvider`:
 
 ```php
+use Illuminate\Support\Facades\Event;
 use Spectra\Events\RequestTracked;
 
-// In EventServiceProvider
-protected $listen = [
-    RequestTracked::class => [
-        \App\Listeners\SendToDatadog::class,
-        \App\Listeners\AlertOnHighCost::class,
-    ],
-];
+Event::listen(function (RequestTracked $event) {
+    // $event->request holds the call
+});
 ```
 
 <a name="listener-example"></a>
 ### Listener Example
 
 ```php
+namespace App\Listeners;
+
 use Spectra\Events\RequestTracked;
 
 class AlertOnHighCost

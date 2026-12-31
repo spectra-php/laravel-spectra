@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Spectra\Exceptions\MediaUnavailableException;
 use Spectra\Facades\Spectra;
 use Spectra\Http\Controllers\Api\DownloadVideoController;
 use Spectra\Http\Controllers\Api\ServeAudioController;
@@ -16,7 +17,6 @@ use Spectra\Http\Controllers\Api\ShowRequestController;
 use Spectra\Http\Controllers\Api\TagsController;
 use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraTag;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Dashboard endpoints that serve stored media, request details, trace
@@ -48,7 +48,14 @@ it('rejects image requests for non-image records', function () {
         'id' => $request->id,
         'index' => 0,
     ]);
-})->throws(NotFoundHttpException::class);
+})->throws(MediaUnavailableException::class);
+
+it('answers 404 over HTTP when a request has no image to serve', function () {
+    Gate::define('viewSpectra', fn ($user = null) => true);
+    $request = SpectraRequest::factory()->create(['model_type' => 'text']);
+
+    $this->getJson("/spectra/api/requests/{$request->id}/images/0")->assertNotFound();
+});
 
 it('streams persisted videos with the real extension and mime type', function () {
     Storage::fake('local');
@@ -115,11 +122,23 @@ it('streams Sora videos from the configured OpenAI base URL', function () {
     Http::assertSent(fn ($sent) => $sent->url() === 'https://gateway.example.com/openai/v1/videos/video_123/content');
 });
 
+it('answers without a server error when OpenAI does not serve a Sora video', function (int $openAiStatus, int $expected) {
+    Gate::define('viewSpectra', fn ($user = null) => true);
+    config(['spectra.api_keys.openai' => 'sk-test']);
+    Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Video not found']], $openAiStatus)]);
+    $request = SpectraRequest::factory()->create(['provider' => 'openai', 'model_type' => 'video', 'response' => ['id' => 'video_123']]);
+
+    $this->getJson("/spectra/api/requests/{$request->id}/video")->assertStatus($expected);
+})->with([
+    'a video OpenAI deleted' => [404, 404],
+    'an OpenAI failure' => [500, 502],
+]);
+
 it('answers 404 when a stored Sora response has no usable video id', function () {
     $request = SpectraRequest::factory()->create(['provider' => 'openai', 'model_type' => 'video', 'response' => ['id' => '']]);
 
     app()->call([app(DownloadVideoController::class), '__invoke'], ['id' => $request->id]);
-})->throws(NotFoundHttpException::class);
+})->throws(MediaUnavailableException::class);
 
 it('leaves failed calls out of a trace total cost', function () {
     $current = SpectraRequest::factory()->create(['trace_id' => '0b6f3a52-6d47-4a5e-9a51-2a7c1f0e9d11', 'status_code' => 200, 'total_cost_in_cents' => 40]);
@@ -174,7 +193,7 @@ it('answers 404 for a stored image index when the output is only a URL', functio
     ]);
 
     app()->call([app(ServeImageController::class), '__invoke'], ['id' => $request->id, 'index' => 0]);
-})->throws(NotFoundHttpException::class);
+})->throws(MediaUnavailableException::class);
 
 it('gives each stored image the URL that serves it when an earlier output has none', function () {
     Gate::define('viewSpectra', fn ($user = null) => true);

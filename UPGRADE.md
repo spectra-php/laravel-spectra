@@ -1,5 +1,86 @@
 # Upgrade Guide
 
+## From 4.x to 5.0
+
+Spectra 5.0 reads its prices from GitHub once a day, needs Laravel 13.5 and
+PHP 8.3, and has a much shorter config file. There is no migration, and
+most apps only need to update the package.
+
+The full guide is at https://spectraphp.com/upgrade#from-4x-to-5.
+
+### 0. Requirements
+
+PHP 8.3 or newer and Laravel 13.5 or newer. Laravel 12 and PHP 8.2 are no
+longer supported. Upgrade your app first, then
+`composer require spectra-php/laravel-spectra:^5.0`.
+
+### 1. Prices come from GitHub
+
+Spectra downloads the latest reviewed pricing catalog from its repository
+and keeps it in your cache for 24 hours. This is on as soon as you update,
+also under an older published config.
+
+- Your servers call `raw.githubusercontent.com` once a day, after a
+  response is sent. Nothing about your app is sent. To turn it off, set
+  `SPECTRA_PRICING_URL=` in your `.env` file: Spectra then bills with the
+  catalog bundled with the package, and you get new prices with
+  `composer update`.
+- The copy needs a cache store that outlives a request. With the `array`
+  or `null` store nothing is downloaded: name another store with
+  `SPECTRA_PRICING_CACHE_STORE`.
+- When GitHub is down, Spectra bills with the last copy, or with the
+  bundled catalog.
+
+### 2. The pricing keys moved to `costs.catalog`
+
+| 4.x | 5.0 |
+| --- | --- |
+| `costs.pricing_path` | `costs.catalog.path` |
+| `costs.cache.store` | `costs.catalog.store` |
+| `costs.cache.enabled` | `costs.catalog.index_cache` |
+| `costs.cache.ttl` | Removed |
+| `costs.feeds.*` | Removed |
+
+The env variables keep their names (`SPECTRA_PRICING_PATH`,
+`SPECTRA_PRICING_CACHE_STORE`, `SPECTRA_PRICING_CACHE`), so settings made
+with them need no change. If your published `config/spectra.php` sets an
+old key to a value of its own, move it to the new key: Spectra logs a
+warning once while an old key is still set. The 3.x keys
+`costs.use_scraped_prices`, `costs.scraped_prices_path` and `costs.pricing`
+are no longer looked at.
+
+Every other key is the same. You don't have to publish the config again.
+
+### 3. `spectra:pricing-sync` is gone
+
+`spectra:pricing-sync` and `spectra:pricing-scrape` are no longer part of
+the package: the price feeds are read in Spectra's repository, reviewed,
+and published to every app through the download above.
+
+- Remove both commands from deploy scripts and the scheduler.
+- In a pricing file the sync wrote, delete the models you didn't price
+  yourself. A model in your file replaces the catalog's, so it would keep
+  its old price.
+
+### 4. Classes you extend
+
+Commands, models, jobs and controllers use Laravel 13's attributes in place
+of properties and methods. Calling them is unchanged. If you extend one:
+
+- A model's scopes are `#[Scope]` methods: `scopeSuccessful()` is now a
+  protected `successful()`. Rename an override and add `#[Scope]`.
+  `scopeProvider()` and `scopeModel()` keep their names.
+- A model's accessors are `Attribute` methods: `getSlugAttribute()` is now a
+  protected `slug()`. Reading `$tag->slug` is unchanged.
+- A command's `#[Signature]` is not inherited: put `#[Signature]` and
+  `#[Description]` on your subclass.
+- Controllers no longer extend `Illuminate\Routing\Controller`.
+- `MediaUnavailableException` is an `HttpException` (it extended
+  `RuntimeException`): read its status with `getStatusCode()`.
+
+A model's `id` is no longer mass-assignable: `SpectraRequest::create(['id' =>
+$id])` leaves it out. Use `forceFill()` or `forceCreate()` to set one.
+
 ## From 3.x to 4.0
 
 Spectra 4.0 adds scores, alerts, redaction, payload sampling, prompt
@@ -18,14 +99,19 @@ Unchanged: PHP 8.2 or newer (8.3 for Laravel 13), and Laravel 12 or 13.
 
 ### 1. Run the installer (recommended)
 
-4.0 adds eight migrations: `create_spectra_scores_table`,
+4.0 adds thirteen migrations: `create_spectra_scores_table`,
 `add_prompt_columns_to_spectra_requests_table`,
 `add_error_fingerprint_to_spectra_requests_table`,
 `create_spectra_annotation_items_table`,
 `create_spectra_evaluation_tables`,
+`change_budgetable_id_to_string_on_spectra_budgets_table`,
+`change_trace_id_to_string_on_spectra_requests_table`,
 `create_spectra_dashboards_table`,
-`add_sections_to_spectra_dashboards_table` and
-`drop_show_costs_and_require_trackable_id_on_spectra_dashboards_table`. The installer publishes only the ones
+`add_sections_to_spectra_dashboards_table`,
+`drop_show_costs_and_require_trackable_id_on_spectra_dashboards_table`,
+`add_stat_key_to_spectra_daily_stats_table`,
+`drop_redundant_indexes_from_spectra_requests_table` and
+`create_spectra_request_payloads_table`. The installer publishes only the ones
 your app doesn't have yet and offers to run them:
 
 ```bash
@@ -93,12 +179,13 @@ and `populate()`, the `costs.pricing` config map and the
   bundled model with the same id, so list every tier row it needs.
 - If you billed with the scraped prices file, set `SPECTRA_PRICING_PATH` to
   its path. Until you do, a published config with `use_scraped_prices` on
-  still reads `scraped_prices_path`.
+  still reads `scraped_prices_path` on 4.x. 5.0 no longer does.
 - `spectra:pricing-scrape` writes to `SPECTRA_PRICING_PATH` (default
-  `resources/spectra/pricing.json`); setting the path is the switch.
+  `resources/spectra/pricing.json`); setting the path is the switch. The
+  command is gone in 5.0.
 
-The lookup's index is kept in your cache store (`costs.cache`, on by
-default) and rebuilt when a pricing file changes. `SPECTRA_PRICING_CACHE=false`
+The lookup's index is kept in your cache store (`costs.catalog.index_cache`,
+on by default) and rebuilt when a pricing file changes. `SPECTRA_PRICING_CACHE=false`
 parses the files once per process instead, as before.
 
 ### 6. Other changes

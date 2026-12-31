@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Spectra\Support\Tracking;
 
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use Spectra\Enums\SpanKind;
 use Spectra\Enums\SpanStatus;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -32,6 +34,7 @@ use Throwable;
  * Bound as scoped: queue workers and Octane start each job and request with
  * an empty stack. A synchronous job pushes its unit on top of the request's.
  */
+#[Scoped]
 class SpanStack
 {
     /** Keys of the HTTP request's and the Artisan command's units; jobs are keyed by job. */
@@ -121,11 +124,11 @@ class SpanStack
 
         foreach ($unit['pending'] as $pending) {
             // A unit still open here (a synchronous job's request) saves its own span.
-            if ($this->unitKeyOf($pending['span_id']) === null) {
+            if ($this->unitKeyOf(Value::stringOrNull($pending['span_id'])) === null) {
                 $this->writer->record([
                     ...$pending,
-                    'started_at' => Date::parse($pending['started_at']),
-                    'ended_at' => Date::parse($pending['ended_at']),
+                    'started_at' => Date::parse(Value::stringOrNull($pending['started_at'])),
+                    'ended_at' => Date::parse(Value::stringOrNull($pending['ended_at'])),
                 ], deferrable: false);
             }
         }
@@ -451,7 +454,7 @@ class SpanStack
      * Build the span row's attributes, timed from its start until it ended (now, by default).
      *
      * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
+     * @return array{trace_id: string, span_id: string, parent_span_id: ?string, name: string, kind: string, origin: ?string, started_at: CarbonInterface, ended_at: CarbonInterface, duration_ms: int, status: string, error_type: ?string, error_message: ?string, attributes: array<string, mixed>|null}
      */
     protected function attributes(
         string $traceId,

@@ -34,7 +34,7 @@ class GetDashboardBudgetLimits
         $budget = $this->budgets->getBudget($trackable);
 
         if ($budget === null) {
-            return collect();
+            return new Collection;
         }
 
         $usage = $this->budgets->getUsage($trackable);

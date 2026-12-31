@@ -14,6 +14,7 @@ use Spectra\Providers\XAi\Handlers\ChatHandler;
 use Spectra\Providers\XAi\Handlers\ImageHandler;
 use Spectra\Providers\XAi\Handlers\ResponsesHandler;
 use Spectra\Providers\XAi\Handlers\VideoHandler;
+use Spectra\Support\Value;
 
 /**
  * xAI (Grok) API: chat completions, the Responses API, and Grok Imagine
@@ -92,8 +93,10 @@ class XAi extends Provider implements ExtractsPricingTierFromRequest, ExtractsPr
         $responseData = $this->toArray($response);
 
         foreach (['id', 'request_id'] as $key) {
-            if (filled($responseData[$key] ?? null)) {
-                return $responseData[$key];
+            $id = Value::stringOrNull($responseData[$key] ?? null);
+
+            if (filled($id)) {
+                return $id;
             }
         }
 

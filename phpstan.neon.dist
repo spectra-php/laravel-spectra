@@ -1,10 +1,9 @@
-includes:
-    - phpstan-baseline.neon
-
 parameters:
-    level: 8
+    level: 10
     paths:
         - src
+        # A model that uses the Has* traits, so PHPStan analyses them.
+        - workbench/app/Models
     tmpDir: build/phpstan
     reportUnmatchedIgnoredErrors: true
 

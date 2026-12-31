@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spectra\Actions\Maintenance\RebuildStats;
+use Spectra\Enums\ModelType;
+use Spectra\Enums\PricingTier;
 use Spectra\Facades\Spectra;
 use Spectra\Jobs\PruneEntriesJob;
 use Spectra\Jobs\RebuildStatsJob;
@@ -138,7 +140,7 @@ describe('prune', function () {
         Queue::fake();
         config(['spectra.queue.connection' => 'redis', 'spectra.queue.queue' => 'spectra']);
 
-        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 168, 'stats_days' => 365])->assertStatus(202);
+        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 168, 'stats_days' => 365])->assertAccepted();
 
         Queue::assertPushedOn('spectra', PruneEntriesJob::class, fn (PruneEntriesJob $job) => $job->hours === 168
             && $job->statsDays === 365
@@ -146,11 +148,20 @@ describe('prune', function () {
         $this->getJson('/spectra/api/maintenance')->assertJsonPath('pending.prune', true);
     });
 
+    it('takes an enum for the queue and its connection', function () {
+        Queue::fake();
+        config(['spectra.queue.connection' => ModelType::Text, 'spectra.queue.queue' => PricingTier::Batch]);
+
+        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 168])->assertAccepted();
+
+        Queue::assertPushedOn('batch', PruneEntriesJob::class, fn (PruneEntriesJob $job) => $job->connection === 'text');
+    });
+
     it('queues one prune at a time', function () {
         Queue::fake();
 
-        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 24])->assertStatus(202);
-        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 24])->assertStatus(202);
+        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 24])->assertAccepted();
+        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 24])->assertAccepted();
 
         Queue::assertPushed(PruneEntriesJob::class, 1);
     });
@@ -161,7 +172,7 @@ describe('prune', function () {
 
         // The sync queue runs the job inside the request.
         config(['queue.default' => 'sync']);
-        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 168])->assertStatus(202);
+        $this->postJson('/spectra/api/maintenance/prune', ['hours' => 168])->assertAccepted();
 
         expect(SpectraRequest::query()->pluck('id')->all())->toBe([$recent->id])
             ->and(SpectraRequest::query()->whereKey($old->id)->exists())->toBeFalse();
@@ -191,7 +202,7 @@ describe('rebuild stats', function () {
     it('queues the rebuild', function () {
         Queue::fake();
 
-        $this->postJson('/spectra/api/maintenance/rebuild-stats')->assertStatus(202);
+        $this->postJson('/spectra/api/maintenance/rebuild-stats')->assertAccepted();
 
         Queue::assertPushed(RebuildStatsJob::class);
     });
@@ -208,7 +219,7 @@ describe('rebuild stats', function () {
         SpectraRequest::factory()->create(['created_at' => now()->subDay(), 'provider' => 'openai', 'model' => 'gpt-4o']);
         config(['queue.default' => 'sync']);
 
-        $this->postJson('/spectra/api/maintenance/rebuild-stats')->assertStatus(202);
+        $this->postJson('/spectra/api/maintenance/rebuild-stats')->assertAccepted();
 
         expect($pruned->fresh()?->request_count)->toBe(50)
             ->and($cut->fresh()?->request_count)->toBe(9)

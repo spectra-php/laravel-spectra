@@ -19,6 +19,7 @@ use Spectra\Providers\Google\GeminiUsage;
 use Spectra\Providers\Google\ReadsGeminiParts;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Gemini text-to-speech: `generateContent` responses with inline audio.
@@ -58,10 +59,12 @@ class TtsHandler implements ExtractsModelFromRequest, ExtractsModelFromResponse,
     {
         $inputCharacters = null;
 
-        foreach ($requestData['contents'] ?? [] as $content) {
-            foreach ($content['parts'] ?? [] as $part) {
-                if (isset($part['text'])) {
-                    $inputCharacters = ($inputCharacters ?? 0) + Str::length($part['text']);
+        foreach (Value::array($requestData['contents'] ?? null) as $content) {
+            foreach (Value::array(Value::get($content, 'parts')) as $part) {
+                $text = Value::get($part, 'text');
+
+                if ($text !== null) {
+                    $inputCharacters = ($inputCharacters ?? 0) + Str::length(Value::string($text));
                 }
             }
         }
@@ -81,7 +84,9 @@ class TtsHandler implements ExtractsModelFromRequest, ExtractsModelFromResponse,
      */
     public function extractModelFromResponse(array $response): ?string
     {
-        return filled($response['modelVersion'] ?? null) ? $response['modelVersion'] : null;
+        $model = Value::stringOrNull($response['modelVersion'] ?? null);
+
+        return filled($model) ? $model : null;
     }
 
     /**

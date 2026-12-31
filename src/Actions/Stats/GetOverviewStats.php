@@ -7,6 +7,7 @@ namespace Spectra\Actions\Stats;
 use Spectra\Data\Responses\OverviewStatsResponse;
 use Spectra\Support\DateRange;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 
 /**
  * The overview's headline totals: counts and usage over every request, cost
@@ -30,17 +31,17 @@ class GetOverviewStats
             ->first();
 
         return new OverviewStatsResponse(
-            total_requests: $stats->total_requests ?? 0,
-            total_tokens: $stats->tokens_sum ?? 0,
-            total_cost_in_cents: $stats->cost ?? 0,
-            avg_latency: $stats->latency_avg ?? 0,
-            total_images: $stats->images_sum ?? 0,
-            total_videos: $stats->videos_sum ?? 0,
-            total_duration_seconds: $stats->duration_seconds_sum ?? 0,
-            total_input_characters: $stats->input_characters_sum ?? 0,
-            tts_characters: $stats->tts_characters_sum ?? 0,
-            tts_duration_seconds: $stats->tts_duration_sum ?? 0,
-            stt_duration_seconds: $stats->stt_duration_sum ?? 0,
+            total_requests: Value::int($stats->total_requests ?? 0),
+            total_tokens: Value::int($stats->tokens_sum ?? 0),
+            total_cost_in_cents: Value::float($stats->cost ?? 0),
+            avg_latency: Value::float($stats->latency_avg ?? 0),
+            total_images: Value::int($stats->images_sum ?? 0),
+            total_videos: Value::int($stats->videos_sum ?? 0),
+            total_duration_seconds: Value::float($stats->duration_seconds_sum ?? 0),
+            total_input_characters: Value::int($stats->input_characters_sum ?? 0),
+            tts_characters: Value::int($stats->tts_characters_sum ?? 0),
+            tts_duration_seconds: Value::float($stats->tts_duration_sum ?? 0),
+            stt_duration_seconds: Value::float($stats->stt_duration_sum ?? 0),
         );
     }
 }

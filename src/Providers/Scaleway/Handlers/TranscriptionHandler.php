@@ -13,6 +13,7 @@ use Spectra\Data\Metrics;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Scaleway audio transcription (Whisper), billed per audio minute. The
@@ -50,7 +51,7 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = $responseData['usage'] ?? [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         $promptTokens = Payload::int($usage['prompt_tokens'] ?? $usage['input_tokens'] ?? null);
         $completionTokens = Payload::int($usage['completion_tokens'] ?? $usage['output_tokens'] ?? null);
@@ -77,7 +78,7 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler
             return Payload::float($responseData['duration']);
         }
 
-        $usage = $responseData['usage'] ?? [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         if (isset($usage['type'], $usage['seconds']) && $usage['type'] === 'duration') {
             return Payload::float($usage['seconds']);
@@ -93,6 +94,6 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler
      */
     public function extractResponse(array $response): ?string
     {
-        return $response['text'] ?? null;
+        return Value::stringOrNull($response['text'] ?? null);
     }
 }

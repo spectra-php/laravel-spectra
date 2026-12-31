@@ -6,6 +6,7 @@ namespace Spectra\Support\Concerns;
 
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
+use Spectra\Support\Value;
 
 /**
  * Tells a table that is not there yet from any other database error, so an
@@ -20,10 +21,10 @@ trait DetectsMissingTable
      */
     protected function isMissingTable(QueryException $e): bool
     {
-        $code = (string) ($e->errorInfo[0] ?? $e->getCode());
+        $code = Value::string($e->errorInfo[0] ?? $e->getCode());
 
         // MySQL, MariaDB and SQL Server use 42S02, Postgres 42P01; SQLite only says so in words.
         return in_array($code, ['42S02', '42P01'], true)
-            || Str::contains((string) ($e->errorInfo[2] ?? ''), 'no such table');
+            || Str::contains(Value::string($e->errorInfo[2] ?? ''), 'no such table');
     }
 }

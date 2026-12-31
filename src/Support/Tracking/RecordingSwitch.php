@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Cache;
  * process reads it again after REFRESH_SECONDS. Bound as scoped, so queue
  * workers and Octane start each job and request with a fresh read.
  */
+#[Scoped]
 class RecordingSwitch
 {
     public const CACHE_KEY = 'spectra:recording-paused';

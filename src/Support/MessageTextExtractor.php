@@ -76,7 +76,7 @@ class MessageTextExtractor
 
         // A streamed call stores the text it accumulated, not the provider's chunks.
         if (($response['streaming'] ?? false) === true) {
-            return filled($response['content'] ?? null) ? (string) $response['content'] : null;
+            return filled($response['content'] ?? null) ? Value::stringOrNull($response['content']) : null;
         }
 
         $handler = $this->providers->provider($call->provider)?->resolveHandler((string) $call->endpoint, $response);
@@ -104,7 +104,7 @@ class MessageTextExtractor
             $role = $message['role'] ?? null;
 
             if ($role === 'user' || ($roleOptional && $role === null)) {
-                return $message;
+                return Value::map($message);
             }
         }
 

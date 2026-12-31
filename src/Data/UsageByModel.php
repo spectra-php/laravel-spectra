@@ -6,6 +6,7 @@ namespace Spectra\Data;
 
 use Illuminate\Support\Collection;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * One model's usage for a trackable under one provider: requests, tokens and the cost of
@@ -35,9 +36,9 @@ readonly class UsageByModel extends DataTransferObject
         return $items->map(fn (SpectraRequest $item) => new self(
             model: $item->model,
             provider: $item->provider,
-            requests: $item->requests,
-            tokens: $item->tokens_sum,
-            cost: $item->cost,
+            requests: Value::int($item->requests),
+            tokens: Value::int($item->tokens_sum),
+            cost: Value::float($item->cost),
         ));
     }
 }

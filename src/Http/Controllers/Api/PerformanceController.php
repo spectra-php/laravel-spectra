@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Spectra\Actions\Stats\GetModelPerformance;
 use Spectra\Data\Responses\PerformanceResponse;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 
 /**
  * GET /api/performance: error rate and latency percentiles per model for the
@@ -22,7 +23,7 @@ class PerformanceController extends BaseApiController
     {
         return new PerformanceResponse(models: $getModelPerformance(
             DateRange::fromRequest($request),
-            config('spectra.dashboard.layout', 'full'),
+            Value::string(config('spectra.dashboard.layout', 'full')),
         ));
     }
 }

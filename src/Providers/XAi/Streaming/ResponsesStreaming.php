@@ -8,6 +8,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Providers\Concerns\OpenAiCompatibleResponsesStreaming;
 use Spectra\Providers\XAi\Handlers\ResponsesHandler;
 use Spectra\Providers\XAi\XAiUsage;
+use Spectra\Support\Value;
 
 /**
  * xAI Responses API stream (`response.*` server-sent events). The usage of
@@ -38,8 +39,8 @@ class ResponsesStreaming extends OpenAiCompatibleResponsesStreaming
         }
 
         $merged = parent::usage($data, $currentUsage);
-        $cost = XAiUsage::costInCents($usage);
-        $toolCalls = XAiUsage::toolCalls($usage);
+        $cost = XAiUsage::costInCents(Value::map($usage));
+        $toolCalls = XAiUsage::toolCalls(Value::map($usage));
 
         if ($cost !== null) {
             $merged['reported_cost_in_cents'] = $cost;

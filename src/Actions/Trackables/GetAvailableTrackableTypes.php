@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Actions\Trackables;
 
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * The trackable types (morph classes) that ever made a request, for the
@@ -33,7 +34,7 @@ class GetAvailableTrackableTypes
                 ->value('trackable_type');
 
             if ($next !== null) {
-                $types[] = $last = (string) $next;
+                $types[] = $last = Value::string($next);
             }
         } while ($next !== null);
 

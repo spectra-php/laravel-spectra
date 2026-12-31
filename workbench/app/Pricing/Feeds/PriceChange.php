@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Spectra\Support\Pricing\Feeds;
+namespace Workbench\App\Pricing\Feeds;
 
 /**
  * One price that differs between a price feed and the catalog, in cents.

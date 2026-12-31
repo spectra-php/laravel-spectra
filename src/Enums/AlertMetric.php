@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Enums;
 
+use Spectra\Support\Value;
+
 /**
  * What an alert rule watches over its window: the share of failed calls, the
  * 95th percentile or average latency of successful calls, the spend in cents,
@@ -51,7 +53,7 @@ enum AlertMetric: string
         return match ($this) {
             self::ErrorRate => round($value * 100, 1).'%',
             self::LatencyP95, self::LatencyAverage => number_format($value).' ms',
-            self::Cost => config('spectra.costs.currency_symbol', '$').number_format($value / 100, 2),
+            self::Cost => Value::string(config('spectra.costs.currency_symbol', '$')).number_format($value / 100, 2),
             self::Requests => number_format($value),
         };
     }

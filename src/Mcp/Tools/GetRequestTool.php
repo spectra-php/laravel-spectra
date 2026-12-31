@@ -11,24 +11,25 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Spectra\Actions\Requests\GetRequestDetails;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\MessageTextExtractor;
+use Spectra\Support\Value;
 
 /**
  * One recorded AI call in full: what was sent, what came back, its tokens,
  * cost, timing and error, as the dashboard's request page shows it. Long
  * text is cut at `max_chars`, so a large payload can't flood the agent.
  */
+#[Name('get-request')]
 #[Description('Get one recorded AI call in full: the last user message and the reply as text, the stored request and response bodies, tokens, cost, latency, error, tags, metadata and its trace. Long text is cut at max_chars.')]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetRequestTool extends SpectraTool
 {
-    protected string $name = 'get-request';
-
     /** The stored columns the agent gets, besides the texts, bodies and cost. */
     protected const FIELDS = [
         'id', 'created_at', 'provider', 'model', 'snapshot', 'model_type', 'endpoint',
@@ -63,8 +64,8 @@ class GetRequestTool extends SpectraTool
             'max_chars' => ['nullable', 'integer', 'min:200', 'max:50000'],
         ]);
 
-        $id = (string) $request->get('id');
-        $maxChars = (int) ($request->get('max_chars') ?? self::MAX_CHARS);
+        $id = Value::string($request->get('id'));
+        $maxChars = Value::int($request->get('max_chars') ?? self::MAX_CHARS);
         $call = SpectraRequest::query()->find($id);
 
         if ($call === null) {
@@ -74,15 +75,15 @@ class GetRequestTool extends SpectraTool
         $details = $getRequestDetails($id)->data;
         $trace = is_array($details['trace'] ?? null) ? $details['trace'] : null;
 
-        return Response::structured($this->truncate([
+        return Response::structured(Value::map($this->truncate([
             ...Arr::only($details, self::FIELDS),
-            'cost' => $this->cost((float) ($details['total_cost_in_cents'] ?? 0)),
+            'cost' => $this->cost(Value::float($details['total_cost_in_cents'] ?? 0)),
             'prompt_text' => $extractor->prompt($call->request),
             'reply_text' => $extractor->reply($call),
             'request_body' => $this->encode($call->request),
             'response_body' => $this->encode($call->response),
             'trace' => $trace === null ? null : Arr::only($trace, ['trace_id', 'request_count', 'failed_count', 'position']),
-        ], $maxChars));
+        ], $maxChars)));
     }
 
     /**

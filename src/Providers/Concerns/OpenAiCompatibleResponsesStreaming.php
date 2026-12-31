@@ -7,6 +7,7 @@ namespace Spectra\Providers\Concerns;
 use Illuminate\Support\Arr;
 use Spectra\Data\TokenMetrics;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Stream handler for OpenAI-compatible Responses API streams (`response.*`
@@ -57,7 +58,7 @@ abstract class OpenAiCompatibleResponsesStreaming extends StreamHandler
             return $currentUsage;
         }
 
-        return array_merge($currentUsage, $this->tokensFromUsage($usage)->toUsageArray());
+        return array_merge($currentUsage, $this->tokensFromUsage(Value::map($usage))->toUsageArray());
     }
 
     /**
@@ -102,6 +103,6 @@ abstract class OpenAiCompatibleResponsesStreaming extends StreamHandler
             return [];
         }
 
-        return is_array($data['response'] ?? null) ? $data['response'] : [];
+        return Value::map($data['response'] ?? null);
     }
 }

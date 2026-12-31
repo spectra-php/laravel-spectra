@@ -9,12 +9,29 @@ declare(strict_types=1);
  */
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 function spectraMigration(string $name): object
 {
     return include __DIR__."/../../database/migrations/{$name}.php";
 }
+
+it('creates only the tables a half-finished run of a create migration left out', function (string $migration, string $missing, string $kept) {
+    Schema::disableForeignKeyConstraints();
+    Schema::drop($missing);
+    Schema::enableForeignKeyConstraints();
+    DB::table($kept)->insert(['id' => (string) Str::uuid(), 'name' => 'kept']);
+
+    spectraMigration($migration)->up();
+
+    expect(Schema::hasTable($missing))->toBeTrue()
+        ->and(DB::table($kept)->value('name'))->toBe('kept');
+})->with([
+    'the first tables' => ['2026_03_01_000001_create_spectra_entries', 'spectra_requests_tags', 'spectra_tags'],
+    'the evaluation tables' => ['2026_11_04_000005_create_spectra_evaluation_tables', 'spectra_eval_results', 'spectra_datasets'],
+]);
 
 it('runs the trackable id migration again without changes', function () {
     spectraMigration('2026_06_05_000001_change_trackable_id_to_string_on_spectra_tables')->up();

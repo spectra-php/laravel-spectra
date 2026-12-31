@@ -19,7 +19,7 @@ use Spectra\Support\Tracking\PayloadStore;
 class GetNextAnnotationItem
 {
     /** Calls of a trace shown to the reviewer. */
-    private const CALLS = 25;
+    private const int CALLS = 25;
 
     /**
      * Create a new get next annotation item action instance.

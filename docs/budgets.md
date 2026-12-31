@@ -314,7 +314,7 @@ Event::listen(BudgetExceeded::class, function ($event) {
 <a name="configuration"></a>
 ## Configuration
 
-Set global budget defaults in `config/spectra.php`. They apply when a budget doesn't set its own thresholds or behavior:
+The `budget` block in `config/spectra.php` turns budgets on or off and names the provider and model the middleware checks by default:
 
 ```php
 'budget' => [

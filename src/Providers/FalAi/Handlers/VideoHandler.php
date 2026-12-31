@@ -18,6 +18,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Providers\FalAi\Concerns\HandlesFalRequests;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * fal.ai video models (Kling, Veo, Seedance, MiniMax, ...), whose results
@@ -113,7 +114,7 @@ class VideoHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
                     return null;
                 }
 
-                $type = Str::lower($video['content_type'] ?? $response->header('Content-Type'));
+                $type = Str::lower(Value::string($video['content_type'] ?? $response->header('Content-Type')));
 
                 $extension = match (true) {
                     Str::contains($type, 'webm') => 'webm',

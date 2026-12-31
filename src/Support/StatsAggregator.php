@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Support;
 
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
@@ -22,6 +23,7 @@ use Spectra\Support\Query\RollupSchema;
  * for successful ones only, so the daily stats agree with the dashboard and
  * stay right after the requests they came from are pruned.
  */
+#[Singleton]
 class StatsAggregator
 {
     /** Rows saved per statement when rebuilding a day. */
@@ -176,8 +178,8 @@ class StatsAggregator
             return 0;
         }
 
-        $firstDay = Date::parse($oldest)->startOfDay();
-        $lastDay = Date::parse($newest)->startOfDay();
+        $firstDay = Date::parse(Value::string($oldest))->startOfDay();
+        $lastDay = Date::parse(Value::string($newest))->startOfDay();
 
         // Days around the stored requests have nothing to rebuild from.
         $this->statsBetween($startDate, $firstDay->copy()->subDay())->delete();
@@ -230,7 +232,7 @@ class StatsAggregator
             }
         });
 
-        return (int) $global->sum('request_count');
+        return Value::int($global->sum('request_count'));
     }
 
     /**
@@ -238,7 +240,7 @@ class StatsAggregator
      * Grouped by trackable, only the requests that have one.
      *
      * @param  list<string>  $dimensions
-     * @return Collection<int, non-empty-array<array-key, mixed>>
+     * @return Collection<int, non-empty-array<string, mixed>>
      */
     protected function groupedRows(CarbonInterface $day, array $dimensions, bool $hasKey): Collection
     {
@@ -274,12 +276,12 @@ class StatsAggregator
             ->groupBy($dimensions)
             ->get()
             ->map(function (object $row) use ($stat, $date, $now, $hasKey, $day): array {
-                $values = (array) $row;
+                $values = Value::map((array) $row);
                 $values['trackable_type'] ??= null;
                 $values['trackable_id'] ??= null;
 
                 if ($hasKey) {
-                    $values['stat_key'] = DailyStatUpsert::key($day->format('Y-m-d'), $values['provider'], $values['model'], $values['model_type'], $values['trackable_type'], $values['trackable_id']);
+                    $values['stat_key'] = DailyStatUpsert::key($day->format('Y-m-d'), Value::string($values['provider']), Value::string($values['model']), Value::stringOrNull($values['model_type']), Value::stringOrNull($values['trackable_type']), Value::stringOrNull($values['trackable_id']));
                 } else {
                     unset($values['latency_samples']);
                 }

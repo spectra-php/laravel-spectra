@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Support;
 
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 /**
  * Writes generated media (images, audio, video) to the configured media disk
@@ -16,14 +17,17 @@ class MediaPersister
 {
     /**
      * Store a generated media file on the configured disk and return its path.
+     *
+     * @throws RuntimeException when the disk refuses the file, so no row points at a file that isn't there
      */
     public function store(string $requestId, int $index, string $content, string $extension): string
     {
-        $disk = config('spectra.storage.media.disk', 'local');
-        $basePath = config('spectra.storage.media.path', 'spectra-media');
+        $disk = Value::stringOrNull(config('spectra.storage.media.disk', 'local'));
+        $basePath = Value::string(config('spectra.storage.media.path', 'spectra-media'));
         $path = "{$basePath}/{$requestId}/{$index}.{$extension}";
 
-        Storage::disk($disk)->put($path, $content);
+        // A disk that doesn't throw answers false instead.
+        throw_unless(Storage::disk($disk)->put($path, $content), RuntimeException::class, "Spectra could not write {$path} to the media disk.");
 
         return $path;
     }

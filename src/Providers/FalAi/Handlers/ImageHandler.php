@@ -18,6 +18,7 @@ use Spectra\Providers\Concerns\ReadsImageTypes;
 use Spectra\Providers\FalAi\Concerns\HandlesFalRequests;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * fal.ai image models, called directly or through the queue.
@@ -115,7 +116,7 @@ class ImageHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
                     return null;
                 }
 
-                $extension = $this->imageExtension($image['content_type'] ?? $response->header('Content-Type')) ?? 'png';
+                $extension = $this->imageExtension(Value::stringOrNull($image['content_type'] ?? $response->header('Content-Type'))) ?? 'png';
 
                 return $persister->store($requestId, $index, $response->body(), $extension);
             });

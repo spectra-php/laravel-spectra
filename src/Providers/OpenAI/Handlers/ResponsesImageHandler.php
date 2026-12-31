@@ -17,6 +17,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Responses API answers that used the `image_generation` tool.
@@ -71,7 +72,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
         $usage = $responseData['usage'] ?? null;
 
         return new Metrics(
-            tokens: is_array($usage) ? OpenAiUsage::fromResponses($usage) : new TokenMetrics,
+            tokens: is_array($usage) ? OpenAiUsage::fromResponses(Value::map($usage)) : new TokenMetrics,
             image: new ImageMetrics(
                 count: $this->countImageGenerationCalls($responseData),
             ),
@@ -89,15 +90,19 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
 
         foreach ($this->getOutputItems($response) as $outputItem) {
             if (($outputItem['type'] ?? null) === 'image_generation_call') {
-                $parts[] = blank($outputItem['result'] ?? null) && filled($outputItem['revised_prompt'] ?? null)
-                    ? $outputItem['revised_prompt']
+                $revisedPrompt = Value::stringOrNull($outputItem['revised_prompt'] ?? null);
+
+                $parts[] = blank($outputItem['result'] ?? null) && filled($revisedPrompt)
+                    ? $revisedPrompt
                     : '[base64 image data]';
             }
 
             if (($outputItem['type'] ?? null) === 'message' && is_array($outputItem['content'] ?? null)) {
                 foreach ($outputItem['content'] as $contentItem) {
-                    if (filled($contentItem['text'] ?? null)) {
-                        $parts[] = $contentItem['text'];
+                    $text = Value::stringOrNull(Value::get($contentItem, 'text'));
+
+                    if (filled($text)) {
+                        $parts[] = $text;
                     }
                 }
             }
@@ -113,7 +118,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
      */
     public function extractFinishReason(array $response): ?string
     {
-        return $response['status'] ?? null;
+        return Value::stringOrNull($response['status'] ?? null);
     }
 
     /**

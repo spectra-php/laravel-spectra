@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Touches;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spectra\Support\Value;
 
 /**
  * One example of a dataset: the input an evaluation runs the AI code on,
@@ -21,20 +24,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $source_request_id
  * @property CarbonInterface|null $created_at
  */
+#[Guarded(['id'])]
+#[Touches(['dataset'])]
 class SpectraDatasetExample extends Model
 {
     use HasUuids;
 
     public const UPDATED_AT = null;
-
-    protected $guarded = [];
-
-    /**
-     * Adding or changing an example counts as updating its dataset.
-     *
-     * @var list<string>
-     */
-    protected $touches = ['dataset'];
 
     /**
      * Get the attributes that should be cast.
@@ -42,9 +38,9 @@ class SpectraDatasetExample extends Model
     protected function casts(): array
     {
         return [
-            'input' => 'json',
-            'expected' => 'json',
-            'metadata' => 'json',
+            'input' => 'array',
+            'expected' => 'array',
+            'metadata' => 'array',
             'created_at' => 'datetime',
         ];
     }
@@ -54,7 +50,7 @@ class SpectraDatasetExample extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 
     /**

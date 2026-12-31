@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spectra\Enums\ScoreSource;
 use Spectra\Enums\ScoreType;
+use Spectra\Support\Value;
 
 /**
  * A quality signal attached to an AI call, a trace or a conversation: a user's
@@ -31,13 +33,12 @@ use Spectra\Enums\ScoreType;
  * @property array<string, mixed>|null $metadata
  * @property CarbonInterface|null $created_at
  */
+#[Guarded(['id'])]
 class SpectraScore extends Model
 {
     use HasUuids;
 
     public const UPDATED_AT = null;
-
-    protected $guarded = [];
 
     /**
      * Get the attributes that should be cast.
@@ -48,7 +49,7 @@ class SpectraScore extends Model
             'type' => ScoreType::class,
             'source' => ScoreSource::class,
             'value' => 'float',
-            'metadata' => 'json',
+            'metadata' => 'array',
             'created_at' => 'datetime',
         ];
     }
@@ -58,7 +59,7 @@ class SpectraScore extends Model
      */
     public function getConnectionName(): ?string
     {
-        return config('spectra.storage.connection');
+        return Value::stringOrNull(config('spectra.storage.connection'));
     }
 
     /**

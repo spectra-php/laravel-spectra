@@ -13,7 +13,7 @@ use Spectra\Models\SpectraEvalRun;
 class GetEvaluations
 {
     /** Runs listed per evaluation. */
-    private const RUNS = 10;
+    private const int RUNS = 10;
 
     /**
      * Get the evaluations, newest run first.

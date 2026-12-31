@@ -12,6 +12,7 @@ use Spectra\Providers\Replicate\Handlers\ImageHandler;
 use Spectra\Providers\Replicate\Handlers\TextHandler;
 use Spectra\Providers\Replicate\Handlers\VideoHandler;
 use Spectra\Support\Pricing\PricingLookup;
+use Spectra\Support\Value;
 
 /**
  * Replicate predictions: official models, community versions and
@@ -62,7 +63,7 @@ class Replicate extends Provider implements ExtractsPricingTierFromResponse
      */
     public function extractPricingTierFromResponse(array $responseData): ?string
     {
-        $resolution = $responseData['input']['resolution'] ?? null;
+        $resolution = Value::get($responseData, 'input', 'resolution');
         $model = $responseData['model'] ?? null;
 
         if (! is_string($resolution) || Str::lower($resolution) !== '1080p' || ! is_string($model)) {

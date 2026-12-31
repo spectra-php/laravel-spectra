@@ -16,6 +16,7 @@ use Spectra\Providers\Google\Handlers\ImageHandler;
 use Spectra\Providers\Google\Handlers\TtsHandler;
 use Spectra\Providers\Google\Handlers\VideoHandler;
 use Spectra\Providers\Provider;
+use Spectra\Support\Value;
 
 /**
  * The Gemini Developer API (generativelanguage.googleapis.com).
@@ -101,14 +102,16 @@ class Google extends Provider implements ExtractsPricingTierFromRequest, Extract
         // response (running, no `done` yet) to the poll that finishes it, so
         // the submit's request is remembered for that poll and repeated polls
         // of the same job update one row.
-        $operation = $responseData['name'] ?? null;
+        $operation = Value::stringOrNull($responseData['name'] ?? null);
 
         if (filled($operation) && Str::contains($operation, '/operations/')) {
             return $operation;
         }
 
-        return filled($responseData['responseId'] ?? null)
-            ? $responseData['responseId']
+        $responseId = Value::stringOrNull($responseData['responseId'] ?? null);
+
+        return filled($responseId)
+            ? $responseId
             : parent::extractResponseId($response, $endpoint);
     }
 
@@ -129,9 +132,8 @@ class Google extends Provider implements ExtractsPricingTierFromRequest, Extract
             return $tier;
         }
 
-        $resolution = $requestData['parameters']['resolution']
-            ?? $requestData['instances'][0]['parameters']['resolution']
-            ?? null;
+        $resolution = Value::get($requestData, 'parameters', 'resolution')
+            ?? Value::get($requestData, 'instances', 0, 'parameters', 'resolution');
 
         // 4K has no tier of its own yet; it is left at the base price.
         return is_string($resolution) && Str::lower($resolution) === '1080p' ? PricingTier::Hd->value : null;
@@ -146,7 +148,7 @@ class Google extends Provider implements ExtractsPricingTierFromRequest, Extract
     {
         $response = $this->normalise($responseData);
 
-        return GeminiUsage::pricingTier($response['usageMetadata']['serviceTier'] ?? $response['serviceTier'] ?? null);
+        return GeminiUsage::pricingTier(Value::get($response, 'usageMetadata', 'serviceTier') ?? $response['serviceTier'] ?? null);
     }
 
     /**
@@ -167,6 +169,6 @@ class Google extends Provider implements ExtractsPricingTierFromRequest, Extract
      */
     protected function normalise(array $data): array
     {
-        return GeminiUsage::isChunkList($data) ? GeminiUsage::mergeChunks($data) : $data;
+        return GeminiUsage::isChunkList($data) ? GeminiUsage::mergeChunks($data) : Value::map($data);
     }
 }

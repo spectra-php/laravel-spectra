@@ -13,6 +13,7 @@ use Spectra\Data\Metrics;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Groq Whisper transcriptions and translations, billed per minute of audio.
@@ -58,7 +59,7 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = is_array($responseData['usage'] ?? null) ? $responseData['usage'] : [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         return new Metrics(
             tokens: new TokenMetrics(
@@ -78,7 +79,7 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler
      */
     public function extractResponse(array $response): ?string
     {
-        return $response['text'] ?? null;
+        return Value::stringOrNull($response['text'] ?? null);
     }
 
     /**

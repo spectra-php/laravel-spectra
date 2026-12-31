@@ -19,6 +19,7 @@ use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Providers\OpenAI\Streaming\TextStreaming;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Text generation: Chat Completions, legacy Completions, the Responses API
@@ -70,6 +71,8 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
         if (! is_array($usage)) {
             return new Metrics(tokens: new TokenMetrics);
         }
+
+        $usage = Value::map($usage);
 
         return new Metrics(
             tokens: self::isResponsesApi($responseData) || self::isCompaction($responseData)
@@ -125,7 +128,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public function extractFinishReason(array $response): ?string
     {
-        return data_get($response, 'choices.0.finish_reason') ?? self::responseFinishReason($response);
+        return Value::stringOrNull(data_get($response, 'choices.0.finish_reason')) ?? self::responseFinishReason($response);
     }
 
     /**
@@ -136,7 +139,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
     public static function responseFinishReason(array $response): ?string
     {
         $status = $response['status'] ?? null;
-        $reason = $response['incomplete_details']['reason'] ?? null;
+        $reason = Value::stringOrNull(Value::get($response, 'incomplete_details', 'reason'));
 
         if ($status === 'incomplete' && filled($reason)) {
             return $reason;
@@ -192,7 +195,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public static function isBatch(array $data): bool
     {
-        return isset($data['custom_id'], $data['response']['body']);
+        return isset($data['custom_id']) && Value::get($data, 'response', 'body') !== null;
     }
 
     /**
@@ -204,7 +207,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
     public static function unwrapBatch(array $data): array
     {
         if (self::isBatch($data)) {
-            return $data['response']['body'] ?? [];
+            return Value::map(Value::get($data, 'response', 'body'));
         }
 
         return $data;

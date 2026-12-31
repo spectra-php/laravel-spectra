@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Spectra\Actions\Media;
 
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use Spectra\Exceptions\MediaUnavailableException;
+use Spectra\Providers\OpenAI\OpenAI;
 use Spectra\Support\ApiKeyResolver;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -18,8 +18,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class StreamOpenAiVideo
 {
-    private const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
-
     /**
      * Create a new stream OpenAI video action instance.
      */
@@ -30,7 +28,8 @@ class StreamOpenAiVideo
     /**
      * Get a download stream of the Sora video's content from the OpenAI API.
      *
-     * @throws MediaUnavailableException when no OpenAI API key is configured
+     * @throws MediaUnavailableException when no OpenAI API key is configured, or OpenAI
+     *                                   doesn't serve the video (it deletes one that expired)
      */
     public function __invoke(string $videoId): StreamedResponse
     {
@@ -40,36 +39,19 @@ class StreamOpenAiVideo
 
         $response = Http::withoutAITracking()
             ->withToken($apiKey)
-            ->throw()
             ->withOptions(['stream' => true])
-            ->get("{$this->resolveBaseUrl()}/videos/{$videoId}/content");
+            ->get("{$this->apiKeyResolver->resolveApiUrl('openai', OpenAI::API_URL)}/videos/{$videoId}/content");
+
+        throw_if($response->notFound() || $response->status() === 410, MediaUnavailableException::class, 'OpenAI no longer has this video.');
+        throw_if($response->failed(), MediaUnavailableException::class, "OpenAI answered {$response->status()} for this video.", 502);
 
         $body = $response->toPsrResponse()->getBody();
 
-        return response()->stream(function () use ($body) {
+        return response()->streamDownload(function () use ($body) {
             while (! $body->eof()) {
                 echo $body->read(8192);
                 flush();
             }
-        }, 200, [
-            'Content-Type' => 'video/mp4',
-            'Content-Disposition' => "attachment; filename=\"{$videoId}.mp4\"",
-        ]);
-    }
-
-    /**
-     * Resolve the configured OpenAI base URL, without a trailing slash.
-     *
-     * "api.openai.com/v1" in openai-php's config has no scheme, so one is added.
-     */
-    private function resolveBaseUrl(): string
-    {
-        $baseUrl = $this->apiKeyResolver->resolveBaseUrl('openai') ?? self::DEFAULT_BASE_URL;
-
-        if (! Str::startsWith($baseUrl, ['http://', 'https://'])) {
-            $baseUrl = "https://{$baseUrl}";
-        }
-
-        return Str::rtrim($baseUrl, '/');
+        }, "{$videoId}.mp4", ['Content-Type' => 'video/mp4']);
     }
 }

@@ -27,6 +27,9 @@ use Spectra\Providers\Provider;
  */
 class OpenAI extends Provider implements ExtractsPricingTierFromRequest, ExtractsPricingTierFromResponse
 {
+    /** Where the API is called when the app configures no base URL of its own. */
+    public const string API_URL = 'https://api.openai.com/v1';
+
     /**
      * Get the provider's slug.
      */

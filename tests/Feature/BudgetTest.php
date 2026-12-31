@@ -161,7 +161,7 @@ it('dispatches a warning threshold event once spend passes the warning percentag
 
     app(BudgetEnforcer::class)->enforce($this->user, $this->defaultProvider, $this->defaultModel);
 
-    Event::assertDispatched(BudgetThresholdReached::class, fn (BudgetThresholdReached $event) => $event->thresholdType === 'warning');
+    Event::assertDispatched(fn (BudgetThresholdReached $event) => $event->thresholdType === 'warning');
 });
 
 it('returns the daily and monthly budget left after recorded spend', function () {
@@ -311,7 +311,7 @@ it('never fires a warning threshold set to 0 and lets the critical one fire on i
     app(BudgetEnforcer::class)->enforce($user, 'openai', 'gpt-4o');
 
     Event::assertDispatchedTimes(BudgetThresholdReached::class, 1);
-    Event::assertDispatched(BudgetThresholdReached::class, fn (BudgetThresholdReached $event) => $event->thresholdType === 'critical');
+    Event::assertDispatched(fn (BudgetThresholdReached $event) => $event->thresholdType === 'critical');
 });
 
 it('lets the warning run up to the limit when the critical threshold is 0', function () {
@@ -323,7 +323,7 @@ it('lets the warning run up to the limit when the critical threshold is 0', func
     app(BudgetEnforcer::class)->enforce($user, 'openai', 'gpt-4o');
 
     Event::assertDispatchedTimes(BudgetThresholdReached::class, 1);
-    Event::assertDispatched(BudgetThresholdReached::class, fn (BudgetThresholdReached $event) => $event->thresholdType === 'warning');
+    Event::assertDispatched(fn (BudgetThresholdReached $event) => $event->thresholdType === 'warning');
 });
 
 it('reads only the spend of the limits a budget sets when a request is saved, binding the key as a string', function () {

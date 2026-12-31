@@ -17,6 +17,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\Replicate\Concerns\HandlesPredictions;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Replicate predictions from language models (Claude, DeepSeek, Llama, ...).
@@ -47,8 +48,8 @@ class TextHandler implements ExtractsModelFromRequest, ExtractsModelFromResponse
     {
         return new Metrics(
             tokens: new TokenMetrics(
-                promptTokens: Payload::int($responseData['metrics']['input_token_count'] ?? null),
-                completionTokens: Payload::int($responseData['metrics']['output_token_count'] ?? null),
+                promptTokens: Payload::int(Value::get($responseData, 'metrics', 'input_token_count')),
+                completionTokens: Payload::int(Value::get($responseData, 'metrics', 'output_token_count')),
             ),
         );
     }

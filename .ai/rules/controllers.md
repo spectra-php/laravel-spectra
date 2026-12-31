@@ -7,13 +7,15 @@ paths:
 # Controllers, routes and middleware
 
 ## Every dashboard controller is behind viewSpectra
-API controllers extend `Http\Controllers\Api\BaseApiController`, whose constructor middleware denies anyone the `viewSpectra` gate refuses (`tests/Unit/ArchTest.php` checks the parent class). `DashboardController` checks the same gate. The default gate allows only the `local` environment; users redefine it. Never add a route or controller that skips the gate.
+API controllers extend `Http\Controllers\Api\BaseApiController`, whose `#[Authorize('viewSpectra')]` attribute denies anyone the `viewSpectra` gate refuses (`tests/Unit/ArchTest.php` checks the parent class). `DashboardController` checks the same gate. The default gate allows only the `local` environment; users redefine it. Never add a route or controller that skips the gate.
 
 The one exception is the page a shared [dashboard](docs/dashboards.md)'s viewer opens: `routes/dashboards.php` and `Http\Controllers\Dashboards\`, under their own `dashboards.middleware`, because viewers aren't dashboard users. Each of these controllers checks the viewer against the saved dashboard through `DashboardTrackableResolver` and fails closed (no user, no trackable, or a trackable the dashboard isn't for is a 403). The scope comes only from the saved dashboard and the viewer, never from the request, and everything they answer goes through `BuildDashboard`, whose DTOs hold a fixed list of fields: no prompt, response, metadata, id or trace, and no cost on a dashboard that hides costs. Add nothing else there.
 
 These pages share no code with the main dashboard, and every one of their URLs sits under `{path}/dashboards/{id}`. Viewer controllers, `Actions/Dashboards` and `Support/Dashboards` run their own queries on the models: never call an Action of another area, `RequestAggregateQuery` or `CostQueryBuilder`/`UsageQueryBuilder` from them, and never add a viewer parameter to a main dashboard Action, so a change there can't reach a viewer (`tests/Unit/ArchTest.php` checks this). What they may use is what isn't a dashboard screen's: the models, `DateRange`, `Percentiles`, `MessageTextExtractor`, `ProviderRegistry` and `BudgetEnforcer`.
 
 ## One invokable controller per endpoint
+A controller extends nothing from the framework (`BaseApiController` is a plain abstract class, as `App\Http\Controllers\Controller` is in a Laravel 13 app). Check input with `$request->validate([...])`, never a hand-written `abort(400)`; answer a write with `response()->json([...])`; and take the signed-in user with `#[CurrentUser] ?Authenticatable $user` when that is all the request is needed for.
+
 Each controller has one `__invoke()` and is named for what it serves (`CostsController`, `ShowRequestController`, `ServeAudioController`). It reads the date range with `DateRange::fromRequest($request)`, method-injects the Actions it needs, calls them and returns a response DTO from `Data/Responses`. A write endpoint, or a read whose answer a `Support` service already gives, method-injects that service instead (`AnnotationQueues`, `RecordingSwitch`, `AlertMonitor`). No queries, cost maths or formatting in the controller body; loading the one model the endpoint is about (`SpectraRequest::query()->findOrFail($id)`) to hand it to an Action is fine.
 
 ## Return response DTOs

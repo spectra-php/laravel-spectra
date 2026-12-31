@@ -6,6 +6,7 @@ namespace Spectra\Actions\Config;
 
 use Spectra\Data\Responses\DashboardConfigResponse;
 use Spectra\Enums\ModelType;
+use Spectra\Support\Value;
 
 /**
  * The settings the SPA needs before it renders: the configured layout and the
@@ -18,7 +19,7 @@ class GetDashboardConfig
      */
     public function __invoke(): DashboardConfigResponse
     {
-        $layout = config('spectra.dashboard.layout', 'full');
+        $layout = Value::string(config('spectra.dashboard.layout', 'full'));
 
         $modelTypes = collect(ModelType::cases())->map(fn (ModelType $type) => [
             'value' => $type->value,

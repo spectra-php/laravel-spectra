@@ -8,6 +8,7 @@ use Spectra\Data\DashboardStats;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\DateRange;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -39,7 +40,7 @@ class GetDashboardStats
             ->groupBy('day')
             ->orderBy('day')
             ->get()
-            ->map(fn (stdClass $row) => (int) $row->requests)
+            ->map(fn (stdClass $row) => Value::int($row->requests))
             ->all();
 
         $byType = $scope->calls($dateRange)->toBase()
@@ -51,23 +52,23 @@ class GetDashboardStats
             ->get();
 
         return new DashboardStats(
-            total_requests: (int) $totals->requests,
-            total_tokens: (int) $totals->tokens,
-            total_images: (int) $totals->images,
-            total_videos: (int) $totals->videos,
-            total_tts_characters: (int) $totals->tts_characters,
-            stt_duration_seconds: (float) $totals->stt_seconds,
-            avg_latency: (float) ($totals->latency ?? 0),
-            total_cost: $showCosts ? (float) $totals->cost : null,
+            total_requests: Value::int($totals->requests),
+            total_tokens: Value::int($totals->tokens),
+            total_images: Value::int($totals->images),
+            total_videos: Value::int($totals->videos),
+            total_tts_characters: Value::int($totals->tts_characters),
+            stt_duration_seconds: Value::float($totals->stt_seconds),
+            avg_latency: Value::float($totals->latency ?? 0),
+            total_cost: $showCosts ? Value::float($totals->cost) : null,
             request_trend: $trend,
             latency_by_model_type: $byType->map(fn (stdClass $row) => [
-                'model_type' => (string) ($row->model_type ?? 'unknown'),
-                'label' => ModelType::labelFor($row->model_type),
-                'count' => (int) $row->requests,
-                'avg_latency' => (float) ($row->latency ?? 0),
+                'model_type' => Value::string($row->model_type ?? 'unknown'),
+                'label' => ModelType::labelFor(Value::stringOrNull($row->model_type)),
+                'count' => Value::int($row->requests),
+                'avg_latency' => Value::float($row->latency ?? 0),
             ])->values()->all(),
             cost_by_model_type: $showCosts
-                ? $byType->mapWithKeys(fn (stdClass $row) => [(string) ($row->model_type ?? 'unknown') => (float) $row->cost])->all()
+                ? $byType->mapWithKeys(fn (stdClass $row) => [Value::string($row->model_type ?? 'unknown') => Value::float($row->cost)])->all()
                 : null,
         );
     }

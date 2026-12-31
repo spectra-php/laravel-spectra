@@ -14,6 +14,7 @@ use Spectra\Data\AudioMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Mistral text-to-speech (`/v1/audio/speech`).
@@ -53,7 +54,7 @@ class SpeechHandler implements ExtractsModelFromResponse, Handler, HasMedia
     {
         return new Metrics(
             audio: new AudioMetrics(
-                inputCharacters: isset($requestData['input']) ? Str::length((string) $requestData['input']) : null,
+                inputCharacters: isset($requestData['input']) ? Str::length(Value::string($requestData['input'])) : null,
             ),
         );
     }
@@ -91,7 +92,7 @@ class SpeechHandler implements ExtractsModelFromResponse, Handler, HasMedia
             return [];
         }
 
-        $format = $responseData['_request_data']['response_format'] ?? 'mp3';
+        $format = Value::string(Value::get($responseData, '_request_data', 'response_format'), 'mp3');
 
         return [
             app(MediaPersister::class)->store($requestId, 0, $content, $format),

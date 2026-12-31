@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Concerns;
 
+use Spectra\Support\Value;
+
 /**
  * Dispatches Spectra's own jobs where `spectra.queue` says: its connection,
  * its queue and, for recording jobs, its delay.
@@ -19,15 +21,15 @@ trait DispatchesOnSpectraQueue
     {
         $pending = dispatch($job);
 
-        if ($connection = config('spectra.queue.connection')) {
+        if ($connection = Value::stringOrNull(config('spectra.queue.connection'))) {
             $pending->onConnection($connection);
         }
 
-        if ($queue = config('spectra.queue.queue')) {
+        if ($queue = Value::stringOrNull(config('spectra.queue.queue'))) {
             $pending->onQueue($queue);
         }
 
-        if ($withDelay && ($delay = config('spectra.queue.delay'))) {
+        if ($withDelay && ($delay = Value::int(config('spectra.queue.delay')))) {
             $pending->delay($delay);
         }
     }

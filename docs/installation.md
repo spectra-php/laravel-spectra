@@ -5,8 +5,8 @@
 <a name="requirements"></a>
 ## Requirements
 
-- PHP 8.2 or higher (PHP 8.3+ required for Laravel 13)
-- Laravel 12.x or 13.x
+- PHP 8.3 or higher
+- Laravel 13.5 or higher
 - MySQL 8.0+ or PostgreSQL 13+
 
 <a name="install-the-package"></a>
@@ -26,8 +26,8 @@ composer require james-heinrich/getid3
 ```
 :::
 
-::: tip Upgrading from 3.x, 2.x or 1.x?
-Read the [Upgrade Guide](/upgrade). Most apps only need to run `php artisan spectra:install` once.
+::: tip Upgrading from an earlier version?
+Read the [Upgrade Guide](/upgrade). Spectra 5 needs Laravel 13.5 and PHP 8.3, and has no migration of its own. Coming from 3.x or earlier, also run `php artisan spectra:install` once.
 :::
 
 Then publish Spectra's assets and run the database migrations with the `spectra:install` Artisan command:
@@ -69,7 +69,7 @@ The Spectra dashboard lives at the `/spectra` route. By default, you can only op
 ```php
 use Illuminate\Support\Facades\Gate;
 
-// In your AuthServiceProvider or AppServiceProvider:
+// In the boot method of your AppServiceProvider:
 Gate::define('viewSpectra', function ($user) {
     return in_array($user->email, [
         'admin@example.com',
@@ -142,8 +142,10 @@ Then define the corresponding connection in `config/database.php`:
 ],
 ```
 
-Run migrations on the separate connection with:
+Then run your migrations as usual. Spectra's migrations choose this connection themselves:
 
 ```shell
-php artisan migrate --database=spectra
+php artisan migrate
 ```
+
+Don't pass `--database=spectra`: that option moves the whole run, your app's own migrations included, to the Spectra database.

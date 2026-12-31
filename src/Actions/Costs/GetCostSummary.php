@@ -10,6 +10,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Support\DateRange;
 use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Query\RequestAggregateQuery;
+use Spectra\Support\Value;
 
 /**
  * What was spent in a period, narrowed to a model, a trackable or a tag, and
@@ -54,9 +55,9 @@ class GetCostSummary
             ->first();
 
         return new CostSummary(
-            cost_in_cents: $totals->cost ?? 0.0,
-            requests: $totals->requests ?? 0,
-            failed_requests: $totals->failed_requests ?? 0,
+            cost_in_cents: Value::float($totals->cost ?? 0.0),
+            requests: Value::int($totals->requests ?? 0),
+            failed_requests: Value::int($totals->failed_requests ?? 0),
             unpriced_requests: $this->unpricedCount($dateRange, $model, $provider, $trackableType, $trackableId, $tag),
             groups: in_array($groupBy, self::GROUPS, true)
                 ? $this->groups($groupBy, $limit, $dateRange, $model, $provider, $trackableType, $trackableId, $tag)
@@ -103,14 +104,14 @@ class GetCostSummary
         ?string $trackableId,
         ?string $tag,
     ): int {
-        return (int) $this->query($dateRange, $model, $provider, $trackableType, $trackableId, $tag)
+        return Value::int($this->query($dateRange, $model, $provider, $trackableType, $trackableId, $tag)
             ->successfulOnly()
             ->groupByColumns('provider', 'model')
             ->countAs()
             ->withoutCost()
             ->get()
             ->filter(fn (SpectraRequest $row) => $this->pricingLookup->isUnpriced($row->provider, $row->model))
-            ->sum('count');
+            ->sum('count'));
     }
 
     /**
@@ -168,11 +169,11 @@ class GetCostSummary
             'provider' => ['provider' => $row->provider],
             'trackable' => [
                 'trackable_type' => $row->trackable_type,
-                'trackable_id' => (string) $row->trackable_id,
+                'trackable_id' => Value::string($row->trackable_id),
                 'name' => $names["{$row->trackable_type}:{$row->trackable_id}"]['name'] ?? null,
             ],
-            'day' => ['date' => (string) $row->getAttribute('date')],
-            default => ['month' => (string) $row->getAttribute('month')],
+            'day' => ['date' => Value::string($row->getAttribute('date'))],
+            default => ['month' => Value::string($row->getAttribute('month'))],
         };
     }
 }

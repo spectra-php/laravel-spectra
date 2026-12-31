@@ -6,6 +6,7 @@ namespace Spectra\Support\Tracking;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Spectra\Support\Value;
 
 /**
  * Removes system prompts and tool definitions from a raw request body before
@@ -40,8 +41,10 @@ class RequestDataFilter
      * vision prompt) anywhere in a request body with a placeholder, so a
      * stored request stays kilobytes however many images it sent.
      *
-     * @param  array<mixed>  $data
-     * @return array<mixed>
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, mixed>  $data
+     * @return array<TKey, mixed>
      */
     public function withoutInlineFiles(array $data): array
     {
@@ -123,10 +126,10 @@ class RequestDataFilter
      *
      * @param  array<array-key, mixed>  $data
      * @param  array<int, string>  $keys
-     * @return array<array-key, mixed>
+     * @return array<string, mixed>
      */
     protected function withoutKeys(array $data, array $keys): array
     {
-        return Arr::except($data, $keys);
+        return Value::map(Arr::except($data, $keys));
     }
 }

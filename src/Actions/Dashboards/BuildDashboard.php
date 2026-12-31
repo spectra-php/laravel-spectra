@@ -22,6 +22,7 @@ use Spectra\Models\SpectraDashboard;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\DateRange;
 use Spectra\Support\ProviderRegistry;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -50,7 +51,7 @@ class BuildDashboard
     public function __invoke(SpectraDashboard $dashboard, Model $trackable, string $period): DashboardResponse
     {
         $dateRange = DateRange::forPeriod($period);
-        $widgets = collect();
+        $widgets = [];
 
         foreach ($dashboard->widgets as $entry) {
             $widget = DashboardWidget::tryFrom($entry['type']);
@@ -59,12 +60,12 @@ class BuildDashboard
                 continue;
             }
 
-            $widgets->push(new DashboardWidgetData(
+            $widgets[] = new DashboardWidgetData(
                 type: $widget->value,
                 // The headline cards are a row of their own, as on the Overview.
                 size: $widget === DashboardWidget::Stats ? 'full' : $entry['size'],
                 data: $this->widgetData($widget, $trackable, $dateRange, $dashboard->showsCosts()),
-            ));
+            );
         }
 
         return new DashboardResponse(
@@ -72,14 +73,14 @@ class BuildDashboard
             trackable_name: isset($trackable->name) && is_string($trackable->name) ? $trackable->name : null,
             period: $period,
             show_costs: $dashboard->showsCosts(),
-            widgets: $widgets,
+            widgets: collect($widgets),
         );
     }
 
     /**
      * Get one widget's data.
      *
-     * @return DataTransferObject|Collection<int, mixed>
+     * @return DataTransferObject|Collection<int, covariant mixed>
      */
     private function widgetData(DashboardWidget $widget, Model $trackable, DateRange $dateRange, bool $showCosts): DataTransferObject|Collection
     {
@@ -88,9 +89,9 @@ class BuildDashboard
         return match ($widget) {
             DashboardWidget::Stats => ($this->getStats)($scope, $dateRange, $showCosts),
             DashboardWidget::CostTrend => $this->perDay($scope, $dateRange, DashboardScope::COST_SQL)
-                ->map(fn (stdClass $row) => new CostByDate(date: Date::parse((string) $row->day)->toDateString(), cost: (float) $row->value)),
+                ->map(fn (stdClass $row) => new CostByDate(date: Date::parse(Value::string($row->day))->toDateString(), cost: Value::float($row->value))),
             DashboardWidget::RequestsTrend => $this->perDay($scope, $dateRange, 'COUNT(*)')
-                ->map(fn (stdClass $row) => new RequestByDate(date: Date::parse((string) $row->day)->toDateString(), count: (int) $row->value)),
+                ->map(fn (stdClass $row) => new RequestByDate(date: Date::parse(Value::string($row->day))->toDateString(), count: Value::int($row->value))),
             DashboardWidget::UsageByModel => $this->usage($scope, $dateRange, ['provider', 'model'], $showCosts, limit: 5),
             DashboardWidget::UsageByProvider => new DashboardBreakdown(
                 providers: $this->usage($scope, $dateRange, ['provider'], false),
@@ -136,12 +137,12 @@ class BuildDashboard
             ->when($limit !== null, fn (Builder $query) => $query->limit((int) $limit))
             ->get()
             ->map(fn (stdClass $row) => new DashboardUsageRow(
-                provider: $row->provider,
-                provider_name: $this->providerName($row->provider),
-                model: $row->model ?? null,
-                requests: (int) $row->requests,
-                tokens: (int) $row->tokens,
-                cost: $showCosts ? (float) $row->cost : null,
+                provider: Value::stringOrNull($row->provider),
+                provider_name: $this->providerName(Value::stringOrNull($row->provider)),
+                model: Value::stringOrNull($row->model ?? null),
+                requests: Value::int($row->requests),
+                tokens: Value::int($row->tokens),
+                cost: $showCosts ? Value::float($row->cost) : null,
             ))
             ->values();
     }
@@ -159,9 +160,9 @@ class BuildDashboard
             ->groupBy('model_type')
             ->get()
             ->map(fn (stdClass $row) => new DashboardModelTypeRow(
-                model_type: (string) ($row->model_type ?? 'unknown'),
-                label: ModelType::labelFor($row->model_type),
-                count: (int) $row->requests,
+                model_type: Value::string($row->model_type ?? 'unknown'),
+                label: ModelType::labelFor(Value::stringOrNull($row->model_type)),
+                count: Value::int($row->requests),
             ))
             ->values();
     }

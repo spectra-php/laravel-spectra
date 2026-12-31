@@ -62,7 +62,7 @@ class ErrorFingerprint
 
         // Longest first, so "gpt-4o-mini" isn't left as "<model>-mini".
         foreach (collect($models)->filter()->unique()->sortByDesc(fn (string $model) => Str::length($model)) as $model) {
-            $normalized = str_ireplace($model, '<model>', $normalized);
+            $normalized = Str::replace($model, '<model>', $normalized, caseSensitive: false);
         }
 
         foreach (self::PATTERNS as $pattern => $replacement) {

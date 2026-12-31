@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Scoring;
 
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -17,6 +18,7 @@ use Spectra\Models\SpectraScore;
 use Spectra\Support\Concerns\DetectsMissingTable;
 use Spectra\Support\Redaction\Redactor;
 use Spectra\Support\Tracking\RecordingSwitch;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -27,6 +29,7 @@ use Throwable;
  * does: until the app runs the migration that adds the scores table, scores
  * are skipped with one warning, and any other failure is reported.
  */
+#[Singleton]
 class ScoreRecorder
 {
     use DetectsMissingTable;
@@ -63,7 +66,7 @@ class ScoreRecorder
         try {
             // Behind a savepoint inside the app's own transaction, which
             // PostgreSQL would otherwise refuse to continue after a failure.
-            $score = SpectraScore::query()->withSavepointIfNeeded(fn () => SpectraScore::query()->create($attributes));
+            $score = SpectraScore::query()->withSavepointIfNeeded(fn () => SpectraScore::query()->forceCreate($attributes));
         } catch (QueryException $e) {
             $this->isMissingTable($e) ? $this->warnAboutMissingTable() : report($e);
 
@@ -74,7 +77,7 @@ class ScoreRecorder
             return null;
         }
 
-        rescue(fn () => event(new ScoreRecorded($score)));
+        rescue(fn () => ScoreRecorded::dispatch($score));
 
         return $score;
     }
@@ -136,7 +139,7 @@ class ScoreRecorder
             // Cut like the request's conversation id, so the two still match.
             'conversation_id' => filled($conversationId) ? Str::limit($conversationId, 255, '') : null,
             'author_type' => $author?->getMorphClass(),
-            'author_id' => $author !== null ? (string) $author->getKey() : null,
+            'author_id' => $author !== null ? Value::string($author->getKey()) : null,
             'metadata' => $metadata === [] ? null : $metadata,
         ];
     }

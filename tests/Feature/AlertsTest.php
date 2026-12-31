@@ -52,7 +52,7 @@ it('notifies mail, Slack and the webhook when a rule fires', function () {
 
     $this->artisan('spectra:check-alerts')->expectsOutputToContain('FIRING')->assertSuccessful();
 
-    Event::assertDispatched(AlertTriggered::class, fn (AlertTriggered $event) => $event->value === 0.4);
+    Event::assertDispatched(fn (AlertTriggered $event) => $event->value === 0.4);
     Mail::assertSent(AlertMail::class, fn (AlertMail $mail) => $mail->hasTo('ops@example.com') && $mail->hasTo('cto@example.com') && ! $mail->resolved);
     Http::assertSentCount(2);
     Http::assertSent(fn ($request) => $request->url() === 'https://hooks.slack.test/T1' && Str::contains($request['text'], 'High error rate: 40%'));
@@ -98,7 +98,7 @@ it('resolves once the rule recovers', function () {
     recentCalls(succeeded: 10, failed: 0);
     $this->artisan('spectra:check-alerts')->expectsOutputToContain('ok');
 
-    Event::assertDispatched(AlertResolved::class, fn (AlertResolved $event) => $event->value === 0.0);
+    Event::assertDispatched(fn (AlertResolved $event) => $event->value === 0.0);
     Http::assertSent(fn ($request) => $request->url() === 'https://alerts.example.test/spectra' && $request['status'] === 'resolved');
 });
 
@@ -136,7 +136,7 @@ it('fires on the nearest-rank p95 latency', function () {
     $this->artisan('spectra:check-alerts')->assertSuccessful();
 
     // p95 of five calls is the fifth (nearest rank).
-    Event::assertDispatched(AlertTriggered::class, fn (AlertTriggered $event) => $event->rule->name === 'Slow' && $event->value === 5000.0);
+    Event::assertDispatched(fn (AlertTriggered $event) => $event->rule->name === 'Slow' && $event->value === 5000.0);
 });
 
 it('keeps a below-spend rule quiet while spend is above it', function () {

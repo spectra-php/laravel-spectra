@@ -16,6 +16,7 @@ use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Base handler for providers that expose an OpenAI-compatible
@@ -103,9 +104,9 @@ abstract class OpenAiCompatibleChatHandler implements ExtractsModelFromResponse,
      */
     public function usageFrom(array $data): ?array
     {
-        $usage = $data['usage'] ?? $data['x_groq']['usage'] ?? null;
+        $usage = $data['usage'] ?? Value::get($data, 'x_groq', 'usage');
 
-        return is_array($usage) ? $usage : null;
+        return is_array($usage) ? Value::map($usage) : null;
     }
 
     /**
@@ -162,7 +163,7 @@ abstract class OpenAiCompatibleChatHandler implements ExtractsModelFromResponse,
      */
     public function extractFinishReason(array $response): ?string
     {
-        return data_get($response, 'choices.0.finish_reason');
+        return Value::stringOrNull(data_get($response, 'choices.0.finish_reason'));
     }
 
     /**

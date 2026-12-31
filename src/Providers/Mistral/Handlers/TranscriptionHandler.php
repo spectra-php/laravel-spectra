@@ -13,6 +13,7 @@ use Spectra\Data\Metrics;
 use Spectra\Data\TokenMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Mistral (Voxtral) transcription, billed per minute of audio from
@@ -47,7 +48,7 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler
      */
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
-        $usage = $responseData['usage'] ?? [];
+        $usage = Value::map($responseData['usage'] ?? null);
 
         return new Metrics(
             tokens: new TokenMetrics(
@@ -71,8 +72,10 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler
      */
     private function audioSeconds(array $responseData): ?float
     {
-        if (isset($responseData['usage']['prompt_audio_seconds'])) {
-            return Payload::float($responseData['usage']['prompt_audio_seconds']);
+        $promptAudioSeconds = Value::get($responseData, 'usage', 'prompt_audio_seconds');
+
+        if ($promptAudioSeconds !== null) {
+            return Payload::float($promptAudioSeconds);
         }
 
         if (isset($responseData['duration'])) {
@@ -89,6 +92,6 @@ class TranscriptionHandler implements ExtractsModelFromResponse, Handler
      */
     public function extractResponse(array $response): ?string
     {
-        return $response['text'] ?? null;
+        return Value::stringOrNull($response['text'] ?? null);
     }
 }

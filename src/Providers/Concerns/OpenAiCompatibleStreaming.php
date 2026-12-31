@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Providers\Concerns;
 
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Stream handler for OpenAI-compatible `chat/completions` streams.
@@ -29,7 +30,7 @@ class OpenAiCompatibleStreaming extends StreamHandler
      */
     public function text(array $data): ?string
     {
-        $text = $data['choices'][0]['delta']['content'] ?? null;
+        $text = Value::get($data, 'choices', 0, 'delta', 'content');
 
         return is_string($text) ? $text : null;
     }
@@ -66,7 +67,7 @@ class OpenAiCompatibleStreaming extends StreamHandler
      */
     public function finishReason(array $data): ?string
     {
-        $reason = $data['choices'][0]['finish_reason'] ?? null;
+        $reason = Value::get($data, 'choices', 0, 'finish_reason');
 
         return is_string($reason) ? $reason : null;
     }

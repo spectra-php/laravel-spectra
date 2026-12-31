@@ -32,6 +32,19 @@ it('treats a 3xx or missing status as failed in the model', function () {
         ->and($missing->isFailed())->toBeTrue();
 });
 
+it('reads a column that was not selected as null where a scope shares its name', function () {
+    SpectraRequest::factory()->create(['provider' => 'openai', 'model' => 'gpt-5.2']);
+    SpectraDailyStat::query()->create(['date' => today(), 'provider' => 'openai', 'model' => 'gpt-5.2', 'model_type' => 'text']);
+
+    $request = SpectraRequest::query()->provider('openai')->model('gpt-5.2')->select('id')->sole();
+    $stat = SpectraDailyStat::query()->provider('openai')->model('gpt-5.2')->select('id')->sole();
+
+    expect($request->provider)->toBeNull()
+        ->and($request->model)->toBeNull()
+        ->and($stat->provider)->toBeNull()
+        ->and($stat->model)->toBeNull();
+});
+
 it('treats a 2xx answer that carries an error as failed in the model, its scopes and the exports', function () {
     $jobFailure = SpectraRequest::factory()->create(['status_code' => 200, 'error_type' => ProviderErrorException::class, 'error_message' => 'Prediction failed']);
     $success = SpectraRequest::factory()->create(['status_code' => 200]);

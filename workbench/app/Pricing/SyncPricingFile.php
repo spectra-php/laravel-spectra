@@ -2,28 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Spectra\Actions\Pricing;
+namespace Workbench\App\Pricing;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Spectra\Pricing\ProviderPricing;
-use Spectra\Support\Pricing\Feeds\LiteLlmFeed;
-use Spectra\Support\Pricing\Feeds\ModelsDevPrices;
-use Spectra\Support\Pricing\Feeds\PricingFileSync;
-use Spectra\Support\Pricing\Feeds\PricingSync;
 use Spectra\Support\Pricing\PricingCatalog;
-use Spectra\Support\Pricing\PricingFile;
+use Workbench\App\Pricing\Feeds\LiteLlmFeed;
+use Workbench\App\Pricing\Feeds\ModelsDevPrices;
+use Workbench\App\Pricing\Feeds\PricingFileSync;
+use Workbench\App\Pricing\Feeds\PricingSync;
 
 /**
- * Reads LiteLLM's cost map and saves the prices that differ from the bundled
- * catalog to a pricing file. Used by spectra:pricing-sync.
- *
- * Written to the bundled catalog itself (how the catalog is maintained), it
- * changes that file's models in place. Written to any other file, it saves
- * only the changed and new models of the providers it synced, so the file
- * stays a short overlay over the bundled catalog.
+ * Reads LiteLLM's cost map and writes the prices that differ to the pricing
+ * catalog (resources/pricing/catalog.json), changing its models in place.
+ * Used by spectra:pricing-sync, which only maintainers and CI run: apps read
+ * the catalog from the repository's main branch.
  */
 class SyncPricingFile
 {
@@ -35,24 +31,23 @@ class SyncPricingFile
     ) {}
 
     /**
-     * Sync the file with the feed.
+     * Sync the catalog with the feed.
      *
      * @param  list<string>  $providers  The providers to sync; empty for every provider the feed covers.
      * @param  bool  $decline  Record every change the feed would make as declined, and write no prices.
-     * @param  string|null  $declinedPath  The declined changes file; null for the one bundled with the package.
+     * @param  string|null  $declinedPath  The declined changes file; null for the one next to the catalog.
      *
      * @throws RuntimeException When a file can't be read or the feed can't be loaded.
      */
-    public function __invoke(PricingFile $file, array $providers = [], bool $dryRun = false, bool $decline = false, ?string $declinedPath = null): PricingFileSync
+    public function __invoke(array $providers = [], bool $dryRun = false, bool $decline = false, ?string $declinedPath = null): PricingFileSync
     {
-        $updatesBundled = PricingCatalog::isBundledFile($file);
-        $fileExisted = $file->exists();
+        $file = PricingCatalog::bundledFile();
         $fileContents = $file->read();
 
         $catalogs = Arr::where(PricingCatalog::bundled(), fn (ProviderPricing $pricing, string $provider) => LiteLlmFeed::covers($provider)
             && ($providers === [] || in_array($provider, $providers, true)));
 
-        $declinedPath ??= dirname(__DIR__, 3).'/resources/pricing/declined.json';
+        $declinedPath ??= self::declinedPath();
         $previouslyDeclined = $this->readDeclined($declinedPath);
         $declined = $decline ? [] : $previouslyDeclined;
 
@@ -73,32 +68,13 @@ class SyncPricingFile
 
         foreach ($catalogs as $provider => $pricing) {
             $providerSync = $this->sync->sync($pricing, $feed->rows($pricing), $declined, $modelsDev);
-            $result = $providerSync->result;
             $results[$provider] = $providerSync;
             $usedDeclines = [...$usedDeclines, ...$providerSync->usedDeclines];
-            $nowDeclined = [...$nowDeclined, ...$this->sync->declineAll($provider, $result)];
+            $nowDeclined = [...$nowDeclined, ...$this->sync->declineAll($provider, $providerSync->result)];
 
-            $section = is_array($fileContents['providers'][$provider] ?? null) ? $fileContents['providers'][$provider] : [];
-
-            if ($updatesBundled) {
-                foreach ($result->models as $id => $entry) {
-                    $fileContents['providers'][$provider]['models'][$id] = $entry;
-                }
-
-                continue;
+            foreach ($providerSync->result->models as $id => $entry) {
+                $fileContents['providers'][$provider]['models'][$id] = $entry;
             }
-
-            if ($result->models === []) {
-                unset($fileContents['providers'][$provider]);
-
-                continue;
-            }
-
-            $fileContents['providers'][$provider] = [
-                ...Arr::only($section, ['notes']),
-                'currency' => Str::upper($pricing->currency()),
-                'models' => $result->models,
-            ];
         }
 
         // Loose on purpose: a price read from the file as 90 is the same price as a synced 90.0.
@@ -124,8 +100,6 @@ class SyncPricingFile
 
         return new PricingFileSync(
             path: $file->path(),
-            updatesBundled: $updatesBundled,
-            fileExisted: $fileExisted,
             providers: $results,
             notices: $notices,
             changed: $changed,
@@ -134,6 +108,14 @@ class SyncPricingFile
             staleDeclines: count(array_diff_key($previouslyDeclined, array_flip($usedDeclines))),
             models: $this->countModels($fileContents['providers']),
         );
+    }
+
+    /**
+     * Get the path of the declined changes file kept next to the catalog.
+     */
+    public static function declinedPath(): string
+    {
+        return dirname(__DIR__, 3).'/resources/pricing/declined.json';
     }
 
     /**

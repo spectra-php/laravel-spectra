@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Str;
 use Spectra\Contracts\RequestExporter;
 use Spectra\Enums\ModelType;
@@ -18,6 +19,7 @@ use Spectra\Support\Pricing\PricingLookup;
 use Spectra\Support\Pricing\RequestCostCalculator;
 use Spectra\Support\Redaction\Redactor;
 use Spectra\Support\RequestTransformer;
+use Spectra\Support\Value;
 use Throwable;
 
 /**
@@ -27,6 +29,7 @@ use Throwable;
  * Tracking must never break the host application: any failure while saving
  * is reported through the exception handler and an unsaved model is returned.
  */
+#[Singleton]
 class RequestPersister
 {
     use DispatchesOnSpectraQueue;
@@ -58,7 +61,7 @@ class RequestPersister
         } catch (Throwable $e) {
             report($e);
 
-            return new SpectraRequest($this->safeAttributes($context));
+            return (new SpectraRequest)->forceFill($this->safeAttributes($context));
         }
     }
 
@@ -70,7 +73,7 @@ class RequestPersister
         $attributes = $this->buildAttributes($context);
 
         if (! config('spectra.storage.store_requests', true)) {
-            $request = new SpectraRequest($attributes);
+            $request = (new SpectraRequest)->forceFill($attributes);
             $this->exportToIntegrations($request);
 
             return $request;
@@ -164,7 +167,7 @@ class RequestPersister
             'prompt_cost' => $cost['prompt_cost'] ?? 0,
             'completion_cost' => $cost['completion_cost'] ?? 0,
             'total_cost_in_cents' => $cost['total_cost_in_cents'],
-            'currency' => Str::upper((string) config('spectra.costs.currency', 'USD')),
+            'currency' => Str::upper(Value::string(config('spectra.costs.currency', 'USD'))),
             // Async jobs report their own generation time; the HTTP call that
             // fetched the result only measured a status poll.
             'latency_ms' => $context->providerLatencyMs ?? $context->latencyMs,
@@ -256,7 +259,7 @@ class RequestPersister
 
         $this->dispatchOnSpectraQueue($job);
 
-        return new SpectraRequest($attributes);
+        return (new SpectraRequest)->forceFill($attributes);
     }
 
     /**
@@ -270,7 +273,7 @@ class RequestPersister
     {
         $this->afterResponse(new PersistSpectraRequestJob($attributes, $tags, $reviewQueues));
 
-        return new SpectraRequest($attributes);
+        return (new SpectraRequest)->forceFill($attributes);
     }
 
     /**
@@ -356,6 +359,7 @@ class RequestPersister
         }
 
         $filter = app(RequestDataFilter::class);
+        $response = Value::map($response);
 
         if (! config('spectra.storage.store_system_prompts', true)) {
             $response = $filter->withoutSystemPrompts($response);
@@ -369,21 +373,29 @@ class RequestPersister
             // OpenAI / Mistral: data[].embedding
             if (is_array($response['data'] ?? null)) {
                 foreach ($response['data'] as $i => $item) {
+                    if (! is_array($item)) {
+                        continue;
+                    }
+
                     if (isset($item['embedding'])) {
-                        $response['data'][$i]['embedding'] = RequestDataFilter::STRIPPED;
+                        $item['embedding'] = RequestDataFilter::STRIPPED;
                     }
 
                     // Perplexity contextualized: data[].data[].embedding
                     if (is_array($item['data'] ?? null)) {
-                        foreach (array_keys($item['data']) as $chunk) {
-                            $response['data'][$i]['data'][$chunk]['embedding'] = RequestDataFilter::STRIPPED;
+                        foreach ($item['data'] as $chunk => $chunkData) {
+                            $chunkData = Value::array($chunkData);
+                            $chunkData['embedding'] = RequestDataFilter::STRIPPED;
+                            $item['data'][$chunk] = $chunkData;
                         }
                     }
+
+                    $response['data'][$i] = $item;
                 }
             }
 
             // Google single: embedding.values
-            if (isset($response['embedding']['values'])) {
+            if (is_array($response['embedding'] ?? null) && isset($response['embedding']['values'])) {
                 $response['embedding']['values'] = RequestDataFilter::STRIPPED;
             }
 
@@ -392,7 +404,8 @@ class RequestPersister
                 foreach ($response['embeddings'] as $i => $item) {
                     if (is_array($item) && isset($item['values'])) {
                         // Google batch: embeddings[].values
-                        $response['embeddings'][$i]['values'] = RequestDataFilter::STRIPPED;
+                        $item['values'] = RequestDataFilter::STRIPPED;
+                        $response['embeddings'][$i] = $item;
                     } elseif (is_array($item)) {
                         // Ollama: embeddings[] (direct float arrays)
                         $response['embeddings'][$i] = RequestDataFilter::STRIPPED;

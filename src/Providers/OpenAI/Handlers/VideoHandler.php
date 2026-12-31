@@ -19,9 +19,11 @@ use Spectra\Data\Metrics;
 use Spectra\Data\VideoMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\OpenAI\MeasuresJobLatency;
+use Spectra\Providers\OpenAI\OpenAI;
 use Spectra\Support\ApiKeyResolver;
 use Spectra\Support\MediaPersister;
 use Spectra\Support\Payload;
+use Spectra\Support\Value;
 
 /**
  * Sora video generation (`/v1/videos`), billed per second of video.
@@ -92,7 +94,7 @@ class VideoHandler implements ExtractsModelFromResponse, Handler, HasExpiration,
      */
     public function extractResponse(array $response): ?string
     {
-        return $response['prompt'] ?? null;
+        return Value::stringOrNull($response['prompt'] ?? null);
     }
 
     /**
@@ -108,28 +110,33 @@ class VideoHandler implements ExtractsModelFromResponse, Handler, HasExpiration,
     }
 
     /**
-     * Download and store the generated video and return its path.
+     * Download the generated video from the base URL the app's OpenAI client
+     * uses (a proxy or gateway when one is configured), store it and return
+     * its path.
      *
      * @param  array<string, mixed>  $responseData
      * @return array<string>
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $id = $responseData['id'] ?? null;
+        $id = Value::stringOrNull($responseData['id'] ?? null);
         if (blank($id)) {
             return [];
         }
 
-        $apiKey = app(ApiKeyResolver::class)->resolve('openai');
+        $resolver = app(ApiKeyResolver::class);
+        $apiKey = $resolver->resolve('openai');
         if (blank($apiKey)) {
             return [];
         }
 
-        $path = rescue(function () use ($requestId, $id, $apiKey) {
+        $url = "{$resolver->resolveApiUrl('openai', OpenAI::API_URL)}/videos/{$id}/content";
+
+        $path = rescue(function () use ($requestId, $url, $apiKey) {
             $response = Http::withoutAITracking()
                 ->timeout(self::MEDIA_DOWNLOAD_TIMEOUT_SECONDS)
                 ->withToken($apiKey)
-                ->get("https://api.openai.com/v1/videos/{$id}/content");
+                ->get($url);
 
             return $response->successful()
                 ? app(MediaPersister::class)->store($requestId, 0, $response->body(), 'mp4')

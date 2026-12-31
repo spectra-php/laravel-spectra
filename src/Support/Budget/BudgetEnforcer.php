@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Support\Budget;
 
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ use Spectra\Exceptions\BudgetExceededException;
 use Spectra\Models\SpectraBudget;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Query\RollupSchema;
+use Spectra\Support\Value;
 
 /**
  * Checks budgets before a request (blocking when a hard limit is reached)
@@ -29,6 +31,7 @@ use Spectra\Support\Query\RollupSchema;
  * PHP-FPM requests and queue workers, and resets when the period (day, week,
  * month) or the limit changes.
  */
+#[Singleton]
 class BudgetEnforcer
 {
     /**
@@ -107,7 +110,7 @@ class BudgetEnforcer
      */
     public function getUsage(Model $budgetable): BudgetUsage
     {
-        return $this->usageFor($budgetable->getMorphClass(), (string) $budgetable->getKey());
+        return $this->usageFor($budgetable->getMorphClass(), Value::string($budgetable->getKey()));
     }
 
     /**
@@ -137,7 +140,7 @@ class BudgetEnforcer
      */
     public function getBudget(Model $budgetable): ?SpectraBudget
     {
-        return $this->findBudget($budgetable->getMorphClass(), (string) $budgetable->getKey());
+        return $this->findBudget($budgetable->getMorphClass(), Value::string($budgetable->getKey()));
     }
 
     /**
@@ -212,7 +215,7 @@ class BudgetEnforcer
     protected function reportSpend(Model $budgetable, SpectraBudget $budget): void
     {
         $morphType = $budgetable->getMorphClass();
-        $id = (string) $budgetable->getKey();
+        $id = Value::string($budgetable->getKey());
 
         $usage = new BudgetUsage(
             dailyCost: $budget->daily_limit > 0 ? $this->getCostForPeriod($morphType, $id, 'day') : 0,
@@ -271,7 +274,7 @@ class BudgetEnforcer
     protected function checkCostLimits(Model $budgetable, SpectraBudget $budget): void
     {
         $morphType = $budgetable->getMorphClass();
-        $id = (string) $budgetable->getKey();
+        $id = Value::string($budgetable->getKey());
 
         $limits = [
             'daily' => ['limit' => $budget->daily_limit, 'period' => 'day'],
@@ -313,7 +316,7 @@ class BudgetEnforcer
         }
 
         $morphType = $budgetable->getMorphClass();
-        $id = (string) $budgetable->getKey();
+        $id = Value::string($budgetable->getKey());
 
         $periods = [
             'daily' => ['limit' => $budget->daily_token_limit, 'period' => 'day'],
@@ -348,7 +351,7 @@ class BudgetEnforcer
         }
 
         $morphType = $budgetable->getMorphClass();
-        $id = (string) $budgetable->getKey();
+        $id = Value::string($budgetable->getKey());
 
         $periods = [
             'daily' => ['limit' => $budget->daily_request_limit, 'period' => 'day'],
@@ -477,7 +480,7 @@ class BudgetEnforcer
                     $budgetable,
                     $budget,
                     $check['type'],
-                    $usage[$check['usage']],
+                    Value::int($usage[$check['usage']]),
                     $check['limit']
                 );
             }
@@ -536,7 +539,7 @@ class BudgetEnforcer
     {
         $rows = $this->usageRows($morphType, $id, $this->periodStart($period));
 
-        return $this->usesDailyStats() ? (int) $rows->sum('request_count') : $rows->count();
+        return $this->usesDailyStats() ? Value::int($rows->sum('request_count')) : $rows->count();
     }
 
     /**
@@ -546,9 +549,9 @@ class BudgetEnforcer
      */
     protected function sumTokens(Builder $rows): int
     {
-        return (int) $rows
+        return Value::int($rows
             ->selectRaw($this->usesDailyStats() ? 'SUM(total_tokens) as total' : 'SUM(prompt_tokens + completion_tokens) as total')
-            ->value('total');
+            ->value('total'));
     }
 
     /**
@@ -636,7 +639,7 @@ class BudgetEnforcer
 
         foreach ($mappings as $usageKey => $limitKey) {
             if (isset($limits[$limitKey]) && $limits[$limitKey] > 0 && isset($usage[$usageKey])) {
-                $percentages[] = ($usage[$usageKey] / $limits[$limitKey]) * 100;
+                $percentages[] = (Value::int($usage[$usageKey]) / Value::int($limits[$limitKey])) * 100;
             }
         }
 
@@ -652,7 +655,7 @@ class BudgetEnforcer
     {
         [$periodKey, $expiresAt] = $this->period($limitType);
 
-        $key = implode(':', ['spectra', 'budget', $budget->getKey(), $limitType, $level, $limit, $periodKey]);
+        $key = implode(':', ['spectra', 'budget', Value::string($budget->getKey()), $limitType, $level, $limit, $periodKey]);
 
         return Cache::add($key, true, $expiresAt);
     }

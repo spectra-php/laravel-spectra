@@ -9,6 +9,7 @@ use Spectra\Actions\Evaluations\GetEvalRun;
 use Spectra\Data\Responses\EvalRunResponse;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Models\SpectraEvalRun;
+use Spectra\Support\Value;
 
 /**
  * GET /api/evals/runs/{id}: one run with its results, compared with the
@@ -23,9 +24,9 @@ class ShowEvalRunController extends BaseApiController
     {
         $input = $request->validate(['compare' => ['nullable', 'uuid']]);
 
-        $run = SpectraEvalRun::query()->whereKey($id)->firstOrFail();
+        $run = SpectraEvalRun::query()->findOrFail($id);
         $baseline = filled($input['compare'] ?? null)
-            ? SpectraEvalRun::query()->where('evaluation', $run->evaluation)->whereKey($input['compare'])->firstOrFail()
+            ? SpectraEvalRun::query()->where('evaluation', $run->evaluation)->findOrFail(Value::string($input['compare']))
             : null;
 
         $runDetails = $getEvalRun($run, $baseline);

@@ -6,16 +6,18 @@ namespace Spectra\Http\Controllers\Api\Evaluations;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Spectra\Facades\Spectra;
 use Spectra\Http\Controllers\Api\BaseApiController;
 use Spectra\Models\SpectraRequest;
+use Spectra\Support\Value;
 
 /**
  * POST /api/datasets/examples: add a tracked call (`request_id`) to a
  * dataset by name (`dataset`, made when missing), with its reply as the
  * expected output when `reply_is_expected`. Needs the annotateSpectra gate.
  */
+#[Authorize('annotateSpectra')]
 class AddDatasetExampleController extends BaseApiController
 {
     /**
@@ -23,18 +25,16 @@ class AddDatasetExampleController extends BaseApiController
      */
     public function __invoke(Request $request): JsonResponse
     {
-        abort_unless(Gate::allows('annotateSpectra'), 403);
-
         $input = $request->validate([
             'dataset' => ['required', 'string', 'max:100'],
             'request_id' => ['required', 'uuid'],
             'reply_is_expected' => ['boolean'],
         ]);
 
-        $call = SpectraRequest::query()->whereKey($input['request_id'])->firstOrFail();
-        $dataset = Spectra::dataset($input['dataset']);
+        $call = SpectraRequest::query()->findOrFail(Value::string($input['request_id']));
+        $dataset = Spectra::dataset(Value::string($input['dataset']));
         $example = $dataset->addRequest($call, replyIsExpected: (bool) ($input['reply_is_expected'] ?? false));
 
-        return new JsonResponse(['dataset_id' => $example->dataset_id, 'example_id' => $example->id], 201);
+        return response()->json(['dataset_id' => $example->dataset_id, 'example_id' => $example->id], 201);
     }
 }

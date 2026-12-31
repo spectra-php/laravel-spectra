@@ -335,7 +335,7 @@ class MyVideoHandler implements Handler, SkipsResponse
 }
 ```
 
-If the finished job is fetched more than once, Spectra does not count it twice. Writes with the same provider response id update the existing row, and only the change is added to the daily stats and budgets. Make sure your handler's response id is the job id.
+If the finished job is fetched more than once, Spectra does not count it twice. Writes with the same provider response id update the existing row, and only the change is added to the daily stats and budgets. Make sure the response id is the job id: Spectra reads it from the body's `id` key, or from your provider's `extractResponseId()` when you override it.
 
 <a name="has-provider-latency"></a>
 ### `HasProviderLatency` {#has-provider-latency}
@@ -363,15 +363,16 @@ class MyVideoHandler implements Handler, HasProviderLatency
 Generated media URLs (images, videos) are often temporary and expire after a set period. Implement `HasExpiration` so Spectra records when the generated content stops being available:
 
 ```php
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Date;
 use Spectra\Contracts\HasExpiration;
 
 class MyHandler implements Handler, HasExpiration
 {
-    public function extractExpiresAt(array $responseData): ?Carbon
+    public function extractExpiresAt(array $responseData): ?CarbonInterface
     {
         return isset($responseData['expires_at'])
-            ? Carbon::createFromTimestamp($responseData['expires_at'])
+            ? Date::createFromTimestamp($responseData['expires_at'])
             : null;
     }
 }

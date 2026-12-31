@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Support\Tracking;
 
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Str;
 use JsonSerializable;
@@ -27,6 +28,7 @@ use Stringable;
  * Bound as scoped, so queue workers and Octane start every job and request
  * with nothing remembered.
  */
+#[Scoped]
 class ToolSpanRecorder
 {
     /** Traces remembered at most, so a long-running command doesn't grow without end. */

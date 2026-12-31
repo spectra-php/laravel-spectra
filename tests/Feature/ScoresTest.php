@@ -106,7 +106,16 @@ it('dispatches ScoreRecorded with the saved score', function () {
 
     Spectra::score('helpful', false, traceId: 'trace-1');
 
-    Event::assertDispatched(ScoreRecorded::class, fn (ScoreRecorded $event) => $event->score->trace_id === 'trace-1' && $event->score->value === 0.0);
+    Event::assertDispatched(fn (ScoreRecorded $event) => $event->score->trace_id === 'trace-1' && $event->score->value === 0.0);
+});
+
+it('gives a queued listener the saved score', function () {
+    $score = Spectra::score('helpful', true, traceId: 'trace-1');
+
+    $event = unserialize(serialize(new ScoreRecorded($score)));
+
+    expect($event->score->is($score))->toBeTrue()
+        ->and($event->score->name)->toBe('helpful');
 });
 
 it('records scores in memory with the fake', function () {

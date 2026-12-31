@@ -285,7 +285,7 @@ class ModelDefinition
     /**
      * Get the model's name, type, unit, capabilities, aliases, retirement date and variants as an array.
      *
-     * @return array<string, mixed>
+     * @return array{internal_name: string, display_name: string|null, type: string, pricing_unit: string, can_generate_text: bool, can_generate_images: bool, can_generate_video: bool, can_generate_audio: bool, aliases: list<string>, retired_on: string|null, variants: array<string, mixed>}
      */
     public function toModelArray(): array
     {

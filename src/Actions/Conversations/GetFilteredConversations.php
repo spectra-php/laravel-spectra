@@ -20,7 +20,7 @@ use Spectra\Support\Query\RequestCounter;
 class GetFilteredConversations
 {
     /** Sort keys the screen sends, mapped to the totals' column aliases. */
-    private const SORTABLE = [
+    private const array SORTABLE = [
         'last_activity' => 'last_started_at',
         'started_at' => 'first_started_at',
         'cost' => 'cost',
@@ -43,10 +43,10 @@ class GetFilteredConversations
      */
     public function __invoke(Request $request, DateRange $dateRange): RowPage
     {
-        $sortBy = self::SORTABLE[(string) $request->input('sort_by')] ?? 'last_started_at';
+        $sortBy = self::SORTABLE[$request->string('sort_by')->toString()] ?? 'last_started_at';
         $sortDirection = $request->input('sort_dir') === 'asc' ? 'asc' : 'desc';
-        $perPage = min(max((int) $request->input('per_page', 25), 1), 100);
-        $page = max((int) $request->input('page', 1), 1);
+        $perPage = min(max($request->integer('per_page', 25), 1), 100);
+        $page = max($request->integer('page', 1), 1);
 
         if ($this->recentGroups->isLarge($dateRange)) {
             return $this->getLatestPage($request, $dateRange, $sortBy, $sortDirection, $perPage, $page);

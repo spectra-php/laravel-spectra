@@ -10,6 +10,7 @@ use Spectra\Data\ImageMetrics;
 use Spectra\Data\Metrics;
 use Spectra\Enums\ModelType;
 use Spectra\Support\MediaPersister;
+use Spectra\Support\Value;
 
 /**
  * Images generated through OpenRouter `chat/completions` (Gemini Flash Image
@@ -55,7 +56,7 @@ class ImageHandler extends ChatHandler implements HasMedia
     {
         $parts = [];
 
-        $content = data_get($response, 'choices.0.message.content');
+        $content = Value::stringOrNull(data_get($response, 'choices.0.message.content'));
         if (filled($content)) {
             $parts[] = $content;
         }
@@ -75,9 +76,9 @@ class ImageHandler extends ChatHandler implements HasMedia
      */
     public function matchesResponse(array $data): bool
     {
-        return isset($data['choices'][0]['message']['images'])
-            && is_array($data['choices'][0]['message']['images'])
-            && filled($data['choices'][0]['message']['images'] ?? null);
+        $images = Value::get($data, 'choices', 0, 'message', 'images');
+
+        return is_array($images) && filled($images);
     }
 
     /**

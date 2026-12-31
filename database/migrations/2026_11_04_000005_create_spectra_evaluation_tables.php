@@ -24,18 +24,23 @@ return new class extends Migration
     {
         $schema = Schema::connection($this->getConnection());
 
-        if ($schema->hasTable('spectra_datasets')) {
-            return;
-        }
+        // Each table on its own: a dedicated Spectra database keeps its tables
+        // through the app's migrate:fresh, and MySQL keeps the ones a failed
+        // run had created, so any of them may be there already.
+        $create = function (string $table, Closure $blueprint) use ($schema): void {
+            if (! $schema->hasTable($table)) {
+                $schema->create($table, $blueprint);
+            }
+        };
 
-        $schema->create('spectra_datasets', function (Blueprint $table) {
+        $create('spectra_datasets', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('name', 100)->unique();
             $table->text('description')->nullable();
             $table->timestamps();
         });
 
-        $schema->create('spectra_dataset_examples', function (Blueprint $table) {
+        $create('spectra_dataset_examples', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('dataset_id');
             $table->json('input');
@@ -47,7 +52,7 @@ return new class extends Migration
             $table->index(['dataset_id', 'created_at']);
         });
 
-        $schema->create('spectra_eval_runs', function (Blueprint $table) {
+        $create('spectra_eval_runs', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('evaluation', 100);
             $table->string('dataset', 100);
@@ -62,7 +67,7 @@ return new class extends Migration
             $table->index(['evaluation', 'started_at']);
         });
 
-        $schema->create('spectra_eval_results', function (Blueprint $table) {
+        $create('spectra_eval_results', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('run_id');
             $table->uuid('example_id')->nullable();

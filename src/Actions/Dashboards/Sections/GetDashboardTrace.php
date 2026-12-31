@@ -12,6 +12,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraSpan;
 use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\Query\DurationSql;
+use Spectra\Support\Value;
 use stdClass;
 
 /**
@@ -22,10 +23,10 @@ use stdClass;
 class GetDashboardTrace
 {
     /** Calls and spans listed; a trace rarely has more. */
-    private const LIMIT = 500;
+    private const int LIMIT = 500;
 
     /** ISO 8601 with milliseconds: calls of one trace are often under a second apart. */
-    private const ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
+    private const string ISO_MILLISECONDS = 'Y-m-d\\TH:i:s.vP';
 
     /**
      * Get the trace, or null unless every call in it is the trackable's.
@@ -62,7 +63,8 @@ class GetDashboardTrace
 
         $spans = $this->spans($traceId);
 
-        $start = collect([$calls->map(fn (SpectraRequest $call) => $this->startOf($call))->min(), $spans->min('started_at')])->filter()->min();
+        $earliest = collect([$calls->map(fn (SpectraRequest $call) => $this->startOf($call))->min(), $spans->min('started_at')])->filter()->min();
+        $start = $earliest instanceof CarbonInterface ? $earliest : null;
 
         $requests = $calls->map(fn (SpectraRequest $call) => [
             'id' => $call->id,
@@ -109,14 +111,14 @@ class GetDashboardTrace
 
         return new DashboardTraceResponse(
             trace_id: $traceId,
-            request_count: (int) $totals->requests,
-            failed_count: (int) $totals->failed,
-            total_cost_in_cents: $showCosts ? (float) $totals->cost : null,
-            total_tokens: (int) $totals->tokens,
+            request_count: Value::int($totals->requests),
+            failed_count: Value::int($totals->failed),
+            total_cost_in_cents: $showCosts ? Value::float($totals->cost) : null,
+            total_tokens: Value::int($totals->tokens),
             started_at: $start?->format(self::ISO_MILLISECONDS),
-            duration_ms: (int) round((float) $totals->duration_ms),
+            duration_ms: (int) round(Value::float($totals->duration_ms)),
             timeline_ms: max($ends),
-            truncated: (int) $totals->requests > $calls->count(),
+            truncated: Value::int($totals->requests) > $calls->count(),
             requests: $requests,
             spans: $spanRows,
         );

@@ -34,7 +34,7 @@ beforeEach(function () {
         'xai' => ['currency' => 'USD', 'models' => ['grok-x' => ['tiers' => [['tier' => 'standard', 'input_price' => 200, 'output_price' => 1000]]]]],
     ]);
 
-    config(['spectra.costs.pricing_path' => null]);
+    config(['spectra.costs.catalog.path' => null]);
 });
 
 afterEach(function () {
@@ -208,7 +208,7 @@ describe('from the dashboard', function () {
             ->assertJsonPath('can_manage', true)
             ->assertJsonPath('runs_on_queue', true)
             ->assertJsonPath('queue_name', 'spectra');
-        $this->postJson('/spectra/api/maintenance/pricing/recalculate')->assertStatus(202)->assertJsonPath('queued', true);
+        $this->postJson('/spectra/api/maintenance/pricing/recalculate')->assertAccepted()->assertJsonPath('queued', true);
 
         Queue::assertPushedOn('spectra', RecalculateCostsJob::class);
         $this->getJson('/spectra/api/maintenance/pricing')->assertJsonPath('pending', true);
@@ -219,7 +219,7 @@ describe('from the dashboard', function () {
         config(['spectra.queue.enabled' => true, 'spectra.queue.connection' => 'sync']);
         $request = storedRequest(['total_cost_in_cents' => 0]);
 
-        $this->postJson('/spectra/api/maintenance/pricing/recalculate')->assertStatus(202);
+        $this->postJson('/spectra/api/maintenance/pricing/recalculate')->assertAccepted();
 
         $this->getJson('/spectra/api/maintenance/pricing')
             ->assertJsonPath('pending', false)

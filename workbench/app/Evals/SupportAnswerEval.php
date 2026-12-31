@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Workbench\App\Evals;
 
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Spectra\Evaluations\Evaluation;
 use Spectra\Evaluations\Scorers\Contains;
@@ -54,10 +55,10 @@ class SupportAnswerEval extends Evaluation
     protected function answer(string $answer): array
     {
         $latency = mt_rand(250, 700);
-        usleep($latency * 1_000);
+        Sleep::usleep($latency * 1_000);
 
-        if (Carbon::hasTestNow()) {
-            Carbon::setTestNow(Carbon::now()->addMilliseconds($latency));
+        if (Date::hasTestNow()) {
+            Date::setTestNow(Date::now()->addMilliseconds($latency));
         }
 
         return [

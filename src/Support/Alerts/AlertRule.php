@@ -6,6 +6,7 @@ namespace Spectra\Support\Alerts;
 
 use InvalidArgumentException;
 use Spectra\Enums\AlertMetric;
+use Spectra\Support\Value;
 
 /**
  * One rule from `spectra.alerts.rules`: a metric, a threshold it must stay
@@ -37,7 +38,7 @@ readonly class AlertRule
     public static function fromConfig(array $config): self
     {
         $name = $config['name'] ?? null;
-        $metric = AlertMetric::tryFrom((string) ($config['metric'] ?? ''));
+        $metric = AlertMetric::tryFrom(Value::string($config['metric'] ?? ''));
 
         throw_if(blank($name) || ! is_string($name), InvalidArgumentException::class, 'Every Spectra alert rule needs a name.');
         throw_if($metric === null, InvalidArgumentException::class, "The Spectra alert [{$name}] has an unknown metric. Use one of: ".collect(AlertMetric::cases())->pluck('value')->implode(', ').'.');
@@ -51,10 +52,10 @@ readonly class AlertRule
             metric: $metric,
             threshold: (float) $threshold,
             above: isset($config['above']),
-            windowMinutes: max(1, (int) ($config['window'] ?? 15)),
-            minRequests: max(1, (int) ($config['min_requests'] ?? 10)),
-            provider: isset($config['provider']) ? (string) $config['provider'] : null,
-            model: isset($config['model']) ? (string) $config['model'] : null,
+            windowMinutes: max(1, Value::int($config['window'] ?? 15)),
+            minRequests: max(1, Value::int($config['min_requests'] ?? 10)),
+            provider: isset($config['provider']) ? Value::string($config['provider']) : null,
+            model: isset($config['model']) ? Value::string($config['model']) : null,
         );
     }
 

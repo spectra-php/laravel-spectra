@@ -6,6 +6,7 @@ namespace Spectra\Providers\OpenAI\Streaming;
 
 use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Reads streamed Images API responses (`/v1/images/generations` and
@@ -44,7 +45,7 @@ class ImageStreaming extends StreamHandler
             return $currentUsage;
         }
 
-        return array_merge($currentUsage, OpenAiUsage::fromImages($data['usage'])->toUsageArray());
+        return array_merge($currentUsage, OpenAiUsage::fromImages(Value::map($data['usage']))->toUsageArray());
     }
 
     /**

@@ -57,7 +57,7 @@ class BuildConversationQuery
         $this->applyRequestFilters($calls, $request, $this->pricingLookup);
 
         if ($request->filled('search')) {
-            $calls->where('conversation_id', 'like', "%{$request->input('search')}%");
+            $calls->where('conversation_id', 'like', "%{$request->string('search')}%");
         }
 
         return $calls;

@@ -18,7 +18,7 @@ it('dispatches RequestTracked with the transformed request once it is persisted'
 
     app(RequestPersister::class)->persist($context);
 
-    Event::assertDispatched(RequestTracked::class, fn (RequestTracked $event) => $event->request['provider'] === 'anthropic'
+    Event::assertDispatched(fn (RequestTracked $event) => $event->request['provider'] === 'anthropic'
         && $event->request['model'] === 'Claude Sonnet 4'
         && $event->request['total_tokens'] === 75
         && isset($event->request['id'], $event->request['started_at'], $event->request['completed_at'])

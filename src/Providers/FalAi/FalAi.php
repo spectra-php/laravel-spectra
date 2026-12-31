@@ -12,6 +12,7 @@ use Spectra\Providers\FalAi\Handlers\QueueStatusHandler;
 use Spectra\Providers\FalAi\Handlers\VideoHandler;
 use Spectra\Providers\Provider;
 use Spectra\Support\Pricing\PricingLookup;
+use Spectra\Support\Value;
 
 /**
  * fal.ai model APIs on `fal.run` (direct) and `queue.fal.run` (queued).
@@ -65,7 +66,7 @@ class FalAi extends Provider implements ExtractsCostMultiplierForModel
 
         $id = $this->toArray($response)['request_id'] ?? null;
 
-        return filled($id) ? $id : null;
+        return filled($id) ? Value::stringOrNull($id) : null;
     }
 
     /**

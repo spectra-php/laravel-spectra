@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Spectra\Support\Pricing\Feeds;
+namespace Workbench\App\Pricing\Feeds;
 
 use RuntimeException;
-use Spectra\Support\Pricing\Feeds\Concerns\DownloadsFeed;
+use Workbench\App\Pricing\Feeds\Concerns\DownloadsFeed;
 
 /**
  * The prices models.dev lists, used as a second opinion on a new model.
@@ -46,13 +46,13 @@ class ModelsDevPrices
     ) {}
 
     /**
-     * Download the catalog from `spectra.costs.feeds.models_dev`.
+     * Download the catalog.
      *
      * @throws RuntimeException When models.dev can't be reached or isn't JSON.
      */
     public static function fetch(): self
     {
-        return new self(static::download((string) (config('spectra.costs.feeds.models_dev') ?: self::SOURCE), 'models.dev'));
+        return new self(static::download(self::SOURCE, 'models.dev'));
     }
 
     /**

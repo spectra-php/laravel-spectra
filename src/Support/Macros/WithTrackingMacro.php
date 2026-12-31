@@ -8,6 +8,7 @@ use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Spectra\Support\Tracking\GuzzleMiddleware;
+use Spectra\Support\Value;
 
 /**
  * `Http::withAITracking($provider, $model, $options)` — track a request to any
@@ -25,12 +26,12 @@ class WithTrackingMacro
     {
         Http::macro('withAITracking', function (string $provider, string $model = 'unknown', array $options = []) {
             /** @var Factory $this */
-            return WithTrackingMacro::apply($this, $provider, $model, $options);
+            return WithTrackingMacro::apply($this, $provider, $model, Value::map($options));
         });
 
         PendingRequest::macro('withAITracking', function (string $provider, string $model = 'unknown', array $options = []) {
             /** @var PendingRequest $this */
-            return WithTrackingMacro::apply($this, $provider, $model, $options);
+            return WithTrackingMacro::apply($this, $provider, $model, Value::map($options));
         });
     }
 

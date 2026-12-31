@@ -9,6 +9,7 @@ use Spectra\Providers\OpenAI\Handlers\TextHandler;
 use Spectra\Providers\OpenAI\OpenAI;
 use Spectra\Providers\OpenAI\OpenAiUsage;
 use Spectra\Support\Tracking\StreamHandler;
+use Spectra\Support\Value;
 
 /**
  * Reads OpenAI text streams: Chat Completions chunks and Responses API events.
@@ -37,23 +38,27 @@ class TextStreaming extends StreamHandler
     public function text(array $data): ?string
     {
         // Completions API format
-        if (isset($data['choices'][0]['delta']['content'])) {
-            return $data['choices'][0]['delta']['content'];
+        $content = Value::get($data, 'choices', 0, 'delta', 'content');
+
+        if ($content !== null) {
+            return Value::stringOrNull($content);
         }
 
         // Legacy completions stream text, not deltas
-        if (($data['object'] ?? null) === 'text_completion' && is_string($data['choices'][0]['text'] ?? null)) {
-            return $data['choices'][0]['text'];
+        $completionText = Value::get($data, 'choices', 0, 'text');
+
+        if (($data['object'] ?? null) === 'text_completion' && is_string($completionText)) {
+            return $completionText;
         }
 
         // Responses API format
         if (isset($data['type']) && $data['type'] === 'response.output_text.delta') {
-            return $data['delta'] ?? null;
+            return Value::stringOrNull($data['delta'] ?? null);
         }
 
         // Responses API content part
         if (isset($data['type']) && $data['type'] === 'content.delta') {
-            return $data['delta']['text'] ?? null;
+            return Value::stringOrNull(Value::get($data, 'delta', 'text'));
         }
 
         return null;
@@ -84,7 +89,7 @@ class TextStreaming extends StreamHandler
             $response = $data['response'];
 
             if (is_array($response['usage'] ?? null)) {
-                $currentUsage = array_merge($currentUsage, OpenAiUsage::fromResponses($response['usage'])->toUsageArray());
+                $currentUsage = array_merge($currentUsage, OpenAiUsage::fromResponses(Value::map($response['usage']))->toUsageArray());
             }
 
             return $this->withPricingTier($currentUsage, $response['service_tier'] ?? null);
@@ -92,7 +97,7 @@ class TextStreaming extends StreamHandler
 
         // Completions API — no 'type' key. Every chunk repeats the service tier.
         if (is_array($data['usage'] ?? null)) {
-            $currentUsage = array_merge($currentUsage, OpenAiUsage::fromChatCompletions($data['usage'])->toUsageArray());
+            $currentUsage = array_merge($currentUsage, OpenAiUsage::fromChatCompletions(Value::map($data['usage']))->toUsageArray());
         }
 
         return $this->withPricingTier($currentUsage, $data['service_tier'] ?? null);
@@ -109,15 +114,17 @@ class TextStreaming extends StreamHandler
     public function finishReason(array $data): ?string
     {
         // Completions API
-        if (isset($data['choices'][0]['finish_reason'])) {
-            return $data['choices'][0]['finish_reason'];
+        $reason = Value::get($data, 'choices', 0, 'finish_reason');
+
+        if ($reason !== null) {
+            return Value::stringOrNull($reason);
         }
 
         // Responses API
         $type = $data['type'] ?? null;
 
         if (in_array($type, self::TERMINAL_EVENTS, true)) {
-            $response = is_array($data['response'] ?? null) ? $data['response'] : [];
+            $response = Value::map($data['response'] ?? null);
 
             return TextHandler::responseFinishReason($response) ?? Str::after($type, 'response.');
         }

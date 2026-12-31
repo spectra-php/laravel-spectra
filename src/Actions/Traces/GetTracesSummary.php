@@ -12,6 +12,7 @@ use Spectra\Support\DateRange;
 use Spectra\Support\Query\RecentGroups;
 use Spectra\Support\Query\RequestAggregateQuery;
 use Spectra\Support\Query\RequestCounter;
+use Spectra\Support\Value;
 
 /**
  * How many traces the filters keep, how many had a failed call, and what a
@@ -50,16 +51,16 @@ class GetTracesSummary
             ->selectRaw('COALESCE(AVG(duration_ms), 0) as avg_duration_ms')
             ->first();
 
-        $traceCount = (int) ($totals->trace_count ?? 0);
-        $totalCost = (float) ($totals->total_cost ?? 0);
+        $traceCount = Value::int($totals->trace_count ?? 0);
+        $totalCost = Value::float($totals->total_cost ?? 0);
 
         return new TracesSummary(
             trace_count: $traceCount,
-            failed_trace_count: (int) ($totals->failed_trace_count ?? 0),
+            failed_trace_count: Value::int($totals->failed_trace_count ?? 0),
             total_cost_in_cents: $totalCost,
             avg_cost_in_cents: $traceCount > 0 ? $totalCost / $traceCount : 0.0,
-            avg_request_count: round((float) ($totals->avg_request_count ?? 0), 1),
-            avg_duration_ms: (int) round((float) ($totals->avg_duration_ms ?? 0)),
+            avg_request_count: round(Value::float($totals->avg_request_count ?? 0), 1),
+            avg_duration_ms: (int) round(Value::float($totals->avg_duration_ms ?? 0)),
         );
     }
 
@@ -81,7 +82,7 @@ class GetTracesSummary
             ->get();
 
         $sampled = max($traces->count(), 1);
-        $sampleCost = (float) $traces->sum('cost');
+        $sampleCost = Value::float($traces->sum('cost'));
         $totalCost = $count->isExact && ! $this->hasRequestFilters($request) && ! $request->filled('search')
             ? RequestAggregateQuery::fromRollups($dateRange)->sumCost()
             : $sampleCost / $sampled * $sample['estimate'];
