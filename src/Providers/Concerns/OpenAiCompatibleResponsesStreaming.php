@@ -86,7 +86,7 @@ abstract class OpenAiCompatibleResponsesStreaming extends StreamHandler
         $result = Arr::where([
             'model' => is_string($response['model'] ?? null) ? $response['model'] : null,
             'id' => is_string($response['id'] ?? null) ? $response['id'] : null,
-        ], fn (?string $value) => (bool) $value);
+        ], fn (?string $value): bool => (bool) $value);
 
         return $result !== [] ? $result : null;
     }
@@ -99,7 +99,7 @@ abstract class OpenAiCompatibleResponsesStreaming extends StreamHandler
      */
     protected function terminalResponse(array $data): array
     {
-        if (! in_array($data['type'] ?? null, self::TERMINAL_EVENTS, true)) {
+        if (! in_array($data['type'] ?? null, self::TERMINAL_EVENTS, strict: true)) {
             return [];
         }
 

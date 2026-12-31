@@ -143,7 +143,7 @@ abstract class Provider
     {
         return Arr::first(
             array_reverse($handlers),
-            fn (Handler $handler) => $handler instanceof MatchesResponseShape && $handler->matchesResponse($responseData),
+            fn (Handler $handler): bool => $handler instanceof MatchesResponseShape && $handler->matchesResponse($responseData),
         );
     }
 
@@ -168,7 +168,7 @@ abstract class Provider
     {
         $handler = $this->resolveHandlerFor($endpoint, $response);
 
-        if ($handler === null) {
+        if (! $handler instanceof Handler) {
             return new Metrics;
         }
 
@@ -182,7 +182,7 @@ abstract class Provider
     {
         $handler = $this->resolveHandlerFor($endpoint, $response);
 
-        if ($handler !== null) {
+        if ($handler instanceof Handler) {
             $result = $handler->extractResponse($this->toArray($response));
 
             if ($result !== null) {
@@ -289,7 +289,7 @@ abstract class Provider
             }
 
             try {
-                $decoded = json_decode(json_encode($response, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+                $decoded = json_decode(json_encode($response, JSON_THROW_ON_ERROR), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
             } catch (JsonException) {
                 return [];
             }

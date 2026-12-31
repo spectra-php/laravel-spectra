@@ -20,7 +20,7 @@ use Spectra\Models\SpectraRequest;
 use Spectra\Models\SpectraSpan;
 use Spectra\Support\Tracking\ToolSpanRecorder;
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->travelTo('2026-11-04 10:00:00.000');
 });
 
@@ -36,7 +36,7 @@ function trackAgentStep(array $body, array $response = ['choices' => [['message'
         Date::setTestNow(Date::now()->addMilliseconds((int) ($seconds * 1000)));
     }
 
-    Spectra::track($provider, 'gpt-4o', fn () => $response, ['request_data' => $body]);
+    Spectra::track($provider, 'gpt-4o', fn (): array => $response, ['request_data' => $body]);
 }
 
 /**
@@ -49,7 +49,11 @@ function toolSpans(): Collection
     return SpectraSpan::query()->where('kind', SpanKind::Tool->value)->oldest('started_at')->get();
 }
 
-/** A Chat Completions body: the question, the model's tool calls, and their results. */
+/**
+ * A Chat Completions body: the question, the model's tool calls, and their results.
+ *
+ * @return array<string, mixed>
+ */
 function chatWithToolResults(): array
 {
     return ['model' => 'gpt-4o', 'messages' => [
@@ -63,8 +67,8 @@ function chatWithToolResults(): array
     ]];
 }
 
-it('runs a tool as a tool span with its arguments and result, under the current span', function () {
-    $result = Spectra::span('agent', fn () => Spectra::tool('get_weather', function () {
+it('runs a tool as a tool span with its arguments and result, under the current span', function (): void {
+    $result = Spectra::span('agent', fn () => Spectra::tool('get_weather', function (): array {
         $this->travel(250)->milliseconds();
 
         return ['celsius' => 18];
@@ -86,8 +90,8 @@ it('runs a tool as a tool span with its arguments and result, under the current 
         ]);
 });
 
-it('marks a tool that throws as failed, keeps its arguments and re-throws', function () {
-    expect(fn () => Spectra::tool('search', fn () => throw new RuntimeException('Index offline'), ['query' => 'refunds']))
+it('marks a tool that throws as failed, keeps its arguments and re-throws', function (): void {
+    expect(fn () => Spectra::tool('search', fn (): never => throw new RuntimeException('Index offline'), ['query' => 'refunds']))
         ->toThrow(RuntimeException::class, 'Index offline');
 
     $tool = toolSpans()->sole();
@@ -97,13 +101,13 @@ it('marks a tool that throws as failed, keeps its arguments and re-throws', func
         ->and($tool->attributes)->toEqual(['gen_ai.tool.name' => 'search', 'gen_ai.tool.call.arguments' => ['query' => 'refunds']]);
 });
 
-it('stores a tool\'s arguments and result only with store_prompts on and the trace sampled', function () {
-    config()->set('spectra.storage.store_prompts', false);
-    Spectra::tool('search', fn () => 'three results', ['query' => 'refunds']);
+it("stores a tool's arguments and result only with store_prompts on and the trace sampled", function (): void {
+    config()->set('spectra.storage.store_prompts', value: false);
+    Spectra::tool('search', fn (): string => 'three results', ['query' => 'refunds']);
 
-    config()->set('spectra.storage.store_prompts', true);
+    config()->set('spectra.storage.store_prompts', value: true);
     config()->set('spectra.storage.sampling.rate', 0.0);
-    Spectra::tool('search', fn () => 'three results', ['query' => 'refunds']);
+    Spectra::tool('search', fn (): string => 'three results', ['query' => 'refunds']);
 
     expect(toolSpans()->pluck('attributes')->all())->toEqual([
         ['gen_ai.tool.name' => 'search'],
@@ -111,26 +115,26 @@ it('stores a tool\'s arguments and result only with store_prompts on and the tra
     ]);
 });
 
-it('cuts a long result to 10,000 characters', function () {
+it('cuts a long result to 10,000 characters', function (): void {
     Spectra::tool('fetch_page', fn () => Str::repeat('a', 12_000));
 
     expect(Str::length(toolSpans()->sole()->attributes['gen_ai.tool.call.result']))->toBe(ToolSpanRecorder::MAX_CONTENT_LENGTH + 1);
 });
 
-it('records no tool spans from requests while tool_spans is off', function () {
+it('records no tool spans from requests while tool_spans is off', function (): void {
     trackAgentStep(['messages' => [['role' => 'user', 'content' => 'Weather?']]]);
     trackAgentStep(chatWithToolResults(), seconds: 1);
 
     expect(toolSpans())->toBeEmpty();
 });
 
-describe('with tool_spans on', function () {
-    beforeEach(function () {
-        config()->set('spectra.tracking.tool_spans', true);
+describe('with tool_spans on', function (): void {
+    beforeEach(function (): void {
+        config()->set('spectra.tracking.tool_spans', value: true);
     });
 
-    it('draws each tool result a Chat Completions call sends back, between the two calls', function () {
-        Spectra::span('agent', function () {
+    it('draws each tool result a Chat Completions call sends back, between the two calls', function (): void {
+        Spectra::span('agent', function (): void {
             trackAgentStep(['messages' => [['role' => 'user', 'content' => 'Weather in Paris and Rome?']]]);
             trackAgentStep(chatWithToolResults(), seconds: 1.5);
         });
@@ -151,7 +155,7 @@ describe('with tool_spans on', function () {
             ->and($tools[1]->attributes['gen_ai.tool.call.result'])->toBe('Sunny, 24°C');
     });
 
-    it('draws the tools of an agent loop sent through the HTTP client', function () {
+    it('draws the tools of an agent loop sent through the HTTP client', function (): void {
         $completion = $this->loadMockResponse('openai/completion.json');
         Http::fake(['api.openai.com/*' => fn () => Http::response([...$completion, 'id' => 'chatcmpl-'.bin2hex(random_bytes(6))])]);
 
@@ -163,7 +167,7 @@ describe('with tool_spans on', function () {
             ->and(toolSpans()->pluck('trace_id')->unique()->all())->toBe([SpectraRequest::query()->value('trace_id')]);
     });
 
-    it('records each tool once, and not for history sent again in a later turn', function () {
+    it('records each tool once, and not for history sent again in a later turn', function (): void {
         trackAgentStep(['messages' => [['role' => 'user', 'content' => 'Weather in Paris and Rome?']]]);
         trackAgentStep(chatWithToolResults(), seconds: 1);
         // The same results again (a retry), then the next user turn with them in its history.
@@ -173,13 +177,13 @@ describe('with tool_spans on', function () {
         expect(toolSpans())->toHaveCount(2);
     });
 
-    it('skips results sent back without an earlier call to time them from', function () {
+    it('skips results sent back without an earlier call to time them from', function (): void {
         trackAgentStep(chatWithToolResults());
 
         expect(toolSpans())->toBeEmpty();
     });
 
-    it('reads Anthropic tool_result blocks, and fails a result marked is_error', function () {
+    it('reads Anthropic tool_result blocks, and fails a result marked is_error', function (): void {
         trackAgentStep(['messages' => [['role' => 'user', 'content' => 'Refund order 42']]], provider: 'anthropic');
         trackAgentStep(['messages' => [
             ['role' => 'user', 'content' => 'Refund order 42'],
@@ -204,7 +208,7 @@ describe('with tool_spans on', function () {
             ->and($tools[1]->attributes['gen_ai.tool.call.result'])->toBe('Refunds are closed');
     });
 
-    it('names Responses API results from the reply that asked, when the request continues it', function () {
+    it('names Responses API results from the reply that asked, when the request continues it', function (): void {
         trackAgentStep(['input' => 'Weather in Paris?'], ['id' => 'resp_1', 'output' => [
             ['type' => 'function_call', 'call_id' => 'call_9', 'name' => 'get_weather', 'arguments' => '{"city":"Paris"}'],
         ]]);
@@ -220,7 +224,7 @@ describe('with tool_spans on', function () {
         ]);
     });
 
-    it('reads Gemini functionResponse parts, matched to the call by name', function () {
+    it('reads Gemini functionResponse parts, matched to the call by name', function (): void {
         trackAgentStep(['contents' => [['role' => 'user', 'parts' => [['text' => 'Weather?']]]]], provider: 'google');
         trackAgentStep(['contents' => [
             ['role' => 'user', 'parts' => [['text' => 'Weather?']]],
@@ -235,17 +239,17 @@ describe('with tool_spans on', function () {
         ]);
     });
 
-    it('doesn\'t record a tool twice when the app ran it through Spectra::tool()', function () {
+    it("doesn't record a tool twice when the app ran it through Spectra::tool()", function (): void {
         trackAgentStep(['messages' => [['role' => 'user', 'content' => 'Weather in Paris and Rome?']]]);
-        Spectra::tool('get_weather', fn () => ['celsius' => 18], ['city' => 'Paris'], id: 'call_paris');
-        Spectra::tool('get_weather', fn () => 'Sunny, 24°C', ['city' => 'Rome']);
+        Spectra::tool('get_weather', fn (): array => ['celsius' => 18], ['city' => 'Paris'], id: 'call_paris');
+        Spectra::tool('get_weather', fn (): string => 'Sunny, 24°C', ['city' => 'Rome']);
         trackAgentStep(chatWithToolResults(), seconds: 1);
 
         expect(toolSpans())->toHaveCount(2);
     });
 });
 
-it('exports a tool span as execute_tool, as the OpenTelemetry GenAI conventions name it', function () {
+it('exports a tool span as execute_tool, as the OpenTelemetry GenAI conventions name it', function (): void {
     $span = (new SpanExporter('app', '1.0.0'))->createSpectraSpan([
         'trace_id' => 'trace-1', 'span_id' => 'abc', 'parent_span_id' => null, 'name' => 'get_weather', 'kind' => 'tool',
         'started_at' => now(), 'ended_at' => now(), 'status' => 'ok', 'attributes' => ['gen_ai.tool.name' => 'get_weather', 'gen_ai.tool.call.arguments' => ['city' => 'Paris']],
@@ -259,14 +263,14 @@ it('exports a tool span as execute_tool, as the OpenTelemetry GenAI conventions 
         ]);
 });
 
-it('forgets the tools wrapped in old traces, so a long-running process does not grow', function () {
-    config()->set('spectra.tracking.tool_spans', true);
-    $recorder = app(ToolSpanRecorder::class);
+it('forgets the tools wrapped in old traces, so a long-running process does not grow', function (): void {
+    config()->set('spectra.tracking.tool_spans', value: true);
+    $recorder = resolve(ToolSpanRecorder::class);
 
     // Tools whose next call happens in another process: no call here ever trims them by trace.
     foreach (range(1, 150) as $trace) {
         $recorder->toolWrapped("trace-{$trace}", 'get_weather', "call-{$trace}");
-        $recorder->toolWrapped("trace-{$trace}", 'get_time', null);
+        $recorder->toolWrapped("trace-{$trace}", 'get_time', id: null);
     }
 
     $recorded = (new ReflectionProperty($recorder, 'recorded'))->getValue($recorder);
@@ -278,12 +282,12 @@ it('forgets the tools wrapped in old traces, so a long-running process does not 
         ->and($recorded)->not->toHaveKey('trace-1');
 });
 
-it('remembers tool runs in the fake', function () {
+it('remembers tool runs in the fake', function (): void {
     Spectra::fake();
 
-    $result = Spectra::tool('get_weather', fn () => 18, ['city' => 'Paris'], id: 'call_1');
+    $result = Spectra::tool('get_weather', fn (): int => 18, ['city' => 'Paris'], id: 'call_1');
 
     expect($result)->toBe(18);
-    Spectra::assertToolCalled('get_weather', fn (array $arguments) => $arguments['city'] === 'Paris');
-    Spectra::assertSpanRecorded('get_weather', fn (array $span) => $span['kind'] === 'tool' && $span['result'] === 18);
+    Spectra::assertToolCalled('get_weather', fn (array $arguments): bool => $arguments['city'] === 'Paris');
+    Spectra::assertSpanRecorded('get_weather', fn (array $span): bool => $span['kind'] === 'tool' && $span['result'] === 18);
 });

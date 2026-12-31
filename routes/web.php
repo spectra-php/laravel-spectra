@@ -65,7 +65,7 @@ use Spectra\Http\Controllers\Api\VersionController;
 use Spectra\Http\Controllers\DashboardController;
 
 // API Routes
-Route::prefix('api')->group(function () {
+Route::prefix('api')->group(function (): void {
     Route::get('/config', ConfigController::class);
     Route::get('/version', VersionController::class);
     Route::get('/stats', StatsController::class);

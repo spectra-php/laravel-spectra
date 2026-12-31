@@ -43,7 +43,7 @@ class GetUnpricedRequests
             ->orderByDesc('count')
             ->withoutCost()
             ->get()
-            ->filter(fn (SpectraRequest $row) => $this->pricingLookup->isUnpriced($row->provider, $row->model));
+            ->filter(fn (SpectraRequest $row): bool => $this->pricingLookup->isUnpriced($row->provider, $row->model));
 
         return new UnpricedRequests(
             request_count: Value::int($unpriced->sum('count')),

@@ -21,7 +21,7 @@ class DashboardAccess
      */
     public static function enabled(): bool
     {
-        return (bool) config('spectra.dashboards.enabled', false);
+        return (bool) config('spectra.dashboards.enabled', default: false);
     }
 
     /**

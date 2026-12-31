@@ -93,7 +93,7 @@ class ProviderPricing implements Arrayable
     public static function fromSection(string $slug, array $section, ?ProviderPricing $base = null, string $origin = 'the pricing file'): self
     {
         $models = is_array($section['models'] ?? null) ? $section['models'] : [];
-        $sources = array_values(Arr::where(Arr::map((array) ($section['sources'] ?? []), fn (mixed $url): string => is_string($url) ? trim($url) : ''), fn (string $url) => $url !== ''));
+        $sources = array_values(Arr::where(Arr::map((array) ($section['sources'] ?? []), fn (mixed $url): string => is_string($url) ? trim($url) : ''), fn (string $url): bool => $url !== ''));
 
         $toolCalls = [];
         foreach ((array) ($section['tool_calls'] ?? []) as $type => $cents) {
@@ -201,7 +201,7 @@ class ProviderPricing implements Arrayable
         return [
             'provider' => $this->provider(),
             'currency' => $this->currency(),
-            'models' => collect($this->models())->map(fn (ModelDefinition $definition) => [
+            'models' => collect($this->models())->map(fn (ModelDefinition $definition): array => [
                 'internal_name' => $definition->getInternalName(),
                 'model' => $definition->toModelArray(),
                 'tiers' => $definition->toTiersArray(),
@@ -301,7 +301,7 @@ class ProviderPricing implements Arrayable
      */
     protected function baseModels(): array
     {
-        if ($this->base === null) {
+        if (! $this->base instanceof ProviderPricing) {
             return [];
         }
 
@@ -389,7 +389,7 @@ class ProviderPricing implements Arrayable
 
         // Prices fall back to the standard tier, so without one the model
         // would replace the bundled entry and bill nothing.
-        throw_unless(in_array(PricingTier::Standard->value, Arr::pluck($definition->toTiersArray(), 'tier'), true), InvalidArgumentException::class, 'the model has no standard tier');
+        throw_unless(in_array(PricingTier::Standard->value, Arr::pluck($definition->toTiersArray(), 'tier'), strict: true), InvalidArgumentException::class, 'the model has no standard tier');
 
         return $definition;
     }
@@ -417,7 +417,7 @@ class ProviderPricing implements Arrayable
             'retired_on' => $model['retired_on'],
             'variants' => $model['variants'],
             'tiers' => Arr::map($definition->toTiersArray(), static::tierToArray(...)),
-        ], fn (mixed $value) => $value !== null && $value !== []);
+        ], fn (mixed $value): bool => $value !== null && $value !== []);
     }
 
     /**

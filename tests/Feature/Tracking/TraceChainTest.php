@@ -28,7 +28,7 @@ function useIncomingRequest(array $headers): void
     app()->instance('request', Request::create('/chat', 'POST', server: $server));
 }
 
-it('gives every AI call in the same request one trace id', function () {
+it('gives every AI call in the same request one trace id', function (): void {
     $completion = $this->loadMockResponse('openai/completion.json');
     // Each call its own response id: a repeated one is read as a poll of the same call.
     Http::fake(['api.openai.com/*' => Http::sequence()
@@ -47,7 +47,7 @@ it('gives every AI call in the same request one trace id', function () {
         ->and($traceIds->first())->toBe(Spectra::currentTraceId());
 });
 
-it('starts a new trace for the next request', function () {
+it('starts a new trace for the next request', function (): void {
     $first = Spectra::startRequest('openai', 'gpt-4o')->traceId;
 
     // What Laravel does between two HTTP requests (Octane) or two queued jobs.
@@ -59,7 +59,7 @@ it('starts a new trace for the next request', function () {
     expect($second)->not->toBe($first);
 });
 
-it('starts a new trace on demand', function () {
+it('starts a new trace on demand', function (): void {
     $first = Spectra::startRequest('openai', 'gpt-4o')->traceId;
 
     Spectra::newTrace();
@@ -67,15 +67,15 @@ it('starts a new trace on demand', function () {
     expect(Spectra::startRequest('openai', 'gpt-4o')->traceId)->not->toBe($first);
 });
 
-it('keeps the trace id out of the log context', function () {
+it('keeps the trace id out of the log context', function (): void {
     Spectra::startRequest('openai', 'gpt-4o');
 
     expect(Context::all())->not->toHaveKey(TraceContext::TRACE_ID)
         ->and(Context::getHidden(TraceContext::TRACE_ID))->toBeString();
 });
 
-it('gives each call its own trace id when one trace per request is off', function () {
-    config()->set('spectra.tracking.trace_per_request', false);
+it('gives each call its own trace id when one trace per request is off', function (): void {
+    config()->set('spectra.tracking.trace_per_request', value: false);
 
     $first = Spectra::startRequest('openai', 'gpt-4o')->traceId;
     $second = Spectra::startRequest('openai', 'gpt-4o')->traceId;
@@ -84,14 +84,14 @@ it('gives each call its own trace id when one trace per request is off', functio
         ->and(Spectra::currentTraceId())->toBeNull();
 });
 
-it('uses a trace id set with withTraceId for the rest of the request', function () {
+it('uses a trace id set with withTraceId for the rest of the request', function (): void {
     Spectra::withTraceId('0b8f1c2e-5d4a-4c3b-9e7f-112233445566');
 
     expect(Spectra::startRequest('openai', 'gpt-4o')->traceId)->toBe('0b8f1c2e-5d4a-4c3b-9e7f-112233445566')
         ->and(Context::getHidden(TraceContext::TRACE_ID))->toBe('0b8f1c2e-5d4a-4c3b-9e7f-112233445566');
 });
 
-it('lets a per-call trace id override the request trace', function () {
+it('lets a per-call trace id override the request trace', function (): void {
     $requestTrace = Spectra::startRequest('openai', 'gpt-4o')->traceId;
 
     $context = Spectra::startRequest('openai', 'gpt-4o', ['trace_id' => 'b1f7a3c4-0000-4000-8000-000000000001']);
@@ -100,7 +100,7 @@ it('lets a per-call trace id override the request trace', function () {
         ->and(Spectra::startRequest('openai', 'gpt-4o')->traceId)->toBe($requestTrace);
 });
 
-it('carries the trace into queued jobs dispatched during the request', function () {
+it('carries the trace into queued jobs dispatched during the request', function (): void {
     // Dispatched before any AI call: the job must still join this request's trace.
     $payload = Context::dehydrate();
     $requestTrace = Spectra::startRequest('openai', 'gpt-4o')->traceId;
@@ -113,7 +113,7 @@ it('carries the trace into queued jobs dispatched during the request', function 
     expect(Spectra::startRequest('anthropic', 'claude-sonnet-4-6')->traceId)->toBe($requestTrace);
 });
 
-it('joins the incoming W3C traceparent trace', function () {
+it('joins the incoming W3C traceparent trace', function (): void {
     useIncomingRequest(['traceparent' => '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01']);
 
     $context = Spectra::startRequest('openai', 'gpt-4o');
@@ -122,7 +122,7 @@ it('joins the incoming W3C traceparent trace', function () {
         ->and($context->parentSpanId)->toBe('00f067aa0ba902b7');
 });
 
-it('stores the traceparent span and exports it as the OpenTelemetry parent', function () {
+it('stores the traceparent span and exports it as the OpenTelemetry parent', function (): void {
     useIncomingRequest(['traceparent' => '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01']);
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
 
@@ -137,7 +137,7 @@ it('stores the traceparent span and exports it as the OpenTelemetry parent', fun
         ->and($span['parentSpanId'])->toBe('00f067aa0ba902b7');
 });
 
-it('ignores a traceparent that is not valid', function (string $header) {
+it('ignores a traceparent that is not valid', function (string $header): void {
     useIncomingRequest(['traceparent' => $header]);
 
     $context = Spectra::startRequest('openai', 'gpt-4o');
@@ -151,8 +151,8 @@ it('ignores a traceparent that is not valid', function (string $header) {
     'not hex' => '00-4bf92f3577b34da6a3ce929d0e0e47zz-00f067aa0ba902b7-01',
 ]);
 
-it('ignores traceparent when that is turned off', function () {
-    config()->set('spectra.tracking.use_traceparent', false);
+it('ignores traceparent when that is turned off', function (): void {
+    config()->set('spectra.tracking.use_traceparent', value: false);
     useIncomingRequest(['traceparent' => '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01']);
 
     $context = Spectra::startRequest('openai', 'gpt-4o');
@@ -161,7 +161,7 @@ it('ignores traceparent when that is turned off', function () {
         ->and($context->parentSpanId)->toBeNull();
 });
 
-it('does not link calls with their own trace id to the traceparent span', function () {
+it('does not link calls with their own trace id to the traceparent span', function (): void {
     useIncomingRequest(['traceparent' => '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01']);
 
     $context = Spectra::startRequest('openai', 'gpt-4o', ['trace_id' => 'c2d3e4f5-0000-4000-8000-000000000002']);
@@ -169,8 +169,8 @@ it('does not link calls with their own trace id to the traceparent span', functi
     expect($context->parentSpanId)->toBeNull();
 });
 
-it('returns no trace for a request without a trace id', function () {
+it('returns no trace for a request without a trace id', function (): void {
     $request = SpectraRequest::factory()->create(['trace_id' => null]);
 
-    expect(app()->call([app(ShowRequestController::class), '__invoke'], ['id' => $request->id])->toArray()['trace'])->toBeNull();
+    expect(app()->call([resolve(ShowRequestController::class), '__invoke'], ['id' => $request->id])->toArray()['trace'])->toBeNull();
 });

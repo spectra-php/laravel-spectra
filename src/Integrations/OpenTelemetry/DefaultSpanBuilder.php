@@ -198,7 +198,7 @@ class DefaultSpanBuilder implements SpanBuilder
             Str::contains($endpoint, 'rerank') => 'rerank',
             Str::contains($endpoint, ['generateContent', 'GenerateContent']) => 'generate_content',
             Str::isMatch('#/v1/completions$#', $endpoint) => 'text_completion',
-            in_array($data['model_type'] ?? null, [ModelType::Image->value, ModelType::Video->value, ModelType::Tts->value], true) => 'generate_content',
+            in_array($data['model_type'] ?? null, [ModelType::Image->value, ModelType::Video->value, ModelType::Tts->value], strict: true) => 'generate_content',
             ($data['model_type'] ?? null) === ModelType::Stt->value => 'transcription',
             default => 'chat',
         };

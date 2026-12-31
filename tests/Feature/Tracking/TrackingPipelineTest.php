@@ -71,8 +71,8 @@ function readToEnd(Response $response): ?Throwable
         while (! $body->eof()) {
             $body->read(32);
         }
-    } catch (Throwable $e) {
-        return $e;
+    } catch (Throwable $throwable) {
+        return $throwable;
     }
 
     return null;
@@ -92,7 +92,7 @@ function streamedRequest(string $body, string $contentType = 'text/event-stream'
         ->post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o', 'stream' => true, 'stream_options' => ['include_usage' => true]]);
 }
 
-it('records a streamed response once the app has read it, without consuming it', function () {
+it('records a streamed response once the app has read it, without consuming it', function (): void {
     $response = streamedRequest(openAiStreamBody());
 
     expect(SpectraRequest::query()->count())->toBe(0);
@@ -110,7 +110,7 @@ it('records a streamed response once the app has read it, without consuming it',
         ->and($row->time_to_first_token_ms)->not->toBeNull();
 });
 
-it('records a stream the app stops reading early', function () {
+it('records a stream the app stops reading early', function (): void {
     $response = streamedRequest(openAiStreamBody());
 
     $response->toPsrResponse()->getBody()->read(64);
@@ -121,7 +121,7 @@ it('records a stream the app stops reading early', function () {
         ->and(SpectraRequest::query()->first()->is_streaming)->toBeTrue();
 });
 
-it('records a stream that breaks off as a failed request with its status and the usage read so far', function () {
+it('records a stream that breaks off as a failed request with its status and the usage read so far', function (): void {
     fakeBrokenResponse(openAiStreamBody(), breakAfter: 3);
     $response = Http::withOptions(['stream' => true])->post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o', 'stream' => true]);
 
@@ -141,7 +141,7 @@ it('records a stream that breaks off as a failed request with its status and the
         ->and(SpectraRequest::query()->failed()->count())->toBe(1);
 });
 
-it('records a one-pass body that breaks off as a failed request, not as an empty answer', function () {
+it('records a one-pass body that breaks off as a failed request, not as an empty answer', function (): void {
     fakeBrokenResponse(json_encode($this->loadMockResponse('openai/completion.json'), JSON_THROW_ON_ERROR), breakAfter: 2, contentType: 'application/json');
     $response = Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4.1']);
 
@@ -158,7 +158,7 @@ it('records a one-pass body that breaks off as a failed request, not as an empty
         ->and($row->isFailed())->toBeTrue();
 });
 
-it('leaves an unread tracked stream to its own tracker when an unrelated manual stream is tracked', function () {
+it('leaves an unread tracked stream to its own tracker when an unrelated manual stream is tracked', function (): void {
     $unread = streamedRequest(openAiStreamBody());
 
     $tracker = Spectra::stream('anthropic', 'claude-sonnet-4-5');
@@ -197,14 +197,14 @@ function wrapStreamManually(Response $response): array
         }
     })();
 
-    return [$tracker, function () use ($tracker, $events) {
+    return [$tracker, function () use ($tracker, $events): void {
         foreach ($tracker->track($events) as $text) {
             //
         }
     }];
 }
 
-it('records a wrapped stream that breaks off before finish() when the tracker is released', function () {
+it('records a wrapped stream that breaks off before finish() when the tracker is released', function (): void {
     // The first event is 128 bytes: six parts of 32 deliver it before the break.
     fakeBrokenResponse(openAiStreamBody(), breakAfter: 6);
     $response = Http::withOptions(['stream' => true])->post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o', 'stream' => true]);
@@ -226,7 +226,7 @@ it('records a wrapped stream that breaks off before finish() when the tracker is
         ->and($row->isFailed())->toBeTrue();
 });
 
-it('records a wrapped stream that breaks off before its first event once, through the middleware', function () {
+it('records a wrapped stream that breaks off before its first event once, through the middleware', function (): void {
     fakeBrokenResponse(openAiStreamBody(), breakAfter: 3);
     $response = Http::withOptions(['stream' => true])->post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o', 'stream' => true]);
     [$tracker, $consume] = wrapStreamManually($response);
@@ -243,11 +243,11 @@ it('records a wrapped stream that breaks off before its first event once, throug
         ->and($row->is_streaming)->toBeTrue();
 });
 
-it('records a stream once when the app also wraps it in Spectra::stream()', function () {
+it('records a stream once when the app also wraps it in Spectra::stream()', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
     $response = streamedRequest(openAiStreamBody());
 
-    $text = implode('', iterator_to_array($tracker->track($response->body()), false));
+    $text = implode('', iterator_to_array($tracker->track($response->body()), preserve_keys: false));
     $tracker->finish();
     $tracker->finish();
 
@@ -256,7 +256,7 @@ it('records a stream once when the app also wraps it in Spectra::stream()', func
         ->and(SpectraRequest::query()->first()->completion_tokens)->toBe(2);
 });
 
-it('tracks newline-delimited JSON streams (Ollama)', function () {
+it('tracks newline-delimited JSON streams (Ollama)', function (): void {
     $ndjson = json_encode(['model' => 'llama3', 'message' => ['role' => 'assistant', 'content' => 'Hi'], 'done' => false], JSON_THROW_ON_ERROR)."\n"
         .json_encode(['model' => 'llama3', 'message' => ['role' => 'assistant', 'content' => ''], 'done' => true, 'done_reason' => 'stop', 'prompt_eval_count' => 7, 'eval_count' => 3], JSON_THROW_ON_ERROR)."\n";
 
@@ -272,7 +272,7 @@ it('tracks newline-delimited JSON streams (Ollama)', function () {
         ->and($row->is_streaming)->toBeTrue();
 });
 
-it('records a stream error event as a failure', function () {
+it('records a stream error event as a failure', function (): void {
     $body = openAiChunk(['id' => 'chatcmpl-e1', 'object' => 'chat.completion.chunk', 'model' => 'gpt-4o', 'choices' => [['index' => 0, 'delta' => ['content' => 'Hi']]]])
         .openAiChunk(['type' => 'error', 'error' => ['type' => 'overloaded_error', 'message' => 'Overloaded']]);
 
@@ -283,7 +283,7 @@ it('records a stream error event as a failure', function () {
         ->and($row->error_type)->toContain('StreamErrorException');
 });
 
-it('reads one-pass JSON bodies only as the app reads them', function () {
+it('reads one-pass JSON bodies only as the app reads them', function (): void {
     fakeOneShotResponse(json_encode($this->loadMockResponse('openai/completion.json'), JSON_THROW_ON_ERROR), 'application/json');
 
     $response = Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4.1']);
@@ -295,7 +295,7 @@ it('reads one-pass JSON bodies only as the app reads them', function () {
         ->and($row->is_streaming)->toBeFalse();
 });
 
-it('records provider error responses with the provider message', function () {
+it('records provider error responses with the provider message', function (): void {
     Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Rate limit reached', 'type' => 'requests']], 429)]);
 
     Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o']);
@@ -306,8 +306,8 @@ it('records provider error responses with the provider message', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-9);
 });
 
-it('records connection failures and still throws them to the app', function () {
-    Http::fake(['api.openai.com/*' => fn () => throw new ConnectionException('Connection timed out')]);
+it('records connection failures and still throws them to the app', function (): void {
+    Http::fake(['api.openai.com/*' => fn (): never => throw new ConnectionException('Connection timed out')]);
 
     expect(fn () => Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o']))
         ->toThrow(ConnectionException::class)
@@ -315,7 +315,7 @@ it('records connection failures and still throws them to the app', function () {
         ->and(SpectraRequest::query()->sole()->error_message)->toBe('Connection timed out');
 });
 
-it('never lets a tracking failure reach the app', function () {
+it('never lets a tracking failure reach the app', function (): void {
     Exceptions::fake();
     app()->instance(StatsAggregator::class, new class extends StatsAggregator
     {
@@ -336,7 +336,7 @@ it('never lets a tracking failure reach the app', function () {
     Exceptions::assertReported(RuntimeException::class);
 });
 
-it('keeps raw request data out of storage when request storage is off', function () {
+it('keeps raw request data out of storage when request storage is off', function (): void {
     config(['spectra.storage.store_prompts' => false, 'spectra.storage.store_request_data' => false]);
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
 
@@ -345,7 +345,7 @@ it('keeps raw request data out of storage when request storage is off', function
     expect(SpectraRequest::query()->value('request'))->toBeNull();
 });
 
-it('stores the request without its system prompt and tools when those switches are off', function () {
+it('stores the request without its system prompt and tools when those switches are off', function (): void {
     config(['spectra.storage.store_system_prompts' => false, 'spectra.storage.store_tools' => false]);
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
 
@@ -359,7 +359,7 @@ it('stores the request without its system prompt and tools when those switches a
         ->toBe(['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => 'hi']]]);
 });
 
-it('stores the response without the system prompt and tools the Responses API echoes', function () {
+it('stores the response without the system prompt and tools the Responses API echoes', function (): void {
     config(['spectra.storage.store_system_prompts' => false, 'spectra.storage.store_tools' => false]);
     $body = $this->loadMockResponse('openai/response.json');
     $body['instructions'] = 'internal rules';
@@ -380,7 +380,7 @@ it('stores the response without the system prompt and tools the Responses API ec
         ->and($stored['output'])->toBe($body['output']);
 });
 
-it('saves a call with one lookup by its response id and none for a response without one', function () {
+it('saves a call with one lookup by its response id and none for a response without one', function (): void {
     Http::fake([
         'api.openai.com/v1/chat/completions' => Http::response($this->loadMockResponse('openai/completion.json')),
         'api.openai.com/v1/audio/speech' => Http::response('ID3fake-mp3-bytes', 200, ['Content-Type' => 'audio/mpeg']),
@@ -394,14 +394,14 @@ it('saves a call with one lookup by its response id and none for a response with
     $speechQueries = collect(DB::getQueryLog())->pluck('query');
     DB::disableQueryLog();
 
-    $lookups = fn ($queries) => $queries->filter(fn (string $sql) => Str::startsWith($sql, 'select') && Str::contains($sql, 'spectra_requests'));
+    $lookups = fn ($queries) => $queries->filter(fn (string $sql): bool => Str::startsWith($sql, 'select') && Str::contains($sql, 'spectra_requests'));
 
     expect($lookups($chatQueries))->toHaveCount(1)
         ->and($lookups($speechQueries))->toHaveCount(0)
         ->and(SpectraRequest::query()->count())->toBe(2);
 });
 
-it('reads the async job cache for polls only', function () {
+it('reads the async job cache for polls only', function (): void {
     Http::fake([
         'api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json')),
         'api.replicate.com/*' => Http::response($this->loadMockResponse('replicate/prediction.json')),
@@ -422,7 +422,7 @@ it('reads the async job cache for polls only', function () {
         ->and(collect($keys)->filter(fn (string $key) => Str::startsWith($key, 'spectra:job-model:replicate:')))->toHaveCount(1);
 });
 
-it('stores a vision request without its inline image', function () {
+it('stores a vision request without its inline image', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
     $image = 'data:image/png;base64,'.Str::repeat('A', 200_000);
 
@@ -441,9 +441,9 @@ it('stores a vision request without its inline image', function () {
         ->and(strlen(json_encode($stored, JSON_THROW_ON_ERROR)))->toBeLessThan(2_000);
 });
 
-it('counts a polled job once and keeps its original start time', function () {
+it('counts a polled job once and keeps its original start time', function (): void {
     $this->travelTo('2026-03-10 12:00:00');
-    $writer = app(RequestWriter::class);
+    $writer = resolve(RequestWriter::class);
     $base = ['provider' => 'openai', 'model' => 'gpt-4o', 'response_id' => 'job-1', 'status_code' => 200, 'model_type' => 'text'];
 
     $first = $writer->write($base + ['prompt_tokens' => 0, 'total_cost_in_cents' => 0, 'created_at' => now()->subMinute()]);
@@ -459,7 +459,7 @@ it('counts a polled job once and keeps its original start time', function () {
         ->and((float) $global->total_cost_in_cents)->toEqualWithDelta(5.0, 1e-9);
 });
 
-it('stores the trackable morph alias so budgets and usage find it', function () {
+it('stores the trackable morph alias so budgets and usage find it', function (): void {
     Relation::morphMap(['user' => User::class]);
 
     $user = User::query()->create(['name' => 'a', 'email' => 'a@example.test', 'password' => 'x']);
@@ -471,9 +471,9 @@ it('stores the trackable morph alias so budgets and usage find it', function () 
 
     expect(SpectraRequest::query()->first()->trackable_type)->toBe('user')
         ->and(SpectraRequest::query()->forTrackable($user)->count())->toBe(1);
-})->after(fn () => Relation::morphMap([], false));
+})->after(fn () => Relation::morphMap([], merge: false));
 
-it('lets an explicit trackable win over the signed-in user', function () {
+it('lets an explicit trackable win over the signed-in user', function (): void {
     $owner = User::query()->create(['name' => 'owner', 'email' => 'owner@example.test', 'password' => 'x']);
     $actor = User::query()->create(['name' => 'actor', 'email' => 'actor@example.test', 'password' => 'x']);
     $this->actingAs($actor);
@@ -484,7 +484,7 @@ it('lets an explicit trackable win over the signed-in user', function () {
         ->and(Spectra::startRequest('openai', 'gpt-4o', ['trackable_type' => User::class, 'trackable_id' => $owner->getKey()])->trackableId)->toBe($owner->getKey());
 });
 
-it('resets global settings between queued jobs', function () {
+it('resets global settings between queued jobs', function (): void {
     Spectra::addGlobalTags(['job-a'])->withPricingTier('batch');
 
     // What the queue worker does between jobs.
@@ -497,7 +497,7 @@ it('resets global settings between queued jobs', function () {
         ->and($context->pricingTier)->toBeNull();
 });
 
-it('reads the model from multipart bodies even when the file comes first', function () {
+it('reads the model from multipart bodies even when the file comes first', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/transcription_duration_usage.json'))]);
 
     Http::attach('file', Str::repeat('A', 300_000), 'audio.mp3')
@@ -506,7 +506,7 @@ it('reads the model from multipart bodies even when the file comes first', funct
     expect(SpectraRequest::query()->sole()->model)->not->toBe('unknown');
 });
 
-it('reads the model from a form-encoded body', function () {
+it('reads the model from a form-encoded body', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/transcription_duration_usage.json'))]);
 
     Http::asForm()->post('https://api.openai.com/v1/audio/transcriptions', ['model' => 'whisper-1']);
@@ -514,7 +514,7 @@ it('reads the model from a form-encoded body', function () {
     expect(SpectraRequest::query()->sole()->model)->not->toBe('unknown');
 });
 
-it('tracks Gemini streamed JSON arrays as streams', function () {
+it('tracks Gemini streamed JSON arrays as streams', function (): void {
     $body = json_encode([
         ['candidates' => [['content' => ['parts' => [['text' => 'Hel']], 'role' => 'model']]], 'modelVersion' => 'gemini-2.5-flash', 'responseId' => 'g-1'],
         ['candidates' => [['content' => ['parts' => [['text' => 'lo']], 'role' => 'model'], 'finishReason' => 'STOP']], 'usageMetadata' => ['promptTokenCount' => 9, 'candidatesTokenCount' => 2, 'thoughtsTokenCount' => 5, 'totalTokenCount' => 16], 'modelVersion' => 'gemini-2.5-flash', 'responseId' => 'g-1'],
@@ -533,7 +533,7 @@ it('tracks Gemini streamed JSON arrays as streams', function () {
         ->and($row->reasoning_tokens)->toBe(5);
 });
 
-it('merges per-request tags and metadata with the global ones', function () {
+it('merges per-request tags and metadata with the global ones', function (): void {
     Spectra::addGlobalTags(['global'])->withMetadata(['env' => 'test']);
 
     $context = Spectra::startRequest('openai', 'gpt-4o', ['tags' => ['local'], 'metadata' => ['feature' => 'chat']]);
@@ -542,7 +542,7 @@ it('merges per-request tags and metadata with the global ones', function () {
         ->and($context->metadata)->toBe(['env' => 'test', 'feature' => 'chat']);
 });
 
-it('tags only the requests sent inside withTags()', function () {
+it('tags only the requests sent inside withTags()', function (): void {
     $completion = $this->loadMockResponse('openai/completion.json');
     Http::fake(['api.openai.com/*' => Http::sequence([
         Http::response([...$completion, 'id' => 'chatcmpl-1']),
@@ -559,15 +559,15 @@ it('tags only the requests sent inside withTags()', function () {
     expect($tags->all())->toBe([['global', 'summary'], ['global']]);
 });
 
-it('keeps the tags of withTags() on a stream read after the callback', function () {
-    $response = Spectra::withTags(['reply'], fn () => streamedRequest(openAiStreamBody()));
+it('keeps the tags of withTags() on a stream read after the callback', function (): void {
+    $response = Spectra::withTags(['reply'], fn (): Response => streamedRequest(openAiStreamBody()));
 
     $response->body();
 
     expect(SpectraRequest::with('tags')->sole()->tags->pluck('name')->all())->toBe(['reply']);
 });
 
-it('tags requests sent inside withPrompt()', function () {
+it('tags requests sent inside withPrompt()', function (): void {
     $completion = $this->loadMockResponse('openai/completion.json');
     Http::fake(['api.openai.com/*' => Http::sequence([
         Http::response([...$completion, 'id' => 'chatcmpl-1']),
@@ -581,20 +581,20 @@ it('tags requests sent inside withPrompt()', function () {
         ->and(SpectraRequest::query()->where('response_id', 'chatcmpl-2')->value('prompt_version'))->toBeNull();
 });
 
-it('keeps the prompt of withPrompt() on a stream read after the callback', function () {
-    $response = Spectra::withPrompt('support-answer', 'v4', fn () => streamedRequest(openAiStreamBody()));
+it('keeps the prompt of withPrompt() on a stream read after the callback', function (): void {
+    $response = Spectra::withPrompt('support-answer', 'v4', fn (): Response => streamedRequest(openAiStreamBody()));
 
     $response->body();
 
     expect(SpectraRequest::query()->sole()->only(['prompt_name', 'prompt_version']))->toBe(['prompt_name' => 'support-answer', 'prompt_version' => 'v4']);
 });
 
-it('nests withTags() calls and restores the outer tags, even after an exception', function () {
-    $seen = Spectra::withTags(['outer'], function () {
+it('nests withTags() calls and restores the outer tags, even after an exception', function (): void {
+    $seen = Spectra::withTags(['outer'], function (): array {
         $inner = Spectra::withTags(['inner'], fn () => Spectra::startRequest('openai', 'gpt-4o')->tags);
 
         try {
-            Spectra::withTags(['failing'], fn () => throw new RuntimeException('boom'));
+            Spectra::withTags(['failing'], fn (): never => throw new RuntimeException('boom'));
         } catch (RuntimeException) {
         }
 
@@ -605,11 +605,11 @@ it('nests withTags() calls and restores the outer tags, even after an exception'
         ->and(Spectra::startRequest('openai', 'gpt-4o')->tags)->toBe([]);
 });
 
-it('keeps Spectra::stream() options when it takes over a tracked stream', function () {
+it('keeps Spectra::stream() options when it takes over a tracked stream', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o', ['tags' => ['wrapped'], 'metadata' => ['source' => 'manual']]);
     $response = streamedRequest(openAiStreamBody());
 
-    iterator_to_array($tracker->track($response->body()), false);
+    iterator_to_array($tracker->track($response->body()), preserve_keys: false);
     $tracker->finish();
 
     $row = SpectraRequest::with('tags')->sole();
@@ -617,7 +617,7 @@ it('keeps Spectra::stream() options when it takes over a tracked stream', functi
         ->and($row->metadata)->toMatchArray(['source' => 'manual']);
 });
 
-it('prices a stream at the tier the request asked for', function () {
+it('prices a stream at the tier the request asked for', function (): void {
     fakeOneShotResponse(openAiStreamBody(), 'text/event-stream');
 
     $response = Http::withOptions(['stream' => true])
@@ -628,7 +628,7 @@ it('prices a stream at the tier the request asked for', function () {
     expect(SpectraRequest::query()->sole()->pricing_tier)->toBe('flex');
 });
 
-it('stores the provider model id even when the response echoes the request', function () {
+it('stores the provider model id even when the response echoes the request', function (): void {
     Http::fake(['api.openai.com/*' => Http::response([...$this->loadMockResponse('openai/completion.json'), 'model' => 'gpt-4o'])]);
 
     Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o']);
@@ -638,27 +638,27 @@ it('stores the provider model id even when the response echoes the request', fun
         ->and($row->model)->toBe('GPT-4o');
 });
 
-it('saves a stream that arrives all at once, without a tokens per second', function () {
+it('saves a stream that arrives all at once, without a tokens per second', function (): void {
     $context = new RequestContext(['provider' => 'openai', 'model' => 'gpt-4o']);
     $context->isStreaming = true;
     $context->latencyMs = 500;
     $context->timeToFirstTokenMs = 500;
     $context->setUsage(['prompt_tokens' => 10, 'completion_tokens' => 2000]);
 
-    app(RequestPersister::class)->persist($context);
+    resolve(RequestPersister::class)->persist($context);
 
     // 2,000 tokens over the 1 ms floor would be 2,000,000 tokens per second.
     expect(SpectraRequest::query()->sole()->tokens_per_second)->toBeNull();
 });
 
-it('saves the tokens per second of a stream that took time to generate', function () {
+it('saves the tokens per second of a stream that took time to generate', function (): void {
     $context = new RequestContext(['provider' => 'openai', 'model' => 'gpt-4o']);
     $context->isStreaming = true;
     $context->latencyMs = 2500;
     $context->timeToFirstTokenMs = 500;
     $context->setUsage(['prompt_tokens' => 10, 'completion_tokens' => 2000]);
 
-    app(RequestPersister::class)->persist($context);
+    resolve(RequestPersister::class)->persist($context);
 
     // 2,000 tokens over 2,000 ms.
     expect((float) SpectraRequest::query()->sole()->tokens_per_second)->toBe(1000.0);

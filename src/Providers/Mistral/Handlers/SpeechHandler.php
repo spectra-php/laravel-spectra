@@ -86,7 +86,7 @@ class SpeechHandler implements ExtractsModelFromResponse, Handler, HasMedia
             return [];
         }
 
-        $content = base64_decode($encoded, true);
+        $content = base64_decode($encoded, strict: true);
 
         if ($content === false) {
             return [];
@@ -95,7 +95,7 @@ class SpeechHandler implements ExtractsModelFromResponse, Handler, HasMedia
         $format = Value::string(Value::get($responseData, '_request_data', 'response_format'), 'mp3');
 
         return [
-            app(MediaPersister::class)->store($requestId, 0, $content, $format),
+            resolve(MediaPersister::class)->store($requestId, 0, $content, $format),
         ];
     }
 }

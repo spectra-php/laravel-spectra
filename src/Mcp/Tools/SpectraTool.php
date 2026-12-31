@@ -45,7 +45,7 @@ abstract class SpectraTool extends Tool
                 ->description('A preset period up to now. Ignored when start_date and end_date are given. Defaults to month (this calendar month).'),
             'start_date' => $schema->string()
                 ->format('date')
-                ->description('The first day, YYYY-MM-DD, in the app\'s timezone. Give it with end_date.'),
+                ->description("The first day, YYYY-MM-DD, in the app's timezone. Give it with end_date."),
             'end_date' => $schema->string()
                 ->format('date')
                 ->description('The last day, YYYY-MM-DD, included in full. Give it with start_date.'),
@@ -91,7 +91,7 @@ abstract class SpectraTool extends Tool
      */
     protected function dashboardRequest(array $query): HttpRequest
     {
-        return new HttpRequest(array_filter($query, fn (mixed $value) => $value !== null && $value !== ''));
+        return new HttpRequest(array_filter($query, fn (mixed $value): bool => $value !== null && $value !== ''));
     }
 
     /**
@@ -139,7 +139,7 @@ abstract class SpectraTool extends Tool
     protected function truncate(mixed $value, int $maxChars): mixed
     {
         if (is_array($value)) {
-            return array_map(fn (mixed $item) => $this->truncate($item, $maxChars), $value);
+            return array_map(fn (mixed $item): mixed => $this->truncate($item, $maxChars), $value);
         }
 
         if (! is_string($value) || Str::length($value) <= $maxChars) {

@@ -77,7 +77,7 @@ class RecalculateCosts
     {
         $result = ['requests' => 0, 'updated' => 0, 'difference' => 0.0];
 
-        if (config('spectra.costs.enabled', true)) {
+        if (config('spectra.costs.enabled', default: true)) {
             $currency = Str::upper(Value::string(config('spectra.costs.currency', 'USD')));
             $request = new SpectraRequest;
             $columns = array_values(array_intersect(self::COLUMNS, $request->getConnection()->getSchemaBuilder()->getColumnListing($request->getTable())));
@@ -202,7 +202,7 @@ class RecalculateCosts
         $unit = PricingUnit::tryFrom($this->costs->getPricingUnit($provider, $model)) ?? PricingUnit::Tokens;
 
         if ($unit !== PricingUnit::Tokens) {
-            return ! in_array($unit, self::UNSTORED_UNITS, true);
+            return ! in_array($unit, self::UNSTORED_UNITS, strict: true);
         }
 
         // Audio and image tokens are stored inside the totals, not apart.
@@ -223,7 +223,7 @@ class RecalculateCosts
      */
     protected function context(stdClass $row, string $model): RequestContext
     {
-        $toolCalls = is_string($row->tool_call_counts ?? null) ? json_decode($row->tool_call_counts, true, flags: JSON_THROW_ON_ERROR) : null;
+        $toolCalls = is_string($row->tool_call_counts ?? null) ? json_decode($row->tool_call_counts, associative: true, flags: JSON_THROW_ON_ERROR) : null;
 
         return new RequestContext([
             'started_at' => Date::parse(Value::stringOrNull($row->started_at ?? $row->created_at)),

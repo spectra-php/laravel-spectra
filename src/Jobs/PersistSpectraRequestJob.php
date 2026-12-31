@@ -16,8 +16,8 @@ class PersistSpectraRequestJob implements ShouldQueue
     use Queueable;
 
     /**
-     * Review queues to put the call's trace in. A plain property with a
-     * default, so a job queued by an older version still runs.
+     * Review queues to put the call's trace in. Not a promoted property: those
+     * have no default, and a job queued by an older version needs it to run.
      *
      * @var list<string>
      */
@@ -35,7 +35,7 @@ class PersistSpectraRequestJob implements ShouldQueue
         public readonly array $tags,
         array $reviewQueues = [],
     ) {
-        $this->reviewQueues = $reviewQueues;
+        $this->reviewQueues = [...$reviewQueues];
     }
 
     /**

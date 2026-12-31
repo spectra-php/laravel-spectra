@@ -79,7 +79,7 @@ class SpeechToTextHandler implements ExtractsModelFromRequest, Handler, SkipsRes
 
         // Multichannel audio: one transcript per channel.
         $texts = collect(is_array($response['transcripts'] ?? null) ? $response['transcripts'] : [])
-            ->map(fn (mixed $transcript) => is_array($transcript) && is_string($transcript['text'] ?? null) ? $transcript['text'] : null)
+            ->map(fn (mixed $transcript): ?string => is_array($transcript) && is_string($transcript['text'] ?? null) ? $transcript['text'] : null)
             ->filter()
             ->all();
 

@@ -18,8 +18,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * are kept unless --stats-days is given.
  */
 #[AsCommand(name: 'spectra:prune')]
-#[Description('Prune stale entries from the Spectra database')]
-#[Signature('spectra:prune
+#[Description(description: 'Prune stale entries from the Spectra database')]
+#[Signature(signature: 'spectra:prune
         {--hours=24 : Keep requests from the last N hours}
         {--stats-days= : Also delete daily stats older than N days (kept by default)}
         {--chunk=1000 : Rows deleted per query}

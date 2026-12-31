@@ -22,8 +22,8 @@ use Spectra\Support\Value;
  * trace or conversation, as the dashboard's requests list does, and lists
  * them without their prompts and replies.
  */
-#[Name('search-requests')]
-#[Description('Find recorded AI calls (requests) by period, provider, model, status, user (trackable), tag, trace or conversation. Returns short rows without prompts or replies; use get-request for one call in full.')]
+#[Name(value: 'search-requests')]
+#[Description(value: 'Find recorded AI calls (requests) by period, provider, model, status, user (trackable), tag, trace or conversation. Returns short rows without prompts or replies; use get-request for one call in full.')]
 #[IsReadOnly]
 #[IsIdempotent]
 class SearchRequestsTool extends SpectraTool
@@ -49,7 +49,7 @@ class SearchRequestsTool extends SpectraTool
             'model' => $schema->string()->description('Part of the model name, such as gpt-6 or claude.'),
             'status' => $schema->string()->enum(['success', 'error'])->description('Only successful calls, or only failed ones.'),
             'trackable_type' => $schema->string()->description('The trackable\'s morph class, such as App\\Models\\User. Give it with trackable_id.'),
-            'trackable_id' => $schema->string()->description('The trackable\'s id.'),
+            'trackable_id' => $schema->string()->description("The trackable's id."),
             'tag' => $schema->string()->description('Only calls with this tag.'),
             'trace_id' => $schema->string()->description('Only the calls of this trace.'),
             'conversation_id' => $schema->string()->description('Only the calls of this conversation.'),

@@ -86,11 +86,11 @@ class ProviderRegistry
             }
 
             /** @var Provider $instance */
-            $instance = app($providerClass);
+            $instance = resolve($providerClass);
 
             $hosts = $instance->getHosts();
 
-            if ($apiKeyResolver !== null) {
+            if ($apiKeyResolver instanceof ApiKeyResolver) {
                 foreach ($apiKeyResolver->resolveHosts($slug) as $customHost) {
                     if (! in_array($customHost, $hosts)) {
                         $hosts[] = $customHost;
@@ -119,7 +119,7 @@ class ProviderRegistry
     {
         $patterns = $this->getHostPatterns();
 
-        return \array_find_key($patterns, fn (array $regexes) => \array_any($regexes, fn (string $regex) => Str::isMatch($regex, $host)));
+        return \array_find_key($patterns, fn (array $regexes): bool => \array_any($regexes, fn (string $regex) => Str::isMatch($regex, $host)));
     }
 
     /**
@@ -137,13 +137,7 @@ class ProviderRegistry
             return false;
         }
 
-        foreach ($patterns[$provider] as $regex) {
-            if (Str::isMatch($regex, $path)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($patterns[$provider], fn ($regex) => Str::isMatch($regex, $path));
     }
 
     /**
@@ -154,7 +148,7 @@ class ProviderRegistry
         $key = "spectra.provider.{$provider}";
 
         if (app()->bound($key)) {
-            $instance = app($key);
+            $instance = resolve($key);
 
             return $instance instanceof Provider ? $instance : null;
         }

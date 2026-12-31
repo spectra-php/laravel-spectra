@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\Cerebras;
 
+use Spectra\Contracts\Handler;
 use Spectra\Providers\Cerebras\Handlers\ChatHandler;
 use Spectra\Providers\Provider;
 
@@ -33,11 +34,13 @@ class Cerebras extends Provider
 
     /**
      * Get the handler for chat completions.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ChatHandler::class),
+            resolve(ChatHandler::class),
         ];
     }
 }

@@ -37,8 +37,8 @@ readonly class Metrics extends DataTransferObject
     public function toArray(): array
     {
         return collect(parent::toArray())
-            ->map(fn (mixed $value) => $value instanceof DataTransferObject ? $value->toArray() : $value)
-            ->filter(fn (mixed $value) => filled($value))
+            ->map(fn (mixed $value): mixed => $value instanceof DataTransferObject ? $value->toArray() : $value)
+            ->filter(fn (mixed $value): bool => filled($value))
             ->all();
     }
 }

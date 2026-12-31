@@ -16,7 +16,7 @@ use Spectra\Pricing\ProviderPricing;
  * and catalogs name the same tier differently (one's "fast" is the other's
  * `priority`), so a tier the catalog lacks falls back to its synonym.
  */
-final class CatalogShape
+final readonly class CatalogShape
 {
     /** Feed row field => tier field. */
     public const array FIELDS = [
@@ -33,7 +33,7 @@ final class CatalogShape
     ];
 
     /** Tiers that are the same thing under another name, depending on the provider. */
-    protected const array TIER_SYNONYMS = [
+    private const array TIER_SYNONYMS = [
         'fast' => 'priority',
         'priority' => 'fast',
     ];
@@ -45,8 +45,8 @@ final class CatalogShape
      * @param  list<string>  $fields  Tier fields (input_price, ...).
      */
     public function __construct(
-        public readonly array $tiers,
-        public readonly array $fields,
+        public array $tiers,
+        public array $fields,
     ) {}
 
     /**
@@ -76,8 +76,8 @@ final class CatalogShape
         }
 
         return new self(
-            array_values(collect(PricingTier::cases())->pluck('value')->filter(fn (string $tier) => isset($tiers[$tier]))->all()),
-            array_values(Arr::where(self::FIELDS, fn (string $field) => isset($fields[$field]))),
+            array_values(collect(PricingTier::cases())->pluck('value')->filter(fn (string $tier): bool => isset($tiers[$tier]))->all()),
+            array_values(Arr::where(self::FIELDS, fn (string $field): bool => isset($fields[$field]))),
         );
     }
 
@@ -87,13 +87,13 @@ final class CatalogShape
      */
     public function resolveTier(string $tier): ?string
     {
-        if (in_array($tier, $this->tiers, true)) {
+        if (in_array($tier, $this->tiers, strict: true)) {
             return $tier;
         }
 
         $synonym = self::TIER_SYNONYMS[$tier] ?? null;
 
-        return $synonym !== null && in_array($synonym, $this->tiers, true) ? $synonym : null;
+        return $synonym !== null && in_array($synonym, $this->tiers, strict: true) ? $synonym : null;
     }
 
     /**
@@ -101,6 +101,6 @@ final class CatalogShape
      */
     public function allowsField(string $field): bool
     {
-        return in_array($field, $this->fields, true);
+        return in_array($field, $this->fields, strict: true);
     }
 }

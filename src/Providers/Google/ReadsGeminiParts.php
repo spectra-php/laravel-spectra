@@ -30,7 +30,7 @@ trait ReadsGeminiParts
             return [];
         }
 
-        return collect($parts)->filter(fn (mixed $part) => is_array($part))->values()->all();
+        return collect($parts)->filter(fn (mixed $part): bool => is_array($part))->values()->all();
     }
 
     /**
@@ -68,7 +68,7 @@ trait ReadsGeminiParts
             return null;
         }
 
-        $bytes = base64_decode($encoded, true);
+        $bytes = base64_decode($encoded, strict: true);
 
         if ($bytes === false) {
             return null;

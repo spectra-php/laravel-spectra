@@ -9,11 +9,11 @@ use Spectra\Spectra as SpectraManager;
  * StreamingTracker reads text, usage and timing from each provider's stream
  * chunks and records the request when the stream finishes.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     Spectra::fake();
 });
 
-it('yields the text of OpenAI Chat Completions chunks', function () {
+it('yields the text of OpenAI Chat Completions chunks', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $chunks = [
@@ -32,7 +32,7 @@ it('yields the text of OpenAI Chat Completions chunks', function () {
         ->and($tracker->getContent())->toBe('Hello world!');
 });
 
-it('reads the usage, cached tokens included, from the final OpenAI chunk', function () {
+it('reads the usage, cached tokens included, from the final OpenAI chunk', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $chunks = [
@@ -55,7 +55,7 @@ it('reads the usage, cached tokens included, from the final OpenAI chunk', funct
         ->and($usage['cached_tokens'])->toBe(3);
 });
 
-it('reads text and usage from OpenAI Responses API events', function () {
+it('reads text and usage from OpenAI Responses API events', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $chunks = [
@@ -78,7 +78,7 @@ it('reads text and usage from OpenAI Responses API events', function () {
         ->and($tracker->getUsage()['completion_tokens'])->toBe(2);
 });
 
-it('joins appended content and records the time to first token', function () {
+it('joins appended content and records the time to first token', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $tracker->appendContent('Hello');
@@ -88,7 +88,7 @@ it('joins appended content and records the time to first token', function () {
         ->and($tracker->getTimeToFirstToken())->not->toBeNull();
 });
 
-it('reads text and usage from Anthropic stream events', function () {
+it('reads text and usage from Anthropic stream events', function (): void {
     $tracker = Spectra::stream('anthropic', 'claude-3-sonnet');
 
     $chunks = [
@@ -109,7 +109,7 @@ it('reads text and usage from Anthropic stream events', function () {
         ->and($tracker->getUsage()['completion_tokens'])->toBe(2);
 });
 
-it('reads text and usage from Gemini stream chunks', function () {
+it('reads text and usage from Gemini stream chunks', function (): void {
     $tracker = Spectra::stream('google', 'gemini-1.5-flash');
 
     $chunks = [
@@ -128,7 +128,7 @@ it('reads text and usage from Gemini stream chunks', function () {
         ->and($tracker->getUsage()['completion_tokens'])->toBe(2);
 });
 
-it('records a Gemini stream with inline image data as an image request', function () {
+it('records a Gemini stream with inline image data as an image request', function (): void {
     $tracker = Spectra::stream('google', 'gemini-2.0-flash', [
         'endpoint' => '/v1/models/gemini-2.0-flash:generateContent',
     ]);
@@ -155,10 +155,10 @@ it('records a Gemini stream with inline image data as an image request', functio
 
     $tracker->finish();
 
-    Spectra::assertTracked(fn ($r) => $r['context']->modelType === 'image');
+    Spectra::assertTracked(fn ($r): bool => $r['context']->modelType === 'image');
 });
 
-it('reads text and usage from OpenAI SDK Responses API events', function () {
+it('reads text and usage from OpenAI SDK Responses API events', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     // OpenAI PHP SDK toArray() returns ['event' => '...', 'data' => [...]]
@@ -184,7 +184,7 @@ it('reads text and usage from OpenAI SDK Responses API events', function () {
         ->and($tracker->getUsage()['completion_tokens'])->toBe(2);
 });
 
-it('counts the image of an OpenAI SDK image generation stream', function () {
+it('counts the image of an OpenAI SDK image generation stream', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-image-1');
 
     $chunks = [
@@ -214,11 +214,11 @@ it('counts the image of an OpenAI SDK image generation stream', function () {
     $tracker->finish();
 
     Spectra::assertRequestCount(1);
-    Spectra::assertTracked(fn ($r) => $r['context']->imageCount === 1
+    Spectra::assertTracked(fn ($r): bool => $r['context']->imageCount === 1
         && $r['context']->modelType === 'image');
 });
 
-it('counts the image of a raw Responses API image generation stream', function () {
+it('counts the image of a raw Responses API image generation stream', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-image-1');
 
     $chunks = [
@@ -250,11 +250,11 @@ it('counts the image of a raw Responses API image generation stream', function (
     $tracker->finish();
 
     Spectra::assertRequestCount(1);
-    Spectra::assertTracked(fn ($r) => $r['context']->imageCount === 1
+    Spectra::assertTracked(fn ($r): bool => $r['context']->imageCount === 1
         && $r['context']->modelType === 'image');
 });
 
-it('records the response id of an OpenAI Chat Completions stream', function () {
+it('records the response id of an OpenAI Chat Completions stream', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $chunks = [
@@ -268,10 +268,10 @@ it('records the response id of an OpenAI Chat Completions stream', function () {
 
     $tracker->finish();
 
-    Spectra::assertTracked(fn ($r) => $r['context']->responseId === 'chatcmpl-B9MBs8CjcvOU2jLn4n570S5qMJKcT');
+    Spectra::assertTracked(fn ($r): bool => $r['context']->responseId === 'chatcmpl-B9MBs8CjcvOU2jLn4n570S5qMJKcT');
 });
 
-it('records the response id of an OpenAI Responses API stream', function () {
+it('records the response id of an OpenAI Responses API stream', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $chunks = [
@@ -290,10 +290,10 @@ it('records the response id of an OpenAI Responses API stream', function () {
 
     $tracker->finish();
 
-    Spectra::assertTracked(fn ($r) => $r['context']->responseId === 'resp_67ccd2bed1ec8190b14f964abc0542670bb6a6b452d3795b');
+    Spectra::assertTracked(fn ($r): bool => $r['context']->responseId === 'resp_67ccd2bed1ec8190b14f964abc0542670bb6a6b452d3795b');
 });
 
-it('records the response id of an Anthropic stream', function () {
+it('records the response id of an Anthropic stream', function (): void {
     $tracker = Spectra::stream('anthropic', 'claude-3-sonnet');
 
     $chunks = [
@@ -309,16 +309,17 @@ it('records the response id of an Anthropic stream', function () {
 
     $tracker->finish();
 
-    Spectra::assertTracked(fn ($r) => $r['context']->responseId === 'msg_01HCDu5LRGeP2o7s2xGmxyx8');
+    Spectra::assertTracked(fn ($r): bool => $r['context']->responseId === 'msg_01HCDu5LRGeP2o7s2xGmxyx8');
 });
 
-it('takes over the pending context the Guzzle middleware left for the stream', function () {
-    $manager = app(SpectraManager::class);
+it('takes over the pending context the Guzzle middleware left for the stream', function (): void {
+    $manager = resolve(SpectraManager::class);
     $pendingContext = $manager->startRequest('openai', 'gpt-4o', [
         'endpoint' => '/v1/chat/completions',
     ]);
     $pendingContext->endpoint = '/v1/chat/completions';
     $pendingContext->requestData = ['model' => 'gpt-4o', 'stream' => true];
+
     $manager->setPendingStreamContext($pendingContext);
 
     $tracker = Spectra::stream('openai', 'gpt-4o');
@@ -333,11 +334,11 @@ it('takes over the pending context the Guzzle middleware left for the stream', f
 
     $tracker->finish();
 
-    Spectra::assertTracked(fn ($r) => $r['context']->endpoint === '/v1/chat/completions'
+    Spectra::assertTracked(fn ($r): bool => $r['context']->endpoint === '/v1/chat/completions'
         && $r['context']->requestData === ['model' => 'gpt-4o', 'stream' => true]);
 });
 
-it('records the reasoning tokens of an OpenAI Chat Completions stream', function () {
+it('records the reasoning tokens of an OpenAI Chat Completions stream', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $chunks = [
@@ -356,10 +357,10 @@ it('records the reasoning tokens of an OpenAI Chat Completions stream', function
     $tracker->finish();
 
     expect($tracker->getUsage()['reasoning_tokens'])->toBe(30);
-    Spectra::assertTracked(fn ($r) => $r['context']->reasoningTokens === 30);
+    Spectra::assertTracked(fn ($r): bool => $r['context']->reasoningTokens === 30);
 });
 
-it('records the reasoning tokens of an OpenAI Responses API stream', function () {
+it('records the reasoning tokens of an OpenAI Responses API stream', function (): void {
     $tracker = Spectra::stream('openai', 'o3-mini');
 
     $chunks = [
@@ -382,10 +383,10 @@ it('records the reasoning tokens of an OpenAI Responses API stream', function ()
     $tracker->finish();
 
     expect($tracker->getUsage()['reasoning_tokens'])->toBe(15);
-    Spectra::assertTracked(fn ($r) => $r['context']->reasoningTokens === 15);
+    Spectra::assertTracked(fn ($r): bool => $r['context']->reasoningTokens === 15);
 });
 
-it('records the reasoning tokens of a Gemini stream', function () {
+it('records the reasoning tokens of a Gemini stream', function (): void {
     $tracker = Spectra::stream('google', 'gemini-2.0-flash-thinking');
 
     $chunks = [
@@ -401,10 +402,10 @@ it('records the reasoning tokens of a Gemini stream', function () {
     $tracker->finish();
 
     expect($tracker->getUsage()['reasoning_tokens'])->toBe(100);
-    Spectra::assertTracked(fn ($r) => $r['context']->reasoningTokens === 100);
+    Spectra::assertTracked(fn ($r): bool => $r['context']->reasoningTokens === 100);
 });
 
-it('flags tool calls from an OpenAI tool_calls finish reason', function () {
+it('flags tool calls from an OpenAI tool_calls finish reason', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $chunks = [
@@ -421,11 +422,11 @@ it('flags tool calls from an OpenAI tool_calls finish reason', function () {
 
     $tracker->finish();
 
-    Spectra::assertTracked(fn ($r) => $r['context']->hasToolCalls === true
+    Spectra::assertTracked(fn ($r): bool => $r['context']->hasToolCalls === true
         && $r['context']->finishReason === 'tool_calls');
 });
 
-it('flags and counts the function call of an OpenAI Responses API stream', function () {
+it('flags and counts the function call of an OpenAI Responses API stream', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $chunks = [
@@ -446,12 +447,12 @@ it('flags and counts the function call of an OpenAI Responses API stream', funct
 
     $tracker->finish();
 
-    Spectra::assertTracked(fn (array $recorded) => $recorded['context']->hasToolCalls === true
+    Spectra::assertTracked(fn (array $recorded): bool => $recorded['context']->hasToolCalls === true
         && $recorded['context']->toolCallCounts === ['function_call' => 1]
         && $recorded['context']->promptTokens === 10);
 });
 
-it('flags tool calls from an Anthropic tool_use stop reason', function () {
+it('flags tool calls from an Anthropic tool_use stop reason', function (): void {
     $tracker = Spectra::stream('anthropic', 'claude-3-sonnet');
 
     $chunks = [
@@ -467,11 +468,11 @@ it('flags tool calls from an Anthropic tool_use stop reason', function () {
 
     $tracker->finish();
 
-    Spectra::assertTracked(fn ($r) => $r['context']->hasToolCalls === true
+    Spectra::assertTracked(fn ($r): bool => $r['context']->hasToolCalls === true
         && $r['context']->finishReason === 'tool_use');
 });
 
-it('reports the usage set by hand, reasoning tokens included', function () {
+it('reports the usage set by hand, reasoning tokens included', function (): void {
     $tracker = Spectra::stream('openai', 'o3-mini');
 
     $tracker->setUsage([
@@ -489,7 +490,7 @@ it('reports the usage set by hand, reasoning tokens included', function () {
         ->and($usage['reasoning_tokens'])->toBe(30);
 });
 
-it('records nothing for an empty stream', function () {
+it('records nothing for an empty stream', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     foreach ($tracker->track([]) as $text) {
@@ -501,7 +502,7 @@ it('records nothing for an empty stream', function () {
     Spectra::assertRequestCount(0);
 });
 
-it('records the stream as failed with fail(), keeping the usage read before', function () {
+it('records the stream as failed with fail(), keeping the usage read before', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
     foreach ($tracker->track([
         ['choices' => [['delta' => ['content' => 'Hel']]], 'usage' => ['prompt_tokens' => 12, 'completion_tokens' => 1]],
@@ -519,14 +520,14 @@ it('records the stream as failed with fail(), keeping the usage read before', fu
     Spectra::assertFailed();
 });
 
-it('records a stream whose loop threw when the tracker is released without finish()', function () {
+it('records a stream whose loop threw when the tracker is released without finish()', function (): void {
     $stream = (function () {
         yield ['choices' => [['delta' => ['content' => 'Hi']]]];
 
         throw new RuntimeException('connection reset');
     })();
 
-    $consume = function () use ($stream) {
+    $consume = function () use ($stream): void {
         $tracker = Spectra::stream('openai', 'gpt-4o');
 
         foreach ($tracker->track($stream) as $text) {
@@ -542,8 +543,8 @@ it('records a stream whose loop threw when the tracker is released without finis
     Spectra::assertFailed();
 });
 
-it('does not leak a pending stream context to the next tracker when a stream dies early', function () {
-    $manager = app(SpectraManager::class);
+it('does not leak a pending stream context to the next tracker when a stream dies early', function (): void {
+    $manager = resolve(SpectraManager::class);
     $pendingContext = $manager->startRequest('openai', 'gpt-4o', [
         'endpoint' => '/v1/chat/completions',
     ]);
@@ -551,8 +552,7 @@ it('does not leak a pending stream context to the next tracker when a stream die
 
     $failing = Spectra::stream();
     $brokenStream = (function () {
-        throw new RuntimeException('connection dropped');
-        yield 'never';
+        yield from throw new RuntimeException('connection dropped');
     })();
 
     try {

@@ -42,7 +42,7 @@ class GetPlaygroundCall
         $saved = ($this->getPlaygroundRuns)($this->client->sourceOf($call) ?? $call->id, $this->client->sessionOf($call));
 
         return new PlaygroundCallResponse(
-            call: PlaygroundCall::fromModel($call, $this->textExtractor->prompt($call->request), rescue(fn () => $this->textExtractor->reply($call), report: false)),
+            call: PlaygroundCall::fromModel($call, $this->textExtractor->prompt($call->request), rescue(fn (): ?string => $this->textExtractor->reply($call), report: false)),
             provider: $call->provider,
             endpoint: $call->endpoint,
             body: $body,
@@ -71,7 +71,7 @@ class GetPlaygroundCall
         }
 
         return collect($saved)->firstWhere('request_id', $call->id)
-            ?? PlaygroundRunResponse::fromModel($call, $this->client->modelOf($call), rescue(fn () => $this->textExtractor->reply($call), report: false));
+            ?? PlaygroundRunResponse::fromModel($call, $this->client->modelOf($call), rescue(fn (): ?string => $this->textExtractor->reply($call), report: false));
     }
 
     /**
@@ -85,7 +85,7 @@ class GetPlaygroundCall
         $source = $sourceId !== null && $this->client->sessionOf($call) === null ? SpectraRequest::query()->find($sourceId) : null;
 
         return $source !== null
-            ? PlaygroundCall::fromModel($source, $this->textExtractor->prompt($source->request), rescue(fn () => $this->textExtractor->reply($source), report: false))
+            ? PlaygroundCall::fromModel($source, $this->textExtractor->prompt($source->request), rescue(fn (): ?string => $this->textExtractor->reply($source), report: false))
             : null;
     }
 
@@ -108,21 +108,21 @@ class GetPlaygroundCall
         }
 
         if ($values->contains(RequestDataFilter::STRIPPED)) {
-            $notices[] = 'This call carried inline files, which aren\'t stored. Remove the [stripped] parts in the JSON tab, or the provider may reject the run.';
+            $notices[] = "This call carried inline files, which aren't stored. Remove the [stripped] parts in the JSON tab, or the provider may reject the run.";
         }
 
-        if (! config('spectra.storage.store_system_prompts', true)) {
-            $notices[] = 'System prompts aren\'t stored (store_system_prompts is off), so this call\'s system prompt is missing. Add it back to compare fairly.';
+        if (! config('spectra.storage.store_system_prompts', default: true)) {
+            $notices[] = "System prompts aren't stored (store_system_prompts is off), so this call's system prompt is missing. Add it back to compare fairly.";
         }
 
-        if (! config('spectra.storage.store_tools', true) || ($call->has_tool_calls && blank($call->request['tools'] ?? null) && blank($call->request['functions'] ?? null))) {
-            $notices[] = 'Tool definitions aren\'t stored with this call, so the model can\'t ask for those tools here. Add them back in the JSON tab to compare fairly.';
+        if (! config('spectra.storage.store_tools', default: true) || ($call->has_tool_calls && blank($call->request['tools'] ?? null) && blank($call->request['functions'] ?? null))) {
+            $notices[] = "Tool definitions aren't stored with this call, so the model can't ask for those tools here. Add them back in the JSON tab to compare fairly.";
         }
 
         // Azure OpenAI calls are stored as `openai` with the host left out, so
         // one can't be told apart from a call to OpenAI itself.
         if ($call->provider === 'openai' && (filled(config('spectra.endpoint_urls.azure')) || filled(config('ai.providers.azure.url')))) {
-            $notices[] = 'This app also uses Azure OpenAI. Stored calls don\'t say which host they went to, so a run always goes to the OpenAI address shown below, never to Azure.';
+            $notices[] = "This app also uses Azure OpenAI. Stored calls don't say which host they went to, so a run always goes to the OpenAI address shown below, never to Azure.";
         }
 
         if ($call->is_streaming) {

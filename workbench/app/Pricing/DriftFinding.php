@@ -8,20 +8,20 @@ namespace Workbench\App\Pricing;
  * One difference between the pricing catalog and models.dev. Prices are in
  * cents per 1M tokens.
  */
-final class DriftFinding
+final readonly class DriftFinding
 {
     public const string PRICE = 'price';
 
     public const string MISSING = 'missing';
 
     private function __construct(
-        public readonly string $kind,
-        public readonly string $provider,
-        public readonly string $model,
-        public readonly string $field,
-        public readonly ?float $spectra,
-        public readonly ?float $modelsDev,
-        public readonly ?float $modelsDevOutput = null,
+        public string $kind,
+        public string $provider,
+        public string $model,
+        public string $field,
+        public ?float $spectra,
+        public ?float $modelsDev,
+        public ?float $modelsDevOutput = null,
     ) {}
 
     public static function price(string $provider, string $model, string $field, float $spectra, float $modelsDev): self
@@ -31,7 +31,7 @@ final class DriftFinding
 
     public static function missing(string $provider, string $model, ?float $input, ?float $output): self
     {
-        return new self(self::MISSING, $provider, $model, 'model', null, $input, $output);
+        return new self(self::MISSING, $provider, $model, 'model', spectra: null, modelsDev: $input, modelsDevOutput: $output);
     }
 
     /**

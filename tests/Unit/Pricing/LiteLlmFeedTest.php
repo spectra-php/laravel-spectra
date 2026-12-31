@@ -11,7 +11,7 @@ use Workbench\App\Pricing\Feeds\LiteLlmFeed;
  * long-prompt threshold in the field name) into the rows spectra:pricing-sync
  * maps onto a provider's catalog.
  */
-it('reads the tier and the long-prompt threshold from the field names', function () {
+it('reads the tier and the long-prompt threshold from the field names', function (): void {
     $feed = new LiteLlmFeed(['gpt-x' => [
         'litellm_provider' => 'openai',
         'mode' => 'chat',
@@ -41,7 +41,7 @@ it('reads the tier and the long-prompt threshold from the field names', function
     ]);
 });
 
-it('reads the 12-hour cache write as the longer write rate, per tier and threshold', function () {
+it('reads the 12-hour cache write as the longer write rate, per tier and threshold', function (): void {
     $feed = new LiteLlmFeed(['gpt-x' => [
         'litellm_provider' => 'openai',
         'mode' => 'chat',
@@ -62,7 +62,7 @@ it('reads the 12-hour cache write as the longer write rate, per tier and thresho
         ->and($rows->firstWhere('tier', 'priority'))->toMatchArray(['above_input_tokens' => 272_000, 'cache_write_5m' => 5.0, 'cache_write_1h' => 10.0]);
 });
 
-it('strips the provider prefix from a model id', function () {
+it('strips the provider prefix from a model id', function (): void {
     $feed = new LiteLlmFeed([
         'openai/gpt-y' => ['litellm_provider' => 'openai', 'mode' => 'chat', 'input_cost_per_token' => 3e-7, 'output_cost_per_token' => 1.2e-6],
     ]);
@@ -72,7 +72,7 @@ it('strips the provider prefix from a model id', function () {
     expect($rows[0]['model_id'])->toBe('gpt-y');
 });
 
-it('skips rows of other hosts, unpriced models and new models not billed per token', function () {
+it('skips rows of other hosts, unpriced models and new models not billed per token', function (): void {
     $feed = new LiteLlmFeed([
         'openai/gpt-y' => ['litellm_provider' => 'openai', 'mode' => 'chat', 'input_cost_per_token' => 3e-7, 'output_cost_per_token' => 1.2e-6],
         'azure/gpt-y' => ['litellm_provider' => 'azure', 'mode' => 'chat', 'input_cost_per_token' => 9e-7, 'output_cost_per_token' => 9e-6],
@@ -88,7 +88,7 @@ it('skips rows of other hosts, unpriced models and new models not billed per tok
     expect(Arr::pluck($rows, 'input'))->toBe([0.3]);
 });
 
-it('drops an audio price that repeats the text price', function () {
+it('drops an audio price that repeats the text price', function (): void {
     $feed = new LiteLlmFeed([
         'gpt-y' => ['litellm_provider' => 'openai', 'mode' => 'chat', 'input_cost_per_token' => 3e-7, 'output_cost_per_token' => 1.2e-6, 'input_cost_per_audio_token' => 3e-7, 'output_cost_per_audio_token' => 2e-6],
     ]);
@@ -99,7 +99,7 @@ it('drops an audio price that repeats the text price', function () {
         ->and($rows[0]['audio_output'])->toBe(2.0);
 });
 
-it('drops a zero batch cache price when the model has no cache price', function () {
+it('drops a zero batch cache price when the model has no cache price', function (): void {
     $feed = new LiteLlmFeed(['gpt-x' => [
         'litellm_provider' => 'openai',
         'mode' => 'chat',
@@ -116,7 +116,7 @@ it('drops a zero batch cache price when the model has no cache price', function 
         ->not->toHaveKey('cached_input');
 });
 
-it('keeps a zero cache price the model really has', function () {
+it('keeps a zero cache price the model really has', function (): void {
     // Fireworks' Flex routers charge nothing for cached input.
     $feed = new LiteLlmFeed(['gpt-x' => [
         'litellm_provider' => 'openai',
@@ -129,7 +129,7 @@ it('keeps a zero cache price the model really has', function () {
     expect($feed->rows(FakeCatalogs::openai())[0])->toMatchArray(['cached_input' => 0.0]);
 });
 
-it('has no rows for a provider LiteLLM is not the feed for', function () {
+it('has no rows for a provider LiteLLM is not the feed for', function (): void {
     $feed = new LiteLlmFeed(['claude-x' => ['litellm_provider' => 'scaleway', 'mode' => 'chat', 'input_cost_per_token' => 3e-6, 'output_cost_per_token' => 1.5e-5]]);
 
     expect($feed->rows(FakeCatalogs::acme()))->toBe([])

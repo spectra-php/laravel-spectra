@@ -6,13 +6,16 @@ namespace Spectra\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Appends;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Spectra\Database\Factories\SpectraTagFactory;
 use Spectra\Support\Value;
 
 /**
@@ -28,8 +31,12 @@ use Spectra\Support\Value;
 #[Appends(['slug'])]
 #[Fillable(['name'])]
 #[WithoutTimestamps]
+#[UseFactory(factoryClass: SpectraTagFactory::class)]
 class SpectraTag extends Model
 {
+    /** @use HasFactory<SpectraTagFactory> */
+    use HasFactory;
+
     use HasUuids;
 
     /**
@@ -89,6 +96,6 @@ class SpectraTag extends Model
      */
     public static function findOrCreateManyByName(array $names): Collection
     {
-        return collect($names)->map(fn ($name) => static::findOrCreateByName($name));
+        return collect($names)->map(fn ($name): SpectraTag => static::findOrCreateByName($name));
     }
 }

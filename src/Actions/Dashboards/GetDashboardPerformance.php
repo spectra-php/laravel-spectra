@@ -56,9 +56,9 @@ class GetDashboardPerformance
                     ->limit(self::SAMPLE)
                     ->get(['latency_ms', 'time_to_first_token_ms', 'is_streaming']);
 
-                $latency = $this->percentiles->ofValues($calls->whereNotNull('latency_ms')->map(fn (stdClass $call) => Value::float($call->latency_ms))->all());
+                $latency = $this->percentiles->ofValues($calls->whereNotNull('latency_ms')->map(fn (stdClass $call): float => Value::float($call->latency_ms))->all());
                 $firstToken = $this->percentiles->ofValues(
-                    $calls->filter(fn (stdClass $call) => (bool) $call->is_streaming)->whereNotNull('time_to_first_token_ms')->map(fn (stdClass $call) => Value::float($call->time_to_first_token_ms))->all(),
+                    $calls->filter(fn (stdClass $call): bool => (bool) $call->is_streaming)->whereNotNull('time_to_first_token_ms')->map(fn (stdClass $call): float => Value::float($call->time_to_first_token_ms))->all(),
                     [50],
                 );
                 $requests = Value::int($row->requests);

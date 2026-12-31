@@ -106,13 +106,7 @@ class TtsHandler implements ExtractsModelFromRequest, ExtractsModelFromResponse,
      */
     public function matchesResponse(array $data): bool
     {
-        foreach ($this->firstCandidateParts($data) as $part) {
-            if ($this->isInlinePart($part, 'audio/')) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->firstCandidateParts($data), fn ($part): bool => $this->isInlinePart($part, 'audio/'));
     }
 
     /**
@@ -135,7 +129,7 @@ class TtsHandler implements ExtractsModelFromRequest, ExtractsModelFromResponse,
             // Wrap raw PCM in a WAV header so browsers can play it
             $wav = $this->pcmToWav($pcm, $sampleRate);
 
-            return [app(MediaPersister::class)->store($requestId, 0, $wav, 'wav')];
+            return [resolve(MediaPersister::class)->store($requestId, 0, $wav, 'wav')];
         }
 
         return [];

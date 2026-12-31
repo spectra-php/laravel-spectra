@@ -6,17 +6,18 @@ use Illuminate\Support\Arr;
 use Spectra\Pricing\ProviderPricing;
 use Spectra\Tests\Fixtures\FakeCatalogs;
 use Workbench\App\Pricing\Feeds\FeedPriceMapper;
+use Workbench\App\Pricing\Feeds\FeedPrices;
 use Workbench\App\Pricing\Feeds\PriceChange;
 
 /**
  * FeedPriceMapper turns a price feed's rows (currency units) into pricing
  * file entries (cents), only for models whose prices differ or are new.
  */
-beforeEach(function () {
-    $this->map = fn (array $rows) => (new FeedPriceMapper)->map(FakeCatalogs::openai(), $rows, '2026-10-31');
+beforeEach(function (): void {
+    $this->map = fn (array $rows): FeedPrices => (new FeedPriceMapper)->map(FakeCatalogs::openai(), $rows, '2026-10-31');
 });
 
-it('leaves out models whose prices match the catalog', function () {
+it('leaves out models whose prices match the catalog', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-x', 'tier' => 'standard', 'input' => 1, 'output' => 4, 'cached_input' => 0.1],
         ['model_id' => 'gpt-y', 'tier' => 'standard', 'input' => 0.3, 'output' => 1.2],
@@ -27,7 +28,7 @@ it('leaves out models whose prices match the catalog', function () {
         ->and($result->matchedModels)->toBe(2);
 });
 
-it('replaces the changed prices and keeps every other catalog row', function () {
+it('replaces the changed prices and keeps every other catalog row', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-x', 'tier' => 'standard', 'input' => 0.9, 'output' => 4],
     ]);
@@ -40,10 +41,10 @@ it('replaces the changed prices and keeps every other catalog row', function () 
         ->and($result->models['gpt-x']['aliases'])->toBe(['gpt-x-latest'])
         ->and($result->models['gpt-x']['display_name'])->toBe('GPT X')
         ->and($result->changes)->toHaveCount(1)
-        ->and($result->changes[0])->toEqual(new PriceChange('gpt-x', 'standard', null, 'input_price', 100.0, 90.0, 'tokens'));
+        ->and($result->changes[0])->toEqual(new PriceChange('gpt-x', 'standard', aboveInputTokens: null, field: 'input_price', old: 100.0, new: 90.0, unit: 'tokens'));
 });
 
-it('updates long-context rows by their threshold', function () {
+it('updates long-context rows by their threshold', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-x', 'tier' => 'standard', 'above_input_tokens' => 200000, 'input' => 2.5],
     ]);
@@ -52,7 +53,7 @@ it('updates long-context rows by their threshold', function () {
         ->and($result->models['gpt-x']['tiers'][0]['input_price'])->toEqual(100.0);
 });
 
-it('adds a tier the model does not have yet', function () {
+it('adds a tier the model does not have yet', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-y', 'tier' => 'hd', 'input' => 0.6, 'output' => 2.4],
     ]);
@@ -63,7 +64,7 @@ it('adds a tier the model does not have yet', function () {
     ]);
 });
 
-it('does not add a token tier without both input and output prices', function () {
+it('does not add a token tier without both input and output prices', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-y', 'tier' => 'hd', 'input' => 0.6],
     ]);
@@ -72,7 +73,7 @@ it('does not add a token tier without both input and output prices', function ()
         ->and($result->skipped)->toContain('gpt-y: hd is missing input_price or output_price, not added.');
 });
 
-it('matches aliases and case to catalog ids', function (string $id) {
+it('matches aliases and case to catalog ids', function (string $id): void {
     $result = ($this->map)([
         ['model_id' => $id, 'tier' => 'standard', 'input' => 0.9],
     ]);
@@ -81,7 +82,7 @@ it('matches aliases and case to catalog ids', function (string $id) {
         ->and($result->newModels)->toBe([]);
 })->with(['alias' => 'gpt-x-latest', 'upper-case id' => 'GPT-X']);
 
-it('adds models the catalog does not have', function () {
+it('adds models the catalog does not have', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-z', 'display_name' => 'GPT Z', 'tier' => 'standard', 'unit' => 'tokens', 'input' => 2, 'output' => 8],
         ['model_id' => 'gpt-z', 'tier' => 'batch', 'input' => 1, 'output' => 4],
@@ -107,7 +108,7 @@ it('adds models the catalog does not have', function () {
         ]);
 });
 
-it('does not add a new model without a standard price', function () {
+it('does not add a new model without a standard price', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-z', 'tier' => 'batch', 'input' => 1, 'output' => 4],
     ]);
@@ -117,7 +118,7 @@ it('does not add a new model without a standard price', function () {
         ->and($result->skipped)->toContain('gpt-z: new model without a standard price, not added.');
 });
 
-it('skips ids that are not API ids', function () {
+it('skips ids that are not API ids', function (): void {
     $result = ($this->map)([
         ['model_id' => 'Some Brand New Model (beta)', 'tier' => 'standard', 'input' => 1, 'output' => 2],
     ]);
@@ -126,7 +127,7 @@ it('skips ids that are not API ids', function () {
         ->and($result->skipped)->toBe(["'Some Brand New Model (beta)' is not a model id."]);
 });
 
-it('keeps our price when the feed price is off by an order of magnitude', function () {
+it('keeps our price when the feed price is off by an order of magnitude', function (): void {
     $result = ($this->map)([
         // A per-1K price read as per-1M.
         ['model_id' => 'gpt-x', 'tier' => 'standard', 'input' => 0.001, 'output' => 3.5],
@@ -137,7 +138,7 @@ it('keeps our price when the feed price is off by an order of magnitude', functi
         ->and($result->skipped[0])->toContain('input_price for standard looks wrong');
 });
 
-it('updates per-unit models from the unit price only', function () {
+it('updates per-unit models from the unit price only', function (): void {
     $result = ($this->map)([
         ['model_id' => 'image-x', 'tier' => 'hd', 'unit' => 'image', 'price_per_unit' => 0.12, 'input' => 5],
     ]);
@@ -148,7 +149,7 @@ it('updates per-unit models from the unit price only', function () {
     ]);
 });
 
-it('skips a per-unit model priced in another unit', function () {
+it('skips a per-unit model priced in another unit', function (): void {
     $result = ($this->map)([
         ['model_id' => 'image-x', 'tier' => 'standard', 'unit' => 'megapixel', 'price_per_unit' => 0.03],
     ]);
@@ -157,7 +158,7 @@ it('skips a per-unit model priced in another unit', function () {
         ->and($result->skipped)->toBe(['image-x: the feed prices it per megapixel, the catalog per image.']);
 });
 
-it('ignores a unit price for a token model', function () {
+it('ignores a unit price for a token model', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-y', 'tier' => 'standard', 'price_per_unit' => 0.5],
     ]);
@@ -166,7 +167,7 @@ it('ignores a unit price for a token model', function () {
         ->and($result->skipped)->toBe(['gpt-y: the feed has no token prices for standard.']);
 });
 
-it('keeps the first price when a feed repeats a row', function () {
+it('keeps the first price when a feed repeats a row', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-y', 'tier' => 'standard', 'input' => 0.25],
         ['model_id' => 'gpt-y', 'tier' => 'standard', 'input' => 0.35, 'output' => 1.5],
@@ -177,7 +178,7 @@ it('keeps the first price when a feed repeats a row', function () {
     ]);
 });
 
-it('ignores negative and non-numeric prices', function () {
+it('ignores negative and non-numeric prices', function (): void {
     $result = ($this->map)([
         ['model_id' => 'gpt-y', 'tier' => 'standard', 'input' => -1, 'output' => 'free'],
     ]);
@@ -186,7 +187,7 @@ it('ignores negative and non-numeric prices', function () {
         ->and($result->skipped)->toBe([]);
 });
 
-it('updates the dated row in effect, not a future one', function () {
+it('updates the dated row in effect, not a future one', function (): void {
     $pricing = new ProviderPricing('openai', [
         'gpt-d' => ['capabilities' => ['text'], 'tiers' => [
             ['tier' => 'standard', 'input_price' => 100, 'output_price' => 400],
@@ -202,7 +203,7 @@ it('updates the dated row in effect, not a future one', function () {
     expect(Arr::pluck($result->models['gpt-d']['tiers'], 'input_price'))->toEqual([100.0, 70.0, 60.0]);
 });
 
-it('starts each map with no leftover changes', function () {
+it('starts each map with no leftover changes', function (): void {
     $mapper = new FeedPriceMapper;
     $mapper->map(FakeCatalogs::openai(), [['model_id' => 'gpt-y', 'tier' => 'standard', 'input' => 0.4]]);
 

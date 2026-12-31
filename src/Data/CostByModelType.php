@@ -38,7 +38,7 @@ readonly class CostByModelType extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): CostByModelType => new self(
             model_type: $item->model_type ?? 'unknown',
             label: ModelType::labelFor($item->model_type),
             requests: Value::int($item->requests),

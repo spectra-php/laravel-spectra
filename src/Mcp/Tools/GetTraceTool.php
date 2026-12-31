@@ -13,14 +13,15 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Spectra\Actions\Traces\GetTraceDetails;
+use Spectra\Data\Responses\TraceDetailsResponse;
 use Spectra\Support\Value;
 
 /**
  * One trace: the AI calls and spans of one piece of work in the order they
  * ran, with their totals, as the dashboard's trace timeline shows them.
  */
-#[Name('get-trace')]
-#[Description('Get one trace: the AI calls and spans made for one piece of work (an HTTP request, a job, an agent run) in the order they ran, with the trace\'s cost, tokens and duration. Use get-request for a call\'s prompt and reply.')]
+#[Name(value: 'get-trace')]
+#[Description(value: "Get one trace: the AI calls and spans made for one piece of work (an HTTP request, a job, an agent run) in the order they ran, with the trace's cost, tokens and duration. Use get-request for a call's prompt and reply.")]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetTraceTool extends SpectraTool
@@ -54,12 +55,12 @@ class GetTraceTool extends SpectraTool
         $traceId = Value::string($request->get('trace_id'));
         $trace = $getTraceDetails($traceId, null, self::CALL_LIMIT);
 
-        if ($trace === null) {
+        if (! $trace instanceof TraceDetailsResponse) {
             return Response::error("No recorded calls belong to the trace {$traceId}.");
         }
 
         if (! $trace->migrated) {
-            return Response::error('Traces need Spectra\'s latest migrations. Run `php artisan migrate`.');
+            return Response::error("Traces need Spectra's latest migrations. Run `php artisan migrate`.");
         }
 
         return Response::structured(Value::map($this->truncate([

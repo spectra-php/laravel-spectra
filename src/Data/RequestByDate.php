@@ -29,7 +29,7 @@ readonly class RequestByDate extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): RequestByDate => new self(
             date: Value::string($item->date),
             count: Value::int($item->count),
         ));

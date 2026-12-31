@@ -68,7 +68,7 @@ class ResolveImage
     {
         // Responses API: output[].result where type === 'image_generation_call'
         $imageItems = collect(Arr::wrap($response['output'] ?? []))
-            ->filter(fn (mixed $item) => is_array($item) && ($item['type'] ?? '') === 'image_generation_call')
+            ->filter(fn (mixed $item): bool => is_array($item) && ($item['type'] ?? '') === 'image_generation_call')
             ->values();
 
         if ($imageItems->isNotEmpty()) {

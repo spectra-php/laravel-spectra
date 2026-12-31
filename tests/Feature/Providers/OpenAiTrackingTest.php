@@ -11,7 +11,7 @@ use Spectra\Models\SpectraRequest;
  * shape: model, tokens and cost, explicit pricing tiers, reasoning
  * detection, tool call counts and tags added to the context.
  */
-it('records a tracked openai response with its model, tokens and cost', function (string $fixture, int $promptTokens, int $completionTokens, float $cost) {
+it('records a tracked openai response with its model, tokens and cost', function (string $fixture, int $promptTokens, int $completionTokens, float $cost): void {
     $response = $this->loadMockResponse($fixture);
 
     Spectra::track('openai', 'gpt-4.1', fn () => $response);
@@ -31,7 +31,7 @@ it('records a tracked openai response with its model, tokens and cost', function
     'responses api' => ['openai/response.json', 36, 87, 0.0768],
 ]);
 
-it('records a Spectra::stream() chat stream with its usage and cost', function () {
+it('records a Spectra::stream() chat stream with its usage and cost', function (): void {
     $tracker = Spectra::stream('openai', 'gpt-4o');
 
     $chunks = [
@@ -65,7 +65,7 @@ it('records a Spectra::stream() chat stream with its usage and cost', function (
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.00875, 1e-9);
 });
 
-it('bills a request at the pricing tier passed as an option', function () {
+it('bills a request at the pricing tier passed as an option', function (): void {
     $context = Spectra::startRequest('openai', 'gpt-4o', ['pricing_tier' => 'batch']);
 
     $record = Spectra::recordSuccess($context, ['content' => 'test'], ['prompt_tokens' => 1000, 'completion_tokens' => 500]);
@@ -75,7 +75,7 @@ it('bills a request at the pricing tier passed as an option', function () {
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.375, 1e-9);
 });
 
-it('prefers the reasoning effort in the request over the one the response echoes', function () {
+it('prefers the reasoning effort in the request over the one the response echoes', function (): void {
     $context = Spectra::startRequest('openai', 'gpt-5');
     $context->requestData = ['reasoning_effort' => 'high'];
 
@@ -87,7 +87,7 @@ it('prefers the reasoning effort in the request over the one the response echoes
     expect(SpectraRequest::query()->sole()->reasoning_effort)->toBe('high');
 });
 
-it('marks a response as reasoning from its reasoning output block alone', function () {
+it('marks a response as reasoning from its reasoning output block alone', function (): void {
     $response = $this->loadMockResponse('openai/response_reasoning_zero_tokens.json');
     unset($response['reasoning']);
 
@@ -100,7 +100,7 @@ it('marks a response as reasoning from its reasoning output block alone', functi
         ->and($record->is_reasoning)->toBeTrue();
 });
 
-it('counts chat completion tool calls by type', function () {
+it('counts chat completion tool calls by type', function (): void {
     $response = $this->loadMockResponse('openai/completion_multiple_tool_calls.json');
 
     Spectra::track('openai', 'gpt-4.1', fn () => $response);
@@ -112,7 +112,7 @@ it('counts chat completion tool calls by type', function () {
         ->and($record->finish_reason)->toBe('tool_calls');
 });
 
-it('stores the tags added to the context inside track()', function () {
+it('stores the tags added to the context inside track()', function (): void {
     $response = $this->loadMockResponse('openai/completion.json');
 
     Spectra::track('openai', 'gpt-4o', function ($context) use ($response) {

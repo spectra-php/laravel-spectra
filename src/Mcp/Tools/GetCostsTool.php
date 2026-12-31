@@ -22,8 +22,8 @@ use Spectra\Support\Value;
  * September?"), narrowed to a model, provider, trackable or tag, and broken
  * down by model, provider, trackable, day or month when asked.
  */
-#[Name('get-costs')]
-#[Description('Get what the app spent on AI calls in a period: the total, the number of calls, failed calls and calls without a price, optionally for one model, provider, user (trackable) or tag, and broken down by model, provider, trackable, day or month. For a month such as September, pass its first and last day.')]
+#[Name(value: 'get-costs')]
+#[Description(value: 'Get what the app spent on AI calls in a period: the total, the number of calls, failed calls and calls without a price, optionally for one model, provider, user (trackable) or tag, and broken down by model, provider, trackable, day or month. For a month such as September, pass its first and last day.')]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetCostsTool extends SpectraTool
@@ -40,7 +40,7 @@ class GetCostsTool extends SpectraTool
             'model' => $schema->string()->description('Only this model, by its exact name.'),
             'provider' => $schema->string()->description('Only this provider, such as openai or anthropic.'),
             'trackable_type' => $schema->string()->description('Only this trackable\'s calls: its morph class, such as App\\Models\\User. Give it with trackable_id.'),
-            'trackable_id' => $schema->string()->description('The trackable\'s id.'),
+            'trackable_id' => $schema->string()->description("The trackable's id."),
             'tag' => $schema->string()->description('Only calls with this tag. Slower on large tables: it reads the calls, not the daily totals.'),
             'group_by' => $schema->string()->enum(GetCostSummary::GROUPS)->description('Break the total down by model, provider, trackable (most expensive first), day or month (in date order).'),
             'limit' => $schema->integer()->min(1)->max(100)->description('The most groups for model, provider and trackable; 20 by default.'),

@@ -49,7 +49,7 @@ class GetPromptVersions
     private function getVersions(DateRange $dateRange): Collection
     {
         // Checked once, so an app that gives no scores isn't asked for them per version.
-        $hasScores = rescue(fn () => SpectraScore::query()->exists(), false, report: false);
+        $hasScores = rescue(fn () => SpectraScore::query()->exists(), rescue: false, report: false);
 
         return RequestAggregateQuery::make($dateRange)
             ->withPrompt()
@@ -65,7 +65,7 @@ class GetPromptVersions
             ->orderByDesc('last_seen_at')
             ->limit(self::LIMIT)
             ->get()
-            ->map(fn (SpectraRequest $row) => new PromptVersion(
+            ->map(fn (SpectraRequest $row): PromptVersion => new PromptVersion(
                 prompt_name: Value::string($row->prompt_name),
                 prompt_version: $row->prompt_version,
                 request_count: Value::int($row->request_count),
@@ -105,7 +105,7 @@ class GetPromptVersions
             ->orderByDesc('score_count')
             ->limit(3)
             ->get()
-            ->map(fn (stdClass $score) => [
+            ->map(fn (stdClass $score): array => [
                 'name' => Value::string($score->name),
                 'type' => Value::string($score->type),
                 'count' => Value::int($score->score_count),
@@ -123,7 +123,7 @@ class GetPromptVersions
     {
         return rescue(
             fn () => Schema::connection((new SpectraRequest)->getConnectionName())->hasColumns('spectra_requests', ['prompt_name', 'prompt_version']),
-            false,
+            rescue: false,
             report: false,
         );
     }

@@ -29,7 +29,7 @@ return new class extends Migration
 
     protected function addRequestColumns(Builder $schema): void
     {
-        $schema->table('spectra_requests', function (Blueprint $table) {
+        $schema->table('spectra_requests', function (Blueprint $table): void {
             $table->unsignedInteger('cached_tokens')->default(0)->after('completion_tokens');
             $table->unsignedInteger('cache_write_tokens')->default(0)->after('cached_tokens');
             $table->unsignedInteger('page_count')->nullable()->after('video_count');
@@ -53,7 +53,7 @@ return new class extends Migration
 
     protected function addDailyStatsColumns(Builder $schema): void
     {
-        $schema->table('spectra_daily_stats', function (Blueprint $table) {
+        $schema->table('spectra_daily_stats', function (Blueprint $table): void {
             $table->unsignedBigInteger('total_cached_tokens')->default(0)->after('total_reasoning_tokens');
             $table->unsignedBigInteger('total_cache_write_tokens')->default(0)->after('total_cached_tokens');
             $table->unsignedBigInteger('total_pages')->default(0)->after('total_input_characters');
@@ -64,11 +64,11 @@ return new class extends Migration
     {
         $schema = Schema::connection($this->getConnection());
 
-        $schema->table('spectra_daily_stats', function (Blueprint $table) {
+        $schema->table('spectra_daily_stats', function (Blueprint $table): void {
             $table->dropColumn(['total_cached_tokens', 'total_cache_write_tokens', 'total_pages']);
         });
 
-        $schema->table('spectra_requests', function (Blueprint $table) {
+        $schema->table('spectra_requests', function (Blueprint $table): void {
             $table->dropIndex(['conversation_id']);
             $table->dropColumn([
                 'cached_tokens',

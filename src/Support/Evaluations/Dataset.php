@@ -51,7 +51,8 @@ class Dataset
     {
         $request = $request instanceof SpectraRequest ? $request : SpectraRequest::query()->findOrFail($request);
         $request->makeVisible(['request', 'response']);
-        $textExtractor = app(MessageTextExtractor::class);
+
+        $textExtractor = resolve(MessageTextExtractor::class);
 
         return $this->add(
             input: ['prompt' => $textExtractor->prompt($request->request)],
@@ -89,7 +90,7 @@ class Dataset
             "A dataset named [{$name}] already exists.",
         );
 
-        $dataset->getConnection()->transaction(function () use ($dataset, $name) {
+        $dataset->getConnection()->transaction(function () use ($dataset, $name): void {
             SpectraEvalRun::query()->where('dataset', $this->name)->update(['dataset' => $name]);
             $dataset->update(['name' => $name]);
         });
@@ -109,7 +110,7 @@ class Dataset
             return;
         }
 
-        $dataset->getConnection()->transaction(function () use ($dataset) {
+        $dataset->getConnection()->transaction(function () use ($dataset): void {
             $dataset->examples()->delete();
             $dataset->delete();
         });

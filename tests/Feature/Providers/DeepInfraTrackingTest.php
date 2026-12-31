@@ -10,7 +10,7 @@ use Spectra\Models\SpectraRequest;
  * `deepinfra` at the cost the response reports (`usage.estimated_cost`),
  * streamed or not, and at the catalog price when it reports none.
  */
-it('records the cost deepinfra reports for a chat completion', function () {
+it('records the cost deepinfra reports for a chat completion', function (): void {
     Http::fake(['api.deepinfra.com/*' => Http::response($this->loadMockResponse('deepinfra/chat.json'))]);
 
     Http::post('https://api.deepinfra.com/v1/openai/chat/completions', ['model' => 'deepseek-ai/DeepSeek-V4-Flash-0731', 'messages' => []]);
@@ -26,7 +26,7 @@ it('records the cost deepinfra reports for a chat completion', function () {
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.00268, 1e-9);
 });
 
-it('prices a deepinfra chat completion from the catalog when it reports no cost', function () {
+it('prices a deepinfra chat completion from the catalog when it reports no cost', function (): void {
     $response = $this->loadMockResponse('deepinfra/chat.json');
     $response['usage']['estimated_cost'] = null;
     Http::fake(['api.deepinfra.com/*' => Http::response($response)]);
@@ -37,8 +37,8 @@ it('prices a deepinfra chat completion from the catalog when it reports no cost'
     expect((float) SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(0.000378, 1e-9);
 });
 
-it('records a streamed deepinfra chat completion with the cost of its last chunk', function () {
-    $chunk = fn (array $fields) => 'data: '.json_encode(['id' => 'chatcmpl-9f1c', 'object' => 'chat.completion.chunk', 'created' => 1794572500, 'model' => 'deepseek-ai/DeepSeek-V4-Flash-0731', ...$fields], JSON_THROW_ON_ERROR)."\n\n";
+it('records a streamed deepinfra chat completion with the cost of its last chunk', function (): void {
+    $chunk = fn (array $fields): string => 'data: '.json_encode(['id' => 'chatcmpl-9f1c', 'object' => 'chat.completion.chunk', 'created' => 1794572500, 'model' => 'deepseek-ai/DeepSeek-V4-Flash-0731', ...$fields], JSON_THROW_ON_ERROR)."\n\n";
     $sse = $chunk(['choices' => [['index' => 0, 'delta' => ['role' => 'assistant', 'content' => 'Paris'], 'finish_reason' => null]]])
         .$chunk(['choices' => [['index' => 0, 'delta' => ['content' => ' is the capital.'], 'finish_reason' => 'stop']]])
         .$chunk(['choices' => [], 'usage' => ['prompt_tokens' => 12, 'completion_tokens' => 5, 'total_tokens' => 17, 'estimated_cost' => 0.0000016]])

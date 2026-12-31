@@ -12,7 +12,7 @@ use Spectra\Support\Tracking\ProviderErrorException;
  * recorded once, when it succeeds, with video priced by length and
  * resolution and language models by their token metrics.
  */
-it('records a prediction with iso timestamps and takes its latency from them', function () {
+it('records a prediction with iso timestamps and takes its latency from them', function (): void {
     // The fixture keeps Replicate's ISO-8601 timestamps; they used to crash
     // the persister, which subtracted them as numbers.
     Http::fake(['api.replicate.com/*' => Http::response($this->loadMockResponse('replicate/prediction.json'), 201)]);
@@ -30,7 +30,7 @@ it('records a prediction with iso timestamps and takes its latency from them', f
         ->and($record->latency_ms)->toBe(4000);
 });
 
-it('records a polled prediction once, when it succeeds', function () {
+it('records a polled prediction once, when it succeeds', function (): void {
     $id = 'q6a2kzr8ksrme0cs9qwbx5c2y8';
 
     Http::fake([
@@ -68,7 +68,7 @@ it('records a polled prediction once, when it succeeds', function () {
         ->and((float) SpectraDailyStat::query()->sum('total_cost_in_cents'))->toEqualWithDelta(4.0, 0.000001);
 });
 
-it('records deployment predictions with the model from the response', function () {
+it('records deployment predictions with the model from the response', function (): void {
     Http::fake(['api.replicate.com/*' => Http::response($this->loadMockResponse('replicate/prediction-flux-1.1-pro.json'), 201)]);
 
     Http::post('https://api.replicate.com/v1/deployments/acme/flux-pro-eu/predictions', ['input' => ['prompt' => 'x']]);
@@ -78,7 +78,7 @@ it('records deployment predictions with the model from the response', function (
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(4.0, 0.000001);
 });
 
-it('records a failed prediction as a failed request that keeps its 200 status and has no cost', function () {
+it('records a failed prediction as a failed request that keeps its 200 status and has no cost', function (): void {
     Http::fake(['api.replicate.com/*' => Http::response($this->loadMockResponse('replicate/prediction-failed.json'))]);
 
     Http::get('https://api.replicate.com/v1/predictions/x1hfa7zq3hrmc0cs9qwbtyd0rg');
@@ -101,7 +101,7 @@ it('records a failed prediction as a failed request that keeps its 200 status an
         ->and($stat->successful_count)->toBe(0);
 });
 
-it('prices wan video by the seconds the input asked for', function () {
+it('prices wan video by the seconds the input asked for', function (): void {
     Http::fake(['api.replicate.com/*' => Http::response($this->loadMockResponse('replicate/prediction-wan-480p.json'))]);
 
     Http::get('https://api.replicate.com/v1/predictions/8rs0w5kq1nrmc0cs9qwv7tpbxc');
@@ -115,7 +115,7 @@ it('prices wan video by the seconds the input asked for', function () {
         ->and($record->total_cost_in_cents)->toEqualWithDelta(45.5625, 0.000001);
 });
 
-it('bills 1080p veo output at the hd price', function () {
+it('bills 1080p veo output at the hd price', function (): void {
     Http::fake(['api.replicate.com/*' => Http::response($this->loadMockResponse('replicate/prediction-veo-1080p.json'))]);
 
     Http::get('https://api.replicate.com/v1/predictions/2b7nvfw0f5rmc0cs9qx0jq3m9w');
@@ -129,7 +129,7 @@ it('bills 1080p veo output at the hd price', function () {
         ->and($record->total_cost_in_cents)->toEqualWithDelta(64.0, 0.000001);
 });
 
-it('prices official language models by the token counts in the metrics', function () {
+it('prices official language models by the token counts in the metrics', function (): void {
     Http::fake(['api.replicate.com/*' => Http::response($this->loadMockResponse('replicate/prediction-claude-sonnet-5.json'))]);
 
     Http::post('https://api.replicate.com/v1/models/anthropic/claude-sonnet-5/predictions', [

@@ -129,7 +129,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
         $index = 0;
 
@@ -141,7 +141,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
             $encodedImage = $outputItem['result'] ?? null;
 
             if (is_string($encodedImage) && filled($encodedImage)) {
-                $content = base64_decode($encodedImage, true);
+                $content = base64_decode($encodedImage, strict: true);
 
                 if ($content === false || blank($content)) {
                     continue;
@@ -177,7 +177,7 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
     private function countImageGenerationCalls(array $data): int
     {
         return collect($this->getOutputItems($data))
-            ->filter(fn (array $item) => ($item['type'] ?? null) === 'image_generation_call')
+            ->filter(fn (array $item): bool => ($item['type'] ?? null) === 'image_generation_call')
             ->count();
     }
 
@@ -195,6 +195,6 @@ class ResponsesImageHandler implements ExtractsModelFromResponse, Handler, HasFi
             return [];
         }
 
-        return collect($output)->filter(fn (mixed $item) => is_array($item))->values()->all();
+        return collect($output)->filter(fn (mixed $item): bool => is_array($item))->values()->all();
     }
 }

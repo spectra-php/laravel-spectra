@@ -26,7 +26,7 @@ return new class extends Migration
             }
         };
 
-        $create('spectra_requests', function (Blueprint $table) {
+        $create('spectra_requests', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('batch_id')->nullable();
             $table->uuid('trace_id')->nullable();
@@ -62,12 +62,12 @@ return new class extends Migration
             $table->unsignedInteger('time_to_first_token_ms')->nullable();
             $table->decimal('tokens_per_second', 8, 2)->nullable();
 
-            $table->boolean('is_reasoning')->default(false);
+            $table->boolean('is_reasoning')->default(value: false);
             $table->string('reasoning_effort', 20)->nullable();
 
-            $table->boolean('is_streaming')->default(false);
+            $table->boolean('is_streaming')->default(value: false);
             $table->string('finish_reason', 50)->nullable();
-            $table->boolean('has_tool_calls')->default(false);
+            $table->boolean('has_tool_calls')->default(value: false);
             $table->json('tool_call_counts')->nullable();
             $table->unsignedSmallInteger('status_code')->nullable();
             $table->json('media_storage_path')->nullable();
@@ -87,7 +87,7 @@ return new class extends Migration
             $table->index(['trackable_type', 'trackable_id', 'created_at'], 'spectra_requests_trackable_created_index');
         });
 
-        $create('spectra_budgets', function (Blueprint $table) {
+        $create('spectra_budgets', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuidMorphs('budgetable');
             $table->string('name')->nullable();
@@ -109,18 +109,18 @@ return new class extends Migration
             $table->unsignedTinyInteger('warning_threshold')->default(80);
             $table->unsignedTinyInteger('critical_threshold')->default(95);
 
-            $table->boolean('hard_limit')->default(true);
+            $table->boolean('hard_limit')->default(value: true);
 
             $table->json('allowed_providers')->nullable();
             $table->json('allowed_models')->nullable();
 
-            $table->boolean('is_active')->default(true);
+            $table->boolean('is_active')->default(value: true);
             $table->timestamps();
 
             $table->index(['budgetable_type', 'budgetable_id', 'is_active']);
         });
 
-        $create('spectra_daily_stats', function (Blueprint $table) {
+        $create('spectra_daily_stats', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->date('date');
 
@@ -157,12 +157,12 @@ return new class extends Migration
             $table->index(['trackable_type', 'trackable_id', 'date'], 'spectra_daily_stats_trackable_date');
         });
 
-        $create('spectra_tags', function (Blueprint $table) {
+        $create('spectra_tags', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name')->unique();
         });
 
-        $create('spectra_requests_tags', function (Blueprint $table) {
+        $create('spectra_requests_tags', function (Blueprint $table): void {
             $table->uuid('request_id');
             $table->uuid('tag_id');
 

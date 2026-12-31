@@ -11,7 +11,7 @@ use Spectra\Models\SpectraRequest;
 /**
  * The requests list endpoint: date range, sort, search and trace id filters.
  */
-it('lists only the requests inside a custom date range', function () {
+it('lists only the requests inside a custom date range', function (): void {
     $this->travelTo('2026-02-12 12:00:00');
 
     SpectraRequest::factory()
@@ -22,7 +22,7 @@ it('lists only the requests inside a custom date range', function () {
         ))
         ->create();
 
-    $controller = app(RequestsController::class);
+    $controller = resolve(RequestsController::class);
     $response = app()->call($controller->__invoke(...), ['request' => new Request([
         'period' => 'custom',
         'start_date' => '2026-02-10',
@@ -38,10 +38,10 @@ it('lists only the requests inside a custom date range', function () {
 
 function callRequests(array $query): array
 {
-    return app()->call([app(RequestsController::class), '__invoke'], ['request' => new Request(['period' => 'all', ...$query])])->toArray();
+    return app()->call([resolve(RequestsController::class), '__invoke'], ['request' => new Request(['period' => 'all', ...$query])])->toArray();
 }
 
-it('sorts requests by total tokens', function () {
+it('sorts requests by total tokens', function (): void {
     SpectraRequest::factory()->create(['model' => 'small', 'prompt_tokens' => 5, 'completion_tokens' => 5]);
     SpectraRequest::factory()->create(['model' => 'large', 'prompt_tokens' => 500, 'completion_tokens' => 5]);
 
@@ -50,7 +50,7 @@ it('sorts requests by total tokens', function () {
     expect(collect($json['data'])->pluck('model')->all())->toBe(['large', 'small']);
 });
 
-it('finds a request by its exact id or by part of its model', function () {
+it('finds a request by its exact id or by part of its model', function (): void {
     $byId = SpectraRequest::factory()->create(['model' => 'gpt-4o']);
     SpectraRequest::factory()->create(['model' => 'claude-x']);
 
@@ -58,14 +58,14 @@ it('finds a request by its exact id or by part of its model', function () {
         ->and(collect(callRequests(['search' => 'claude'])['data'])->pluck('model')->all())->toBe(['claude-x']);
 });
 
-it('lists only the requests of the given trace id', function () {
+it('lists only the requests of the given trace id', function (): void {
     SpectraRequest::factory()->create(['model' => 'in-trace', 'trace_id' => 'checkout-flow']);
     SpectraRequest::factory()->create(['model' => 'elsewhere']);
 
     expect(collect(callRequests(['trace_id' => 'checkout-flow'])['data'])->pluck('model')->all())->toBe(['in-trace']);
 });
 
-it('lists only the requests attributed to one trackable type and offers every stored type', function () {
+it('lists only the requests attributed to one trackable type and offers every stored type', function (): void {
     SpectraRequest::factory()->create(['model' => 'by-user', 'trackable_type' => 'App\\Models\\User', 'trackable_id' => '1']);
     SpectraRequest::factory()->create(['model' => 'by-team', 'trackable_type' => 'App\\Models\\Team', 'trackable_id' => '1']);
     SpectraRequest::factory()->create(['model' => 'by-nobody']);

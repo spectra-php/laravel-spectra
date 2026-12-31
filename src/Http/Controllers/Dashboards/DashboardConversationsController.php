@@ -14,6 +14,7 @@ use Spectra\Enums\DashboardPeriod;
 use Spectra\Enums\DashboardSection;
 use Spectra\Models\SpectraDashboard;
 use Spectra\Support\Dashboards\DashboardAccess;
+use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\Dashboards\DashboardViewer;
 use Spectra\Support\DateRange;
 use Spectra\Support\Value;
@@ -34,10 +35,10 @@ class DashboardConversationsController
 
         $input = $request->validate(['period' => ['nullable', Rule::enum(DashboardPeriod::class)]]);
 
-        $dashboard = SpectraDashboard::query()->where('is_active', true)->findOrFail($id);
+        $dashboard = SpectraDashboard::query()->where('is_active', '=', value: true)->findOrFail($id);
         $scope = $viewer->scope($dashboard, $user);
 
-        abort_if($scope === null, 403);
+        abort_if(! $scope instanceof DashboardScope, 403);
         abort_unless($dashboard->hasSection(DashboardSection::Conversations), 404);
 
         return $getConversations($scope, DateRange::forPeriod(Value::stringOrNull($input['period'] ?? null) ?? $dashboard->default_period), $dashboard->showsCosts());

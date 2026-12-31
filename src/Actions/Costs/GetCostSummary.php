@@ -59,7 +59,7 @@ class GetCostSummary
             requests: Value::int($totals->requests ?? 0),
             failed_requests: Value::int($totals->failed_requests ?? 0),
             unpriced_requests: $this->unpricedCount($dateRange, $model, $provider, $trackableType, $trackableId, $tag),
-            groups: in_array($groupBy, self::GROUPS, true)
+            groups: in_array($groupBy, self::GROUPS, strict: true)
                 ? $this->groups($groupBy, $limit, $dateRange, $model, $provider, $trackableType, $trackableId, $tag)
                 : [],
         );
@@ -110,7 +110,7 @@ class GetCostSummary
             ->countAs()
             ->withoutCost()
             ->get()
-            ->filter(fn (SpectraRequest $row) => $this->pricingLookup->isUnpriced($row->provider, $row->model))
+            ->filter(fn (SpectraRequest $row): bool => $this->pricingLookup->isUnpriced($row->provider, $row->model))
             ->sum('count'));
     }
 
@@ -142,7 +142,7 @@ class GetCostSummary
 
         $query->countAs('requests')->successfulCost('cost');
 
-        if (! in_array($groupBy, ['day', 'month'], true)) {
+        if (! in_array($groupBy, ['day', 'month'], strict: true)) {
             $query->orderByDesc('cost')->limit($limit);
         }
 

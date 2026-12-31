@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Actions\Errors;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
@@ -185,7 +186,7 @@ class GetErrorGroups
                 ->countBy()
                 ->sortDesc()
                 ->take(self::MODELS)
-                ->map(fn (int $count, int|string $model) => ['model' => (string) $model, 'count' => $count])
+                ->map(fn (int $count, int|string $model): array => ['model' => (string) $model, 'count' => $count])
                 ->values()
                 ->all();
         }
@@ -205,7 +206,7 @@ class GetErrorGroups
         $end = ($dateRange->end ?? Date::now())->copy()->startOfDay();
         $start = $end->copy()->subDays(self::TREND_DAYS - 1);
 
-        if ($dateRange->start !== null && $dateRange->start->greaterThan($start)) {
+        if ($dateRange->start instanceof CarbonInterface && $dateRange->start->greaterThan($start)) {
             $start = $dateRange->start->copy()->startOfDay();
         }
 
@@ -221,8 +222,8 @@ class GetErrorGroups
             ->get()
             ->groupBy('error_fingerprint');
 
-        return collect($fingerprints)->mapWithKeys(function (string $fingerprint) use ($counts, $days) {
-            $byDay = $counts->get($fingerprint, new Collection)->mapWithKeys(fn (stdClass $row) => [
+        return collect($fingerprints)->mapWithKeys(function (string $fingerprint) use ($counts, $days): array {
+            $byDay = $counts->get($fingerprint, new Collection)->mapWithKeys(fn (stdClass $row): array => [
                 Date::parse(Value::string($row->day))->toDateString() => Value::int($row->failure_count),
             ]);
 
@@ -247,7 +248,7 @@ class GetErrorGroups
     {
         return rescue(
             fn () => Schema::connection((new SpectraRequest)->getConnectionName())->hasColumn('spectra_requests', 'error_fingerprint'),
-            false,
+            rescue: false,
             report: false,
         );
     }

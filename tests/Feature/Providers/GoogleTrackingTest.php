@@ -15,7 +15,7 @@ use Spectra\Models\SpectraRequest;
  * so the prompt is counted through the countTokens API when a Google key is
  * configured and stays at zero tokens without one.
  */
-it('records a tracked gemini response with its model, tokens and cost', function () {
+it('records a tracked gemini response with its model, tokens and cost', function (): void {
     $response = $this->loadMockResponse('google/response.json');
 
     Spectra::track('google', 'gemini-2.0-flash', fn () => $response);
@@ -31,8 +31,8 @@ it('records a tracked gemini response with its model, tokens and cost', function
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.00183, 1e-9);
 });
 
-describe('gemini embeddings through the HTTP client', function () {
-    it('counts the prompt of an embedContent request through the countTokens API and bills it', function () {
+describe('gemini embeddings through the HTTP client', function (): void {
+    it('counts the prompt of an embedContent request through the countTokens API and bills it', function (): void {
         config(['spectra.api_keys.google' => 'test-google-key']);
         Http::fake([
             '*/models/gemini-embedding-001:embedContent' => Http::response($this->loadMockResponse('google/embed-content.json')),
@@ -54,13 +54,13 @@ describe('gemini embeddings through the HTTP client', function () {
             ->and($record->model_type)->toBe('embedding')
             ->and($record->prompt_tokens)->toBe(8)
             ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.00012, 1e-12)
-            ->and(Http::recorded(fn (Request $request) => Str::contains($request->url(), ':countTokens')
+            ->and(Http::recorded(fn (Request $request): bool => Str::contains($request->url(), ':countTokens')
                 && $request->hasHeader('x-goog-api-key', 'test-google-key')
                 && ! Str::contains($request->url(), 'test-google-key')
                 && $request->data() === ['contents' => [['parts' => $parts]]]))->toHaveCount(1);
     });
 
-    it('sums the countTokens results of a batchEmbedContents request', function () {
+    it('sums the countTokens results of a batchEmbedContents request', function (): void {
         config(['spectra.api_keys.google' => 'test-google-key']);
         Http::fake([
             '*/models/gemini-embedding-001:batchEmbedContents' => Http::response($this->loadMockResponse('google/batch-embed-contents.json')),
@@ -85,7 +85,7 @@ describe('gemini embeddings through the HTTP client', function () {
             ->and(Http::recorded(fn (Request $request) => Str::contains($request->url(), ':countTokens')))->toHaveCount(2);
     });
 
-    it('records an embedding with zero tokens and no cost when no Google key is configured', function () {
+    it('records an embedding with zero tokens and no cost when no Google key is configured', function (): void {
         Http::fake(['*/models/gemini-embedding-001:embedContent' => Http::response($this->loadMockResponse('google/embed-content.json'))]);
 
         Http::post('https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent', [

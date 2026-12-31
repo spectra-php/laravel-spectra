@@ -38,20 +38,20 @@ dataset('models', [
     SpectraTag::class,
 ]);
 
-it('leaves an id out of mass assignment', function (string $model) {
-    Model::preventSilentlyDiscardingAttributes(false);
+it('leaves an id out of mass assignment', function (string $model): void {
+    Model::preventSilentlyDiscardingAttributes(value: false);
 
     expect((new $model(['id' => 'chosen-by-the-caller']))->getAttribute('id'))->toBeNull();
 })->with('models');
 
-it('refuses an id in an app that turned silent discarding off', function (string $model) {
-    expect(fn () => new $model(['id' => 'chosen-by-the-caller']))->toThrow(MassAssignmentException::class);
+it('refuses an id in an app that turned silent discarding off', function (string $model): void {
+    expect(fn (): object => new $model(['id' => 'chosen-by-the-caller']))->toThrow(MassAssignmentException::class);
 })->with('models');
 
-it('saves a call under the id it was given before it was stored', function () {
+it('saves a call under the id it was given before it was stored', function (): void {
     $id = '01a2c955-4d6a-7bc6-8337-8ef2578fd2b3';
 
-    $request = app(RequestPersister::class)->persist(new RequestContext(['id' => $id, 'provider' => 'openai', 'model' => 'gpt-4.1']));
+    $request = resolve(RequestPersister::class)->persist(new RequestContext(['id' => $id, 'provider' => 'openai', 'model' => 'gpt-4.1']));
 
     expect($request->id)->toBe($id)
         ->and(SpectraRequest::query()->sole()->id)->toBe($id);

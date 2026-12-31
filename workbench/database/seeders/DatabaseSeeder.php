@@ -140,7 +140,7 @@ class DatabaseSeeder extends Seeder
                 // The unit of work is the trace's root span, as a real request or job is.
                 $unitKey = 'demo:'.$i;
                 Date::setTestNow($at);
-                app(SpanStack::class)->startUnit($unitKey, $source === 'queue' ? SpanKind::Job : SpanKind::Request, $origin, $at->copy()->subMilliseconds(mt_rand(5, 60)));
+                resolve(SpanStack::class)->startUnit($unitKey, $source === 'queue' ? SpanKind::Job : SpanKind::Request, $origin, $at->copy()->subMilliseconds(mt_rand(5, 60)));
 
                 for ($step = 0; $step < $steps && $i < $count; $step++, $i++) {
                     if ($at->greaterThan($realNow)) {
@@ -169,7 +169,7 @@ class DatabaseSeeder extends Seeder
 
                 Date::setTestNow($at->copy()->addMilliseconds(mt_rand(10, 80)));
                 $traceId = Spectra::currentTraceId();
-                app(SpanStack::class)->finishUnit($unitKey);
+                resolve(SpanStack::class)->finishUnit($unitKey);
 
                 if ($conversation !== null && $traceId !== null) {
                     $this->scoreChatTurn($traceId, $conversation['id'], $user);
@@ -216,7 +216,7 @@ class DatabaseSeeder extends Seeder
 
         foreach (['v2' => 5, 'v3' => 1] as $version => $daysAgo) {
             Date::setTestNow(Date::now()->subDays($daysAgo)->setTime(16, 20));
-            app(EvaluationRunner::class)->run(new SupportAnswerEval($version), metadata: ['prompt_version' => $version]);
+            resolve(EvaluationRunner::class)->run(new SupportAnswerEval($version), metadata: ['prompt_version' => $version]);
             Date::setTestNow();
         }
     }
@@ -229,7 +229,7 @@ class DatabaseSeeder extends Seeder
      */
     protected function reviewQueuedTraces(array $reviewers): void
     {
-        $queues = app(AnnotationQueues::class);
+        $queues = resolve(AnnotationQueues::class);
 
         SpectraAnnotationItem::query()
             ->where('queue', 'support-review')
@@ -276,7 +276,7 @@ class DatabaseSeeder extends Seeder
             $fails = $name === 'get_order' && mt_rand(1, 100) <= 15;
 
             try {
-                Spectra::tool($name, function () use ($at, $fails, $result) {
+                Spectra::tool($name, function () use ($at, $fails, $result): array {
                     Date::setTestNow($at->copy()->addMilliseconds(mt_rand(30, 1_200)));
 
                     throw_if($fails, RuntimeException::class, 'Order service timed out after 1s');
@@ -299,12 +299,12 @@ class DatabaseSeeder extends Seeder
      */
     protected function seedRedactedCall(User $user): void
     {
-        config()->set('spectra.storage.redaction.enabled', true);
+        config()->set('spectra.storage.redaction.enabled', value: true);
         Spectra::newTrace();
         // An hour and a half ago, taking as long as a real call, so it doesn't top the lists as a 0ms call.
         Date::setTestNow(Date::now()->subMinutes(95));
 
-        Spectra::track('openai', 'gpt-5.4-mini', function () {
+        Spectra::track('openai', 'gpt-5.4-mini', function (): array {
             Date::setTestNow(Date::now()->addMilliseconds(1_840));
 
             return [
@@ -327,7 +327,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         Date::setTestNow();
-        config()->set('spectra.storage.redaction.enabled', false);
+        config()->set('spectra.storage.redaction.enabled', value: false);
     }
 
     /** When support-answer v3 replaced v2. */
@@ -342,7 +342,7 @@ class DatabaseSeeder extends Seeder
     protected function promptFor(string $type, string $origin, ?array $conversation, ?Carbon $at = null): array
     {
         if ($conversation !== null && $type === 'text') {
-            return ['support-answer', $at !== null && $this->promptCutover !== null && $at->lessThan($this->promptCutover) ? 'v2' : 'v3'];
+            return ['support-answer', $at instanceof Carbon && $this->promptCutover instanceof Carbon && $at->lessThan($this->promptCutover) ? 'v2' : 'v3'];
         }
 
         if ($origin === 'App\\Jobs\\SummarizeDocument' && $type === 'text') {

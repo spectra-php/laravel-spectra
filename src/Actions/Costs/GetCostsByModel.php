@@ -47,7 +47,7 @@ class GetCostsByModel
             ->orderBy('provider')
             ->limit($limit)
             ->get()
-            ->map(fn (SpectraRequest $item) => new CostByModel(
+            ->map(fn (SpectraRequest $item): CostByModel => new CostByModel(
                 model: $item->model,
                 provider: $item->provider,
                 model_type: $item->model_type ?? ModelType::Text->value,

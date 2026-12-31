@@ -101,7 +101,7 @@ class TraceOrigin
             }
 
             /** @var Request $request */
-            $request = app('request');
+            $request = resolve('request');
             $route = $request->route();
 
             // Before routing, or a 404: there is no pattern, and the raw path may hold ids.

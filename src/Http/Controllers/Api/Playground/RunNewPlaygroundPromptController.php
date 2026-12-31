@@ -37,7 +37,7 @@ class RunNewPlaygroundPromptController extends BaseApiController
             'session' => ['nullable', 'uuid'],
         ]);
 
-        $body = json_decode(Value::string($input['body']), true, 512, JSON_THROW_ON_ERROR);
+        $body = json_decode(Value::string($input['body']), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
 
         if (! is_array($body) || array_is_list($body)) {
             throw ValidationException::withMessages(['body' => 'The body must be a JSON object.']);

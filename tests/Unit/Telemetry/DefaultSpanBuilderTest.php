@@ -8,7 +8,7 @@ use Spectra\Integrations\OpenTelemetry\DefaultSpanBuilder;
  * DefaultSpanBuilder turns a tracked request into an OTLP span with the
  * gen_ai attributes, and can be extended.
  */
-it('builds a client span named after the snapshot with a dashless trace id and a new span id', function () {
+it('builds a client span named after the snapshot with a dashless trace id and a new span id', function (): void {
     $span = (new DefaultSpanBuilder)->build([
         'id' => 'req-123',
         'trace_id' => '550e8400-e29b-41d4-a716-446655440000',
@@ -31,7 +31,7 @@ it('builds a client span named after the snapshot with a dashless trace id and a
         ->and($span['status'])->toBe(['code' => 1]); // STATUS_CODE_OK
 });
 
-it('sets error status for failed requests', function () {
+it('sets error status for failed requests', function (): void {
     $span = (new DefaultSpanBuilder)->build([
         'id' => 'req-fail',
         'provider' => 'anthropic',
@@ -45,7 +45,7 @@ it('sets error status for failed requests', function () {
     expect($span['status'])->toBe(['code' => 2, 'message' => 'Request failed']);
 });
 
-it('includes the standard gen_ai attributes without the deprecated gen_ai.system', function () {
+it('includes the standard gen_ai attributes without the deprecated gen_ai.system', function (): void {
     $span = (new DefaultSpanBuilder)->build([
         'id' => 'req-123',
         'trace_id' => 'abc-def',
@@ -71,7 +71,7 @@ it('includes the standard gen_ai attributes without the deprecated gen_ai.system
         ->and($attrs->firstWhere('key', 'spectra.latency_ms')['value']['intValue'])->toBe(1500);
 });
 
-it('includes conditional attributes when present', function () {
+it('includes conditional attributes when present', function (): void {
     $span = (new DefaultSpanBuilder)->build([
         'id' => 'req-123',
         'trace_id' => 'abc-def',
@@ -118,7 +118,7 @@ it('includes conditional attributes when present', function () {
         ->and($attrs->firstWhere('key', 'spectra.duration_seconds')['value']['doubleValue'])->toBe(5.0);
 });
 
-it('uses the span name from a subclass that overrides spanName', function () {
+it('uses the span name from a subclass that overrides spanName', function (): void {
     $custom = new class extends DefaultSpanBuilder
     {
         protected function spanName(array $data): string

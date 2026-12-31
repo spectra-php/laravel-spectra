@@ -89,7 +89,7 @@ trait HandlesFalRequests
         return in_array($responseData['status'] ?? null, [
             'IN_QUEUE', 'IN_PROGRESS', 'COMPLETED',
             'CANCELLATION_REQUESTED', 'ALREADY_COMPLETED',
-        ], true);
+        ], strict: true);
     }
 
     /**

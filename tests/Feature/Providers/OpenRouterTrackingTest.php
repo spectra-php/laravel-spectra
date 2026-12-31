@@ -13,7 +13,7 @@ use Spectra\Models\SpectraRequest;
  * is the cost recorded (it has no catalog prices), and chat, image, video and
  * embedding calls are each recorded once.
  */
-it('records a tracked openrouter chat response at no cost when it reports none', function () {
+it('records a tracked openrouter chat response at no cost when it reports none', function (): void {
     $response = $this->loadMockResponse('openrouter/chat.json');
 
     Spectra::track('openrouter', 'openai/gpt-5-mini', fn () => $response);
@@ -29,7 +29,7 @@ it('records a tracked openrouter chat response at no cost when it reports none',
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-9);
 });
 
-it('resolves image responses to the image handler, not the chat handler', function () {
+it('resolves image responses to the image handler, not the chat handler', function (): void {
     // Regression: both OpenRouter handlers match /api/v1/chat/completions, and
     // the generic ChatHandler accepts any choices+usage body — with the wrong
     // registration order it swallowed image responses.
@@ -43,7 +43,7 @@ it('resolves image responses to the image handler, not the chat handler', functi
         ->and($record->image_count)->toBe(2);
 });
 
-it('records the cost openrouter reports, with cache reads, cache writes and reasoning', function () {
+it('records the cost openrouter reports, with cache reads, cache writes and reasoning', function (): void {
     Http::fake(['openrouter.ai/*' => Http::response($this->loadMockResponse('openrouter/chat-cache.json'))]);
 
     Http::post('https://openrouter.ai/api/v1/chat/completions', [
@@ -69,7 +69,7 @@ it('records the cost openrouter reports, with cache reads, cache writes and reas
         ->and($record->total_cost_in_cents)->toEqualWithDelta(2.49, 0.000001);
 });
 
-it('adds the upstream provider cost for bring-your-own-key requests', function () {
+it('adds the upstream provider cost for bring-your-own-key requests', function (): void {
     Http::fake(['openrouter.ai/*' => Http::response($this->loadMockResponse('openrouter/chat-byok.json'))]);
 
     Http::post('https://openrouter.ai/api/v1/chat/completions', ['model' => 'openai/gpt-5-mini', 'messages' => []]);
@@ -83,7 +83,7 @@ it('adds the upstream provider cost for bring-your-own-key requests', function (
         ->and($record->reasoning_tokens)->toBe(128);
 });
 
-it('keeps openrouter/auto as the model and the served model as the snapshot', function () {
+it('keeps openrouter/auto as the model and the served model as the snapshot', function (): void {
     Http::fake(['openrouter.ai/*' => Http::response($this->loadMockResponse('openrouter/chat-auto.json'))]);
 
     Http::post('https://openrouter.ai/api/v1/chat/completions', ['model' => 'openrouter/auto', 'messages' => []]);
@@ -99,7 +99,7 @@ it('keeps openrouter/auto as the model and the served model as the snapshot', fu
         ->and($record->tool_call_counts)->toEqual(['web_search' => 1]);
 });
 
-it('records a streamed chat completion with the cost from the last chunk', function () {
+it('records a streamed chat completion with the cost from the last chunk', function (): void {
     $sse = File::get(__DIR__.'/../../responses/openrouter/chat-stream.txt');
 
     Http::fake(['openrouter.ai/*' => Http::response($sse, 200, ['Content-Type' => 'text/event-stream'])]);
@@ -124,7 +124,7 @@ it('records a streamed chat completion with the cost from the last chunk', funct
         ->and($record->total_cost_in_cents)->toEqualWithDelta(0.42, 0.000001);
 });
 
-it('records the image api with its image count and reported cost', function () {
+it('records the image api with its image count and reported cost', function (): void {
     Http::fake(['openrouter.ai/*' => Http::response($this->loadMockResponse('openrouter/images.json'))]);
 
     Http::post('https://openrouter.ai/api/v1/images', [
@@ -143,7 +143,7 @@ it('records the image api with its image count and reported cost', function () {
         ->and($record->response['data'][0]['b64_json'])->toBe('[stripped]');
 });
 
-it('records a video job once, when it finishes, however often it is polled', function () {
+it('records a video job once, when it finishes, however often it is polled', function (): void {
     $job = 'gen-vid-1760000400-Ab3dEf9hIjKlMnOpQrSt';
 
     Http::fake([
@@ -174,7 +174,7 @@ it('records a video job once, when it finishes, however often it is polled', fun
         ->and((float) SpectraDailyStat::query()->sum('total_cost_in_cents'))->toEqualWithDelta(40.0, 0.000001);
 });
 
-it('records a streamed image api call from its completed event', function () {
+it('records a streamed image api call from its completed event', function (): void {
     $sse = File::get(__DIR__.'/../../responses/openrouter/images-stream.txt');
 
     Http::fake(['openrouter.ai/*' => Http::response($sse, 200, ['Content-Type' => 'text/event-stream'])]);
@@ -191,7 +191,7 @@ it('records a streamed image api call from its completed event', function () {
         ->and($record->total_cost_in_cents)->toEqualWithDelta(16.651, 0.000001);
 });
 
-it('records openrouter embeddings with the cost openrouter reports', function () {
+it('records openrouter embeddings with the cost openrouter reports', function (): void {
     Http::fake(['openrouter.ai/*' => Http::response($this->loadMockResponse('openrouter/embeddings.json'))]);
 
     Http::post('https://openrouter.ai/api/v1/embeddings', [
@@ -210,7 +210,7 @@ it('records openrouter embeddings with the cost openrouter reports', function ()
         ->and($record->total_cost_in_cents)->toEqualWithDelta(0.0012, 0.0000001);
 });
 
-it('records openrouter reranks with the cost openrouter reports', function () {
+it('records openrouter reranks with the cost openrouter reports', function (): void {
     Http::fake(['openrouter.ai/*' => Http::response($this->loadMockResponse('openrouter/rerank.json'))]);
 
     Http::post('https://openrouter.ai/api/v1/rerank', [

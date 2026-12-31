@@ -37,7 +37,7 @@ class ScalewayStreaming extends OpenAiCompatibleStreaming
      */
     public function finishReason(array $data): ?string
     {
-        if (in_array($data['type'] ?? null, ['response.completed', 'response.incomplete', 'response.failed'], true)) {
+        if (in_array($data['type'] ?? null, ['response.completed', 'response.incomplete', 'response.failed'], strict: true)) {
             $status = Value::get($data, 'response', 'status');
 
             return is_string($status) ? $status : null;

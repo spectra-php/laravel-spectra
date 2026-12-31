@@ -17,7 +17,7 @@ use Spectra\Support\Value;
  * dataset by name (`dataset`, made when missing), with its reply as the
  * expected output when `reply_is_expected`. Needs the annotateSpectra gate.
  */
-#[Authorize('annotateSpectra')]
+#[Authorize(ability: 'annotateSpectra')]
 class AddDatasetExampleController extends BaseApiController
 {
     /**

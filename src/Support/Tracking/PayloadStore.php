@@ -50,13 +50,13 @@ class PayloadStore
      */
     public function save(SpectraRequest $request, array $attributes): void
     {
-        $bodies = Arr::where(Value::map(Arr::only($attributes, self::ATTRIBUTES)), fn (mixed $body) => filled($body));
+        $bodies = Arr::where(Value::map(Arr::only($attributes, self::ATTRIBUTES)), fn (mixed $body): bool => filled($body));
 
         if ($bodies === []) {
             return;
         }
 
-        $encoded = array_map(fn (mixed $body) => json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $bodies);
+        $encoded = array_map(fn (mixed $body): string => json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $bodies);
 
         SpectraRequestPayload::query()->upsert(
             [[
@@ -83,7 +83,7 @@ class PayloadStore
             return;
         }
 
-        $missing = $requests->filter(fn (SpectraRequest $request) => $request->exists && ! $request->hasLoadedPayload());
+        $missing = $requests->filter(fn (SpectraRequest $request): bool => $request->exists && ! $request->hasLoadedPayload());
 
         if ($missing->isEmpty()) {
             return;

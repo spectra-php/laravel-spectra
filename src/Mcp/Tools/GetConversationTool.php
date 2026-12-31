@@ -13,14 +13,15 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Spectra\Actions\Conversations\GetConversationDetails;
+use Spectra\Data\Responses\ConversationDetailsResponse;
 use Spectra\Support\Value;
 
 /**
  * One conversation: each turn's user message and reply, with the
  * conversation's totals, as the dashboard's transcript shows it.
  */
-#[Name('get-conversation')]
-#[Description('Get one conversation: each turn\'s user message and the model\'s reply, the models used, and the conversation\'s cost and tokens. Long text is cut at max_chars.')]
+#[Name(value: 'get-conversation')]
+#[Description(value: "Get one conversation: each turn's user message and the model's reply, the models used, and the conversation's cost and tokens. Long text is cut at max_chars.")]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetConversationTool extends SpectraTool
@@ -54,12 +55,12 @@ class GetConversationTool extends SpectraTool
         $conversationId = Value::string($request->get('conversation_id'));
         $conversation = $getConversationDetails($conversationId, self::CALL_LIMIT);
 
-        if ($conversation === null) {
+        if (! $conversation instanceof ConversationDetailsResponse) {
             return Response::error("No recorded calls belong to the conversation {$conversationId}.");
         }
 
         if (! $conversation->migrated) {
-            return Response::error('Conversations need Spectra\'s latest migrations. Run `php artisan migrate`.');
+            return Response::error("Conversations need Spectra's latest migrations. Run `php artisan migrate`.");
         }
 
         return Response::structured(Value::map($this->truncate([

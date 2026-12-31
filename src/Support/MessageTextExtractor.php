@@ -137,7 +137,7 @@ class MessageTextExtractor
             $type = is_array($part) ? ($part['type'] ?? null) : null;
             $text = is_array($part) ? ($part['text'] ?? null) : null;
 
-            if (($type === null || in_array($type, self::TEXT_PART_TYPES, true)) && is_string($text) && filled($text)) {
+            if (($type === null || in_array($type, self::TEXT_PART_TYPES, strict: true)) && is_string($text) && filled($text)) {
                 $texts[] = $text;
             }
         }

@@ -80,6 +80,6 @@ class SpeechHandler implements Handler, HasMedia, ReturnsBinaryResponse
 
         $format = Value::get($responseData, '_request_data', 'response_format') ?? 'wav';
 
-        return [app(MediaPersister::class)->store($requestId, 0, $rawBody, is_string($format) ? $format : 'wav')];
+        return [resolve(MediaPersister::class)->store($requestId, 0, $rawBody, is_string($format) ? $format : 'wav')];
     }
 }

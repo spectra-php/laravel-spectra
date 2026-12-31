@@ -48,17 +48,17 @@ class FormatConversationsList
         }
 
         $allCalls = RequestAggregateQuery::make()
-            ->forConversations($conversations->map(fn (SpectraRequest $conversation) => (string) $conversation->conversation_id)->all())
+            ->forConversations($conversations->map(fn (SpectraRequest $conversation): string => (string) $conversation->conversation_id)->all())
             ->groupByColumns('conversation_id', 'provider', 'model', 'trackable_type', 'trackable_id')
             ->selectRaw('MIN(COALESCE(started_at, created_at)) as first_started_at')
             ->get()
-            ->sortBy(fn (SpectraRequest $call) => Value::string($call->first_started_at));
+            ->sortBy(fn (SpectraRequest $call): string => Value::string($call->first_started_at));
 
         $callsByConversation = $allCalls->groupBy('conversation_id');
 
         $metadata = ($this->resolveTrackableMetadata)($allCalls);
 
-        return $conversations->map(function (SpectraRequest $conversation) use ($callsByConversation, $metadata) {
+        return $conversations->map(function (SpectraRequest $conversation) use ($callsByConversation, $metadata): array {
             /** @var Collection<int, SpectraRequest> $calls */
             $calls = $callsByConversation->get((string) $conversation->conversation_id, collect());
 
@@ -72,8 +72,8 @@ class FormatConversationsList
                 'started_at' => $this->format($conversation->first_started_at),
                 'last_activity_at' => $this->format($conversation->last_started_at),
                 'models' => $calls
-                    ->unique(fn (SpectraRequest $call) => "{$call->provider}|{$call->model}")
-                    ->map(fn (SpectraRequest $call) => [
+                    ->unique(fn (SpectraRequest $call): string => "{$call->provider}|{$call->model}")
+                    ->map(fn (SpectraRequest $call): array => [
                         'provider' => $call->provider,
                         'provider_display_name' => $call->provider_display_name,
                         'model' => $call->model,
@@ -95,8 +95,8 @@ class FormatConversationsList
     private function findSoleTrackable(Collection $calls, array $metadata): ?array
     {
         $trackables = $calls
-            ->filter(fn (SpectraRequest $call) => filled($call->trackable_type) && filled($call->trackable_id))
-            ->unique(fn (SpectraRequest $call) => "{$call->trackable_type}:{$call->trackable_id}");
+            ->filter(fn (SpectraRequest $call): bool => filled($call->trackable_type) && filled($call->trackable_id))
+            ->unique(fn (SpectraRequest $call): string => "{$call->trackable_type}:{$call->trackable_id}");
 
         if ($trackables->count() !== 1) {
             return null;

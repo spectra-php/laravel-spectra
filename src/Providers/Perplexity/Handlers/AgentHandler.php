@@ -124,7 +124,7 @@ class AgentHandler implements ExtractsModelFromResponse, Handler, HasFinishReaso
      */
     public function shouldSkipResponse(array $responseData): bool
     {
-        return in_array($responseData['status'] ?? null, self::PENDING_STATUSES, true);
+        return in_array($responseData['status'] ?? null, self::PENDING_STATUSES, strict: true);
     }
 
     /**

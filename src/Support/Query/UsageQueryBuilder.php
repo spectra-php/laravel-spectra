@@ -158,7 +158,7 @@ class UsageQueryBuilder
     public function withTag(string $key, ?string $value = null): self
     {
         if ($value === null) {
-            $this->query->whereHas('tags', function (Builder $query) use ($key) {
+            $this->query->whereHas('tags', function (Builder $query) use ($key): void {
                 $query->where('name', $key)
                     ->orWhere('name', 'like', "{$key}:%");
             });
@@ -304,7 +304,7 @@ class UsageQueryBuilder
             ")
             ->groupBy('provider')
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'provider' => $item->provider,
                 'request_count' => Value::int($item->request_count),
                 'total_tokens' => Value::int($item->tokens_sum),
@@ -332,7 +332,7 @@ class UsageQueryBuilder
             ")
             ->groupBy('provider', 'model')
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'provider' => $item->provider,
                 'model' => $item->model,
                 'request_count' => Value::int($item->request_count),
@@ -361,7 +361,7 @@ class UsageQueryBuilder
             ->groupBy('date')
             ->orderBy('date')
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'date' => $item->date,
                 'request_count' => Value::int($item->request_count),
                 'total_tokens' => Value::int($item->tokens_sum),

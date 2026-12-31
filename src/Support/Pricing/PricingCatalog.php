@@ -40,7 +40,7 @@ class PricingCatalog
      */
     public static function bundledFile(): PricingFile
     {
-        $path = app()->bound(self::BUNDLED_PATH) ? app(self::BUNDLED_PATH) : null;
+        $path = app()->bound(self::BUNDLED_PATH) ? resolve(self::BUNDLED_PATH) : null;
 
         return is_string($path) && $path !== '' ? new PricingFile($path) : PricingFile::bundled();
     }
@@ -111,7 +111,7 @@ class PricingCatalog
         $catalogs = static::bundled();
         $remote ??= RemoteCatalog::fromConfig();
 
-        if ($remote === null || ! static::billsWithRemote($remote)) {
+        if (! $remote instanceof RemoteCatalog || ! static::billsWithRemote($remote)) {
             return $catalogs;
         }
 
@@ -150,7 +150,7 @@ class PricingCatalog
             return true;
         }
 
-        return rescue(fn () => Date::parse($generatedAt)->greaterThanOrEqualTo(Date::parse($bundledAt)), false, report: false);
+        return rescue(fn () => Date::parse($generatedAt)->greaterThanOrEqualTo(Date::parse($bundledAt)), rescue: false, report: false);
     }
 
     /**
@@ -195,11 +195,11 @@ class PricingCatalog
                 ? PricingLookup::fromIndex($cached['index'] ?? null)
                 : null;
 
-            if ($lookup !== null) {
+            if ($lookup instanceof PricingLookup) {
                 return $lookup;
             }
-        } catch (Throwable $e) {
-            static::warnOnce('read', "Spectra: couldn't read the pricing cache ({$e->getMessage()}); building the catalog from the pricing files.");
+        } catch (Throwable $throwable) {
+            static::warnOnce('read', "Spectra: couldn't read the pricing cache ({$throwable->getMessage()}); building the catalog from the pricing files.");
 
             return new PricingLookup(static::active($remote));
         }
@@ -210,8 +210,8 @@ class PricingCatalog
             // The remote part is taken again: a remote copy the cache no longer holds was dropped while the index was built.
             // Plain arrays, not the object: a new Laravel 13 app's cache gives no object back.
             static::cacheStore()->forever(self::CACHE_KEY, ['fingerprint' => static::fingerprint($files, $remote), 'index' => $lookup->index()]);
-        } catch (Throwable $e) {
-            static::warnOnce('write', "Spectra: couldn't write the pricing cache ({$e->getMessage()}); the catalog is built from the pricing files on every request.");
+        } catch (Throwable $throwable) {
+            static::warnOnce('write', "Spectra: couldn't write the pricing cache ({$throwable->getMessage()}); the catalog is built from the pricing files on every request.");
         }
 
         return $lookup;
@@ -227,7 +227,7 @@ class PricingCatalog
      */
     protected static function refreshRemote(?RemoteCatalog $remote): void
     {
-        if ($remote === null || ! $remote->isDue()) {
+        if (! $remote instanceof RemoteCatalog || ! $remote->isDue()) {
             return;
         }
 
@@ -257,7 +257,7 @@ class PricingCatalog
      */
     public static function cacheEnabled(): bool
     {
-        return (bool) config('spectra.costs.catalog.index_cache', true);
+        return (bool) config('spectra.costs.catalog.index_cache', default: true);
     }
 
     /**
@@ -309,7 +309,7 @@ class PricingCatalog
                 continue;
             }
 
-            clearstatcache(true, $path);
+            clearstatcache(clear_realpath_cache: true, filename: $path);
             $versions[] = [$path, @filemtime($path), @filesize($path)];
         }
 
@@ -338,7 +338,7 @@ class PricingCatalog
         ]));
 
         if ($moved !== []) {
-            static::warnOnce('moved', 'Spectra: '.Arr::join(Arr::map($moved, fn (string $key) => "`{$key}`"), ', ', ' and ').' in config/spectra.php '.(count($moved) === 1 ? 'is' : 'are').' no longer read. The pricing settings are in `costs.catalog` since 5.0 (see the upgrade guide).');
+            static::warnOnce('moved', 'Spectra: '.Arr::join(Arr::map($moved, fn (string $key): string => "`{$key}`"), ', ', ' and ').' in config/spectra.php '.(count($moved) === 1 ? 'is' : 'are').' no longer read. The pricing settings are in `costs.catalog` since 5.0 (see the upgrade guide).');
         }
     }
 

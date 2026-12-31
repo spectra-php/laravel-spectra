@@ -25,7 +25,7 @@ function registerTrackedOpenAiSdk(MockHandler $responses): void
 
     (new OpenAiWatcher)->register();
 
-    $client = app(Client::class);
+    $client = resolve(Client::class);
     $transporter = (new ReflectionProperty($client, 'transporter'))->getValue($client);
     $http = (new ReflectionProperty($transporter, 'client'))->getValue($transporter);
 
@@ -37,7 +37,7 @@ function openAiSdkJsonResponse(array $body): Response
     return new Response(200, ['Content-Type' => 'application/json'], json_encode($body, JSON_THROW_ON_ERROR));
 }
 
-it('records a chat completion made through the OpenAI facade once with its model, tokens and cost', function () {
+it('records a chat completion made through the OpenAI facade once with its model, tokens and cost', function (): void {
     $responses = new MockHandler([openAiSdkJsonResponse($this->loadMockResponse('openai/completion.json'))]);
     registerTrackedOpenAiSdk($responses);
 
@@ -60,7 +60,7 @@ it('records a chat completion made through the OpenAI facade once with its model
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.0118, 1e-9);
 });
 
-it('records a streamed chat completion made through the SDK once the stream has been iterated', function () {
+it('records a streamed chat completion made through the SDK once the stream has been iterated', function (): void {
     $body = File::get(__DIR__.'/../../responses/openai/chat_stream_with_usage.sse');
     registerTrackedOpenAiSdk(new MockHandler([new Response(200, ['Content-Type' => 'text/event-stream'], $body)]));
 
@@ -90,7 +90,7 @@ it('records a streamed chat completion made through the SDK once the stream has 
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.135, 1e-9);
 });
 
-it('records SDK calls sent to a custom base URI under openai', function () {
+it('records SDK calls sent to a custom base URI under openai', function (): void {
     config(['openai.base_uri' => 'https://ai-proxy.example.test/v1']);
     $responses = new MockHandler([openAiSdkJsonResponse($this->loadMockResponse('openai/completion.json'))]);
     registerTrackedOpenAiSdk($responses);

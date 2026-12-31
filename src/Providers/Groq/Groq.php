@@ -6,6 +6,7 @@ namespace Spectra\Providers\Groq;
 
 use Spectra\Contracts\ExtractsPricingTierFromRequest;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\Groq\Handlers\ChatHandler;
 use Spectra\Providers\Groq\Handlers\ResponsesHandler;
@@ -42,14 +43,16 @@ class Groq extends Provider implements ExtractsPricingTierFromRequest, ExtractsP
 
     /**
      * Get the handlers for Groq's endpoints.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ChatHandler::class),
-            app(TranscriptionHandler::class),
-            app(SpeechHandler::class),
-            app(ResponsesHandler::class),
+            resolve(ChatHandler::class),
+            resolve(TranscriptionHandler::class),
+            resolve(SpeechHandler::class),
+            resolve(ResponsesHandler::class),
         ];
     }
 

@@ -189,7 +189,7 @@ class FeedPriceMapper
                 continue;
             }
 
-            $kind = is_string($row['kind'] ?? null) && in_array(strtolower($row['kind']), self::KINDS, true) ? strtolower($row['kind']) : null;
+            $kind = is_string($row['kind'] ?? null) && in_array(strtolower($row['kind']), self::KINDS, strict: true) ? strtolower($row['kind']) : null;
 
             $grouped[$id] ??= ['display_name' => $displayName, 'unit' => $unit, 'kind' => $kind, 'model_type' => is_string($row['model_type'] ?? null) ? $row['model_type'] : null, 'rows' => []];
             $grouped[$id]['unit'] ??= $unit;
@@ -303,7 +303,7 @@ class FeedPriceMapper
 
             $index = $this->findRowInEffect($tiers, $row['tier'], $row['above'], $today);
 
-            if ($row['tier'] === PricingTier::Batch->value && ! in_array($row['tier'], Arr::pluck($tiers, 'tier'), true)) {
+            if ($row['tier'] === PricingTier::Batch->value && ! in_array($row['tier'], Arr::pluck($tiers, 'tier'), strict: true)) {
                 $this->modelsWithoutBatch[$id] = true;
 
                 continue;
@@ -397,7 +397,7 @@ class FeedPriceMapper
     {
         $unit = $feedModel['unit'] ?? PricingUnit::Tokens->value;
 
-        if ($feedModel['kind'] !== null && $this->billableKinds !== null && ! in_array($feedModel['kind'], $this->billableKinds, true)) {
+        if ($feedModel['kind'] !== null && $this->billableKinds !== null && ! in_array($feedModel['kind'], $this->billableKinds, strict: true)) {
             $this->skipped[] = "{$id}: new {$feedModel['kind']} model, but no {$this->describeKinds()} handler bills it, not added.";
 
             return null;
@@ -426,7 +426,7 @@ class FeedPriceMapper
             $tiers[$key] = $tierRow;
         }
 
-        if (! in_array(PricingTier::Standard->value, Arr::pluck($tiers, 'tier'), true)) {
+        if (! in_array(PricingTier::Standard->value, Arr::pluck($tiers, 'tier'), strict: true)) {
             $this->skipped[] = "{$id}: new model without a standard price, not added.";
 
             return null;
@@ -468,7 +468,7 @@ class FeedPriceMapper
             'pricing_unit' => $unit,
             'capabilities' => $capabilities,
             'tiers' => $tiers,
-        ], fn (mixed $value) => $value !== null && $value !== []);
+        ], fn (mixed $value): bool => $value !== null && $value !== []);
     }
 
     /**
@@ -479,14 +479,14 @@ class FeedPriceMapper
      */
     protected function findBillableKinds(string $provider): ?array
     {
-        $instance = app(ProviderRegistry::class)->provider($provider);
+        $instance = resolve(ProviderRegistry::class)->provider($provider);
 
         if ($instance === null) {
             return null;
         }
 
         return array_values(collect($instance->handlers())
-            ->map(fn (Handler $handler) => match ($handler->modelType()) {
+            ->map(fn (Handler $handler): string => match ($handler->modelType()) {
                 ModelType::Text, ModelType::Embedding => 'text',
                 ModelType::Image => 'image',
                 ModelType::Tts, ModelType::Stt => 'audio',
@@ -511,11 +511,11 @@ class FeedPriceMapper
     protected function unitNeedsVariants(string $unit): bool
     {
         $sameUnit = collect($this->definitions)
-            ->filter(fn (ModelDefinition $definition) => $definition->toModelArray()['pricing_unit'] === $unit);
+            ->filter(fn (ModelDefinition $definition): bool => $definition->toModelArray()['pricing_unit'] === $unit);
 
         return $unit !== PricingUnit::Tokens->value
             && $sameUnit->isNotEmpty()
-            && $sameUnit->every(fn (ModelDefinition $definition) => $definition->getVariants() !== []);
+            && $sameUnit->every(fn (ModelDefinition $definition): bool => $definition->getVariants() !== []);
     }
 
     /**
@@ -536,9 +536,9 @@ class FeedPriceMapper
         $price = is_numeric($standard['price_per_unit'] ?? null) ? (float) $standard['price_per_unit'] : 0.0;
 
         $catalogPrices = collect($this->definitions)
-            ->filter(fn (ModelDefinition $definition) => $definition->toModelArray()['pricing_unit'] === $unit)
-            ->map(fn (ModelDefinition $definition) => collect($definition->toTiersArray())->firstWhere('tier', PricingTier::Standard->value)['price_per_unit'] ?? null)
-            ->filter(fn (?float $value) => $value !== null && $value > 0);
+            ->filter(fn (ModelDefinition $definition): bool => $definition->toModelArray()['pricing_unit'] === $unit)
+            ->map(fn (ModelDefinition $definition): ?float => collect($definition->toTiersArray())->firstWhere('tier', PricingTier::Standard->value)['price_per_unit'] ?? null)
+            ->filter(fn (?float $value): bool => $value !== null && $value > 0);
 
         if ($price <= 0 || $catalogPrices->isEmpty()) {
             return null;
@@ -598,7 +598,7 @@ class FeedPriceMapper
     protected function recordNewRow(string $id, array $row, array $prices, string $unit): void
     {
         foreach ($prices as $field => $price) {
-            $this->changes[$id][] = new PriceChange($id, $row['tier'], $row['above'], $field, null, $price, $unit);
+            $this->changes[$id][] = new PriceChange($id, $row['tier'], $row['above'], $field, old: null, new: $price, unit: $unit);
         }
     }
 
@@ -628,7 +628,7 @@ class FeedPriceMapper
         }
 
         if ($row['above_input_tokens'] !== null) {
-            $base = $this->findRowInEffect($tiers, (string) $row['tier'], null, $today);
+            $base = $this->findRowInEffect($tiers, (string) $row['tier'], above: null, today: $today);
 
             if ($base !== null && ($input < (float) $tiers[$base]['input_price'] || $output < (float) $tiers[$base]['output_price'])) {
                 return 'is cheaper than the regular prices';
@@ -679,7 +679,7 @@ class FeedPriceMapper
     {
         $isPerUnit = $unit !== PricingUnit::Tokens->value;
 
-        return Arr::where($prices, fn (float $price, string $field) => ($field === 'price_per_unit') === $isPerUnit);
+        return Arr::where($prices, fn (float $price, string $field): bool => ($field === 'price_per_unit') === $isPerUnit);
     }
 
     /**

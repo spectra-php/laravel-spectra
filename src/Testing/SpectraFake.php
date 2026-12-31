@@ -120,9 +120,9 @@ class SpectraFake extends Spectra implements Fake
             $this->recordSuccess($context, $result);
 
             return $result;
-        } catch (\Throwable $e) {
-            $this->recordFailure($context, $e);
-            throw $e;
+        } catch (\Throwable $throwable) {
+            $this->recordFailure($context, $throwable);
+            throw $throwable;
         }
     }
 
@@ -175,10 +175,10 @@ class SpectraFake extends Spectra implements Fake
     {
         try {
             $result = $callback();
-        } catch (\Throwable $e) {
-            $this->spans[] = ['name' => $name, 'kind' => $kind, 'attributes' => $attributes, 'id' => $id, 'result' => null, 'status' => 'error', 'exception' => $e];
+        } catch (\Throwable $throwable) {
+            $this->spans[] = ['name' => $name, 'kind' => $kind, 'attributes' => $attributes, 'id' => $id, 'result' => null, 'status' => 'error', 'exception' => $throwable];
 
-            throw $e;
+            throw $throwable;
         }
 
         $this->spans[] = ['name' => $name, 'kind' => $kind, 'attributes' => $attributes, 'id' => $id, 'result' => $result, 'status' => 'ok', 'exception' => null];
@@ -204,7 +204,7 @@ class SpectraFake extends Spectra implements Fake
     {
         $matching = Arr::where(
             $this->spans,
-            fn (array $span) => $span['name'] === $name && ($callback === null || $callback($span)),
+            fn (array $span): bool => $span['name'] === $name && ($callback === null || $callback($span)),
         );
 
         Assert::assertNotEmpty($matching, "Expected a span named [{$name}] to be recorded, but none matched.");
@@ -218,7 +218,7 @@ class SpectraFake extends Spectra implements Fake
     {
         $matching = Arr::where(
             $this->spans,
-            fn (array $span) => $span['kind'] === 'tool' && $span['name'] === $name && ($callback === null || $callback($span['attributes'], $span)),
+            fn (array $span): bool => $span['kind'] === 'tool' && $span['name'] === $name && ($callback === null || $callback($span['attributes'], $span)),
         );
 
         Assert::assertNotEmpty($matching, "Expected the tool [{$name}] to be called, but it was not.");
@@ -244,7 +244,7 @@ class SpectraFake extends Spectra implements Fake
             $traceId = $this->currentTraceId() ?? 'fake-trace';
         }
 
-        $attributes = app(ScoreRecorder::class)->attributes(
+        $attributes = resolve(ScoreRecorder::class)->attributes(
             $name, $value, $request, $traceId, $conversationId, $comment, $source, $author, $metadata,
         );
 
@@ -275,7 +275,7 @@ class SpectraFake extends Spectra implements Fake
     {
         $matching = Arr::where(
             $this->scores,
-            fn (array $score) => $score['name'] === $name && ($callback === null || $callback($score)),
+            fn (array $score): bool => $score['name'] === $name && ($callback === null || $callback($score)),
         );
 
         Assert::assertNotEmpty($matching, "Expected a score named [{$name}] to be recorded, but none matched.");
@@ -286,7 +286,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function assertNotScored(?string $name = null): void
     {
-        $matching = Arr::where($this->scores, fn (array $score) => $name === null || $score['name'] === $name);
+        $matching = Arr::where($this->scores, fn (array $score): bool => $name === null || $score['name'] === $name);
 
         Assert::assertEmpty($matching, $name === null ? 'Expected no scores to be recorded.' : "Expected no score named [{$name}] to be recorded.");
     }
@@ -297,7 +297,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function queueForReview(string $queue, ?string $traceId = null): bool
     {
-        app(AnnotationQueues::class)->find($queue);
+        resolve(AnnotationQueues::class)->find($queue);
         $traceId ??= $this->currentTraceId() ?? 'fake-trace';
 
         $this->reviewQueue[] = ['queue' => $queue, 'trace_id' => $traceId];
@@ -310,7 +310,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function dashboard(): FakeDashboards
     {
-        return $this->dashboards ??= app(FakeDashboards::class);
+        return $this->dashboards ??= resolve(FakeDashboards::class);
     }
 
     /**
@@ -318,7 +318,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function assertDashboardCreated(?string $name = null): void
     {
-        $matching = $this->dashboard()->list()->filter(fn ($dashboard) => $name === null || $dashboard->name === $name);
+        $matching = $this->dashboard()->list()->filter(fn ($dashboard): bool => $name === null || $dashboard->name === $name);
 
         Assert::assertNotEmpty($matching, $name === null ? 'Expected a dashboard to be created, but none was.' : "Expected a dashboard named [{$name}] to be created, but none was.");
     }
@@ -330,7 +330,7 @@ class SpectraFake extends Spectra implements Fake
     {
         $deleted = $this->dashboard()->deleted;
 
-        Assert::assertTrue($id === null ? $deleted !== [] : in_array($id, $deleted, true), $id === null ? 'Expected a dashboard to be deleted, but none was.' : "Expected the dashboard [{$id}] to be deleted, but it wasn't.");
+        Assert::assertTrue($id === null ? $deleted !== [] : in_array($id, $deleted, strict: true), $id === null ? 'Expected a dashboard to be deleted, but none was.' : "Expected the dashboard [{$id}] to be deleted, but it wasn't.");
     }
 
     /**
@@ -338,7 +338,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function assertQueuedForReview(string $queue, ?string $traceId = null): void
     {
-        $matching = Arr::where($this->reviewQueue, fn (array $item) => $item['queue'] === $queue && ($traceId === null || $item['trace_id'] === $traceId));
+        $matching = Arr::where($this->reviewQueue, fn (array $item): bool => $item['queue'] === $queue && ($traceId === null || $item['trace_id'] === $traceId));
 
         Assert::assertNotEmpty($matching, "Expected a trace to be queued for review in [{$queue}], but none was.");
     }
@@ -353,7 +353,7 @@ class SpectraFake extends Spectra implements Fake
         mixed $response,
         TokenMetrics|array $usage = []
     ): SpectraRequest {
-        $result = app(ResponseProcessor::class)->processResponse($context, $response);
+        $result = resolve(ResponseProcessor::class)->processResponse($context, $response);
 
         if ($result !== null) {
             [$processedResponse, $processedUsage] = $result;
@@ -413,7 +413,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function getSuccessful(): array
     {
-        return Arr::where($this->recorded, fn ($record) => $record['type'] === 'success');
+        return Arr::where($this->recorded, fn ($record): bool => $record['type'] === 'success');
     }
 
     /**
@@ -423,7 +423,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function getFailed(): array
     {
-        return Arr::where($this->recorded, fn ($record) => $record['type'] === 'failure');
+        return Arr::where($this->recorded, fn ($record): bool => $record['type'] === 'failure');
     }
 
     /**
@@ -458,7 +458,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function assertProviderUsed(string $provider): void
     {
-        $this->assertTracked(fn ($record) => $record['context']->provider === $provider);
+        $this->assertTracked(fn ($record): bool => $record['context']->provider === $provider);
     }
 
     /**
@@ -466,7 +466,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function assertModelUsed(string $model): void
     {
-        $this->assertTracked(fn ($record) => $record['context']->model === $model);
+        $this->assertTracked(fn ($record): bool => $record['context']->model === $model);
     }
 
     /**
@@ -476,15 +476,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function assertTrackedWithTags(array $tags): void
     {
-        $this->assertTracked(function ($record) use ($tags) {
-            foreach ($tags as $key => $value) {
-                if (! isset($record['context']->tags[$key]) || $record['context']->tags[$key] !== $value) {
-                    return false;
-                }
-            }
-
-            return true;
-        });
+        $this->assertTracked(fn ($record): bool => array_all($tags, fn ($value, $key): bool => isset($record['context']->tags[$key]) && $record['context']->tags[$key] === $value));
     }
 
     /**
@@ -494,15 +486,7 @@ class SpectraFake extends Spectra implements Fake
      */
     public function assertTrackedWithMetadata(array $metadata): void
     {
-        $this->assertTracked(function ($record) use ($metadata) {
-            foreach ($metadata as $key => $value) {
-                if (! array_key_exists($key, $record['context']->metadata) || $record['context']->metadata[$key] !== $value) {
-                    return false;
-                }
-            }
-
-            return true;
-        });
+        $this->assertTracked(fn ($record): bool => array_all($metadata, fn ($value, $key): bool => array_key_exists($key, $record['context']->metadata) && $record['context']->metadata[$key] === $value));
     }
 
     /**
@@ -544,7 +528,7 @@ class SpectraFake extends Spectra implements Fake
     public function assertTotalTokens(int $expectedTokens): void
     {
         $actualTokens = collect($this->recorded)
-            ->sum(fn ($record) => $record['context']->promptTokens + $record['context']->completionTokens);
+            ->sum(fn ($record): int => $record['context']->promptTokens + $record['context']->completionTokens);
 
         Assert::assertEquals(
             $expectedTokens,

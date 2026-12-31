@@ -7,18 +7,18 @@ namespace Workbench\App\Pricing\Feeds;
 /**
  * One price that differs between a price feed and the catalog, in cents.
  */
-final class PriceChange
+final readonly class PriceChange
 {
     /**
      * Create a new price change for one model, tier and price field.
      */
     public function __construct(
-        public readonly string $model,
-        public readonly string $tier,
-        public readonly ?int $aboveInputTokens,
-        public readonly string $field,
-        public readonly ?float $old,
-        public readonly float $new,
-        public readonly string $unit,
+        public string $model,
+        public string $tier,
+        public ?int $aboveInputTokens,
+        public string $field,
+        public ?float $old,
+        public float $new,
+        public string $unit,
     ) {}
 }

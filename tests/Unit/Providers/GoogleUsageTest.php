@@ -8,7 +8,7 @@ use Spectra\Providers\Google\GeminiUsage;
  * How Gemini usage is read: service tier spellings, search and maps
  * grounding, and a streamed JSON array folded into one response.
  */
-it('maps every documented service tier spelling', function (mixed $value, ?string $tier) {
+it('maps every documented service tier spelling', function (mixed $value, ?string $tier): void {
     expect(GeminiUsage::pricingTier($value))->toBe($tier);
 })->with([
     ['FLEX', 'flex'],
@@ -18,7 +18,7 @@ it('maps every documented service tier spelling', function (mixed $value, ?strin
     [null, null],
 ]);
 
-it('counts search queries and maps grounding', function () {
+it('counts search queries and maps grounding', function (): void {
     $calls = GeminiUsage::groundingCalls(['candidates' => [[
         'groundingMetadata' => [
             'webSearchQueries' => ['a', 'b', 'c'],
@@ -30,7 +30,7 @@ it('counts search queries and maps grounding', function () {
         ->and(GeminiUsage::groundingCalls(['candidates' => [['content' => ['parts' => []]]]]))->toBe([]);
 });
 
-it('folds a streamed JSON array into one response', function () {
+it('folds a streamed JSON array into one response', function (): void {
     $merged = GeminiUsage::mergeChunks([
         ['candidates' => [['content' => ['parts' => [['text' => 'Plan first.', 'thought' => true]], 'role' => 'model']]], 'modelVersion' => 'gemini-3.8-flash'],
         ['candidates' => [['content' => ['parts' => [['text' => 'Hel']], 'role' => 'model']]], 'usageMetadata' => ['promptTokenCount' => 5]],

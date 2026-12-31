@@ -133,7 +133,7 @@ class CostCalculator
         ?int $promptTokens = null,
         ?CarbonInterface $at = null,
     ): ?array {
-        $lookup = app(PricingLookup::class);
+        $lookup = resolve(PricingLookup::class);
         $pricing = $lookup->get($provider, $model, $pricingTier, $promptTokens, $at);
 
         if ($pricing === null) {
@@ -160,7 +160,7 @@ class CostCalculator
      */
     public function hasPricing(string $provider, string $model, string|PricingTier|null $pricingTier = null): bool
     {
-        return app(PricingLookup::class)->has($provider, $model, $pricingTier);
+        return resolve(PricingLookup::class)->has($provider, $model, $pricingTier);
     }
 
     /**
@@ -348,7 +348,7 @@ class CostCalculator
      */
     public function getPricingUnit(string $provider, string $model): string
     {
-        return app(PricingLookup::class)->getUnit($provider, $model) ?? PricingUnit::Tokens->value;
+        return resolve(PricingLookup::class)->getUnit($provider, $model) ?? PricingUnit::Tokens->value;
     }
 
     /**
@@ -397,7 +397,7 @@ class CostCalculator
      */
     protected function perUnit(string $provider, string $model, float $quantity, string|PricingTier|null $pricingTier, ?CarbonInterface $at): array
     {
-        $pricing = $this->getPricing($provider, $model, $pricingTier ?? $this->getDefaultTier($provider), null, $at);
+        $pricing = $this->getPricing($provider, $model, $pricingTier ?? $this->getDefaultTier($provider), at: $at);
 
         if ($pricing === null || $pricing['price_per_unit'] === null) {
             return ['total_cost_in_cents' => 0.0];
@@ -411,6 +411,6 @@ class CostCalculator
      */
     protected function getDefaultTier(string $provider): PricingTier|string
     {
-        return app(PricingLookup::class)->defaultTier($provider);
+        return resolve(PricingLookup::class)->defaultTier($provider);
     }
 }

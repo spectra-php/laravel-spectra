@@ -18,22 +18,22 @@ use Spectra\Models\SpectraRequest;
  */
 function scoresFor(string $controller, array $parameters): array
 {
-    return collect(app()->call([app($controller), '__invoke'], $parameters)->toArray()['scores'])
+    return collect(app()->call([resolve($controller), '__invoke'], $parameters)->toArray()['scores'])
         ->map(fn ($score) => is_array($score) ? $score : $score->toArray())
         ->all();
 }
 
 function scoreSummary(array $query = []): array
 {
-    $scores = app()->call([app(ScoresController::class), '__invoke'], ['request' => new Request(['period' => 'all', ...$query])])->toArray()['scores'];
+    $scores = app()->call([resolve(ScoresController::class), '__invoke'], ['request' => new Request(['period' => 'all', ...$query])])->toArray()['scores'];
 
     return collect($scores)->map(fn ($score) => is_array($score) ? $score : $score->toArray())->all();
 }
 
-it('lists a call\'s scores on the request screen', function () {
+it("lists a call's scores on the request screen", function (): void {
     $call = SpectraRequest::factory()->create(['trace_id' => 'trace-a']);
-    Spectra::score('helpful', true, request: $call->id, comment: 'Great');
-    Spectra::score('helpful', false, traceId: 'trace-other');
+    Spectra::score('helpful', value: true, request: $call->id, comment: 'Great');
+    Spectra::score('helpful', value: false, traceId: 'trace-other');
 
     $scores = scoresFor(ShowRequestController::class, ['id' => $call->id]);
 
@@ -41,30 +41,30 @@ it('lists a call\'s scores on the request screen', function () {
         ->and($scores[0])->toMatchArray(['name' => 'helpful', 'type' => 'boolean', 'value' => true, 'comment' => 'Great', 'source' => 'api', 'request_id' => $call->id]);
 });
 
-it('lists a trace\'s scores with those given to its calls', function () {
+it("lists a trace's scores with those given to its calls", function (): void {
     $call = SpectraRequest::factory()->create(['trace_id' => 'trace-a', 'status_code' => 200]);
     Spectra::score('accuracy', 0.75, request: $call->id);
-    Spectra::score('helpful', true, traceId: 'trace-a');
-    Spectra::score('helpful', true, traceId: 'trace-b');
+    Spectra::score('helpful', value: true, traceId: 'trace-a');
+    Spectra::score('helpful', value: true, traceId: 'trace-b');
 
     $scores = scoresFor(ShowTraceController::class, ['traceId' => 'trace-a']);
 
     expect(collect($scores)->pluck('name')->sort()->values()->all())->toBe(['accuracy', 'helpful']);
 });
 
-it('lists a conversation\'s scores with those given to its calls and traces', function () {
+it("lists a conversation's scores with those given to its calls and traces", function (): void {
     $call = SpectraRequest::factory()->create(['conversation_id' => 'chat-1', 'trace_id' => 'trace-a', 'status_code' => 200]);
     Spectra::score('sentiment', 'positive', conversationId: 'chat-1');
-    Spectra::score('helpful', true, traceId: 'trace-a');
+    Spectra::score('helpful', value: true, traceId: 'trace-a');
     Spectra::score('accuracy', 0.5, request: $call->id);
-    Spectra::score('helpful', false, conversationId: 'chat-2');
+    Spectra::score('helpful', value: false, conversationId: 'chat-2');
 
     $scores = scoresFor(ShowConversationController::class, ['conversationId' => 'chat-1']);
 
     expect(collect($scores)->pluck('name')->sort()->values()->all())->toBe(['accuracy', 'helpful', 'sentiment']);
 });
 
-it('sums each score name for the overview: averages, the share of yes and the top labels', function () {
+it('sums each score name for the overview: averages, the share of yes and the top labels', function (): void {
     foreach ([true, true, true, false] as $helpful) {
         Spectra::score('helpful', $helpful, traceId: 't');
     }
@@ -81,7 +81,7 @@ it('sums each score name for the overview: averages, the share of yes and the to
         ->and($summary['sentiment']['labels'])->toBe([['label' => 'positive', 'count' => 2], ['label' => 'negative', 'count' => 1]]);
 });
 
-it('shows no scores before the scores migration runs', function () {
+it('shows no scores before the scores migration runs', function (): void {
     $call = SpectraRequest::factory()->create(['trace_id' => 'trace-a']);
     Schema::connection(config('spectra.storage.connection'))->drop('spectra_scores');
 

@@ -26,9 +26,6 @@ class SpanExporter
 
     protected string $serviceVersion;
 
-    /** @var array<string, scalar|null> */
-    protected array $resourceAttributes = [];
-
     protected SpanBuilder $spanBuilder;
 
     /**
@@ -39,12 +36,11 @@ class SpanExporter
     public function __construct(
         ?string $serviceName = null,
         ?string $serviceVersion = null,
-        array $resourceAttributes = [],
+        protected array $resourceAttributes = [],
         ?SpanBuilder $spanBuilder = null
     ) {
         $this->serviceName = $serviceName ?? Value::string(config('app.name', 'laravel-app'));
         $this->serviceVersion = $serviceVersion ?? Value::string(config('spectra.integrations.opentelemetry.service_version', '1.0.0'));
-        $this->resourceAttributes = $resourceAttributes;
         $this->spanBuilder = $spanBuilder ?? new DefaultSpanBuilder;
     }
 

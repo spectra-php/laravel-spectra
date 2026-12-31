@@ -7,6 +7,7 @@ namespace Spectra\Providers\Anthropic;
 use Spectra\Contracts\ExtractsCostMultiplier;
 use Spectra\Contracts\ExtractsPricingTierFromRequest;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\Anthropic\Handlers\MessageHandler;
 use Spectra\Providers\Provider;
@@ -42,11 +43,13 @@ class Anthropic extends Provider implements ExtractsCostMultiplier, ExtractsPric
 
     /**
      * Get the handlers for Anthropic's endpoints.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(MessageHandler::class),
+            resolve(MessageHandler::class),
         ];
     }
 

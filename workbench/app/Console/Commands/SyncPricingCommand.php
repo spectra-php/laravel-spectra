@@ -32,8 +32,8 @@ use Workbench\App\Pricing\SyncPricingFile;
  * prices are kept by hand. OpenRouter is not in the catalog at all: it
  * reports each request's cost in the response, and Spectra records that.
  */
-#[Description('Write the prices that differ from LiteLLM\'s cost map to the pricing catalog')]
-#[Signature('spectra:pricing-sync
+#[Description(description: "Write the prices that differ from LiteLLM's cost map to the pricing catalog")]
+#[Signature(signature: 'spectra:pricing-sync
                             {provider?* : Providers to sync (default: every provider the feed covers)}
                             {--dry-run : Show the changes without writing the file}
                             {--declined= : The file of declined feed changes (default: resources/pricing/declined.json)}
@@ -49,8 +49,8 @@ class SyncPricingCommand extends Command
 
         try {
             $file->read();
-        } catch (RuntimeException $e) {
-            $this->components->error("{$e->getMessage()} Fix or delete it, then run the command again.");
+        } catch (RuntimeException $runtimeException) {
+            $this->components->error("{$runtimeException->getMessage()} Fix or delete it, then run the command again.");
 
             return self::FAILURE;
         }
@@ -65,8 +65,8 @@ class SyncPricingCommand extends Command
 
         try {
             $result = $syncPricingFile($providers, dryRun: $this->option('dry-run') === true, decline: $this->option('decline') === true, declinedPath: $declinedPath);
-        } catch (RuntimeException $e) {
-            $this->components->error($e->getMessage());
+        } catch (RuntimeException $runtimeException) {
+            $this->components->error($runtimeException->getMessage());
             $this->components->error('Nothing was written.');
 
             return self::FAILURE;
@@ -125,11 +125,11 @@ class SyncPricingCommand extends Command
      */
     protected function providersToSync(): ?array
     {
-        $covered = array_keys(Arr::where(PricingCatalog::bundled(), fn (ProviderPricing $pricing, string $provider) => LiteLlmFeed::covers($provider)));
+        $covered = array_keys(Arr::where(PricingCatalog::bundled(), fn (ProviderPricing $pricing, string $provider): bool => LiteLlmFeed::covers($provider)));
         $requested = array_values(collect($this->argument('provider'))->filter()->all());
 
         foreach ($requested as $provider) {
-            if (! in_array($provider, $covered, true)) {
+            if (! in_array($provider, $covered, strict: true)) {
                 $this->components->error("The price feed doesn't cover '{$provider}'. It covers: ".implode(', ', $covered).'.');
 
                 return null;
@@ -165,8 +165,8 @@ class SyncPricingCommand extends Command
         if ($result->changes !== []) {
             $this->table(
                 ['Model', 'Tier', 'Price', 'Ours', 'Feed'],
-                collect($result->changes)->map(fn (PriceChange $change) => [
-                    $change->model.(in_array($change->model, $result->newModels, true) ? ' <fg=green>(new)</>' : ''),
+                collect($result->changes)->map(fn (PriceChange $change): array => [
+                    $change->model.(in_array($change->model, $result->newModels, strict: true) ? ' <fg=green>(new)</>' : ''),
                     $change->tier.($change->aboveInputTokens !== null ? ' > '.number_format($change->aboveInputTokens) : ''),
                     $mapper->label($change->field),
                     $this->money($change->old, $change),

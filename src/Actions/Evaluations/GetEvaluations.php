@@ -26,10 +26,10 @@ class GetEvaluations
         return SpectraEvalRun::query()->latest('started_at')->groupLimit(self::RUNS, 'evaluation')->get()
             ->sortByDesc('started_at')
             ->groupBy('evaluation')
-            ->map(fn ($runs, string $name) => [
+            ->map(fn ($runs, string $name): array => [
                 'name' => $name,
                 'dataset' => (string) $runs->first()?->dataset,
-                'runs' => $runs->map(fn (SpectraEvalRun $run) => self::run($run))->values()->all(),
+                'runs' => $runs->map(fn (SpectraEvalRun $run): array => self::run($run))->values()->all(),
             ])
             ->values()
             ->all();
@@ -63,6 +63,6 @@ class GetEvaluations
     {
         $run = new SpectraEvalRun;
 
-        return rescue(fn () => Schema::connection($run->getConnectionName())->hasTable($run->getTable()), false, report: false);
+        return rescue(fn () => Schema::connection($run->getConnectionName())->hasTable($run->getTable()), rescue: false, report: false);
     }
 }

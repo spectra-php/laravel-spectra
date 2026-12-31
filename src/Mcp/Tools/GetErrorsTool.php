@@ -19,8 +19,8 @@ use Spectra\Support\Value;
  * The period's failed AI calls, grouped by what went wrong, as the
  * dashboard's errors screen shows them.
  */
-#[Name('get-errors')]
-#[Description('Get the failed AI calls of a period, grouped by what went wrong: each group\'s error, how often it happened, and the calls to look at. Use get-request on one of them for the details.')]
+#[Name(value: 'get-errors')]
+#[Description(value: "Get the failed AI calls of a period, grouped by what went wrong: each group's error, how often it happened, and the calls to look at. Use get-request on one of them for the details.")]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetErrorsTool extends SpectraTool

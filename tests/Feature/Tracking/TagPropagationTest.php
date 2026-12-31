@@ -33,7 +33,7 @@ function tagsOfLatestRequest(): array
     return SpectraRequest::with('tags')->latest('created_at')->firstOrFail()->tags->pluck('name')->sort()->values()->all();
 }
 
-it('gives a queued job the tags around its dispatch', function () {
+it('gives a queued job the tags around its dispatch', function (): void {
     Spectra::addGlobalTags(['web']);
 
     $payload = Spectra::withTags(['chat-reply'], fn () => Context::dehydrate());
@@ -44,7 +44,7 @@ it('gives a queued job the tags around its dispatch', function () {
         ->and(runAsQueuedJob($outside, fn () => Spectra::startRequest('falai', 'kling')->tags))->toBe(['web']);
 });
 
-it('keeps the inherited tags down a chain of jobs', function () {
+it('keeps the inherited tags down a chain of jobs', function (): void {
     $first = Spectra::withTags(['chat-reply'], fn () => Context::dehydrate());
 
     // The job re-dispatches itself, outside any withTags() of its own.
@@ -53,8 +53,8 @@ it('keeps the inherited tags down a chain of jobs', function () {
     expect(runAsQueuedJob($second, fn () => Spectra::startRequest('falai', 'kling')->tags))->toBe(['chat-reply']);
 });
 
-it('does not give jobs the tags when tag propagation is off', function () {
-    config()->set('spectra.tracking.propagate_tags', false);
+it('does not give jobs the tags when tag propagation is off', function (): void {
+    config()->set('spectra.tracking.propagate_tags', value: false);
     TraceContext::addTags(['upstream']);
 
     $payload = Spectra::withTags(['chat-reply'], fn () => Context::dehydrate());
@@ -62,7 +62,7 @@ it('does not give jobs the tags when tag propagation is off', function () {
     expect(runAsQueuedJob($payload, fn () => Spectra::startRequest('falai', 'kling')->tags))->toBe([]);
 });
 
-it('forgets inherited tags with clearGlobals()', function () {
+it('forgets inherited tags with clearGlobals()', function (): void {
     TraceContext::addTags(['upstream']);
 
     Spectra::clearGlobals();
@@ -70,7 +70,7 @@ it('forgets inherited tags with clearGlobals()', function () {
     expect(Spectra::startRequest('openai', 'gpt-4o')->tags)->toBe([]);
 });
 
-it('builds a baggage header with the trace and the current tags', function () {
+it('builds a baggage header with the trace and the current tags', function (): void {
     Spectra::withTraceId('0b8f1c2e-5d4a-4c3b-9e7f-112233445566');
     Spectra::addGlobalTags(['web']);
 
@@ -79,13 +79,13 @@ it('builds a baggage header with the trace and the current tags', function () {
     expect($headers)->toBe(['baggage' => 'spectra.trace_id=0b8f1c2e-5d4a-4c3b-9e7f-112233445566,spectra.tags=web%2Cchat%20reply%2Ca%2Cb']);
 });
 
-it('sends no header when there is no trace and no tag', function () {
-    config()->set('spectra.tracking.trace_per_request', false);
+it('sends no header when there is no trace and no tag', function (): void {
+    config()->set('spectra.tracking.trace_per_request', value: false);
 
     expect(Spectra::propagationHeaders())->toBe([]);
 });
 
-it('continues the caller trace and tags in a route with the spectra.trace middleware', function () {
+it('continues the caller trace and tags in a route with the spectra.trace middleware', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
     Route::post('/internal/tool', function () {
         Spectra::withTags(['tool'], fn () => Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o']));
@@ -110,7 +110,7 @@ it('continues the caller trace and tags in a route with the spectra.trace middle
         ->and($context->tags)->toBe(['chat-reply', 'guardrails']);
 });
 
-it('round-trips propagationHeaders() through the middleware', function () {
+it('round-trips propagationHeaders() through the middleware', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
     Route::post('/internal/tool', fn () => Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4o'])->json())
         ->middleware('spectra.trace');
@@ -129,7 +129,7 @@ it('round-trips propagationHeaders() through the middleware', function () {
         ->and(tagsOfLatestRequest())->toBe(['chat-reply']);
 });
 
-it('ignores a baggage trace id that is not a UUID, and tags that are blank or too long', function () {
+it('ignores a baggage trace id that is not a UUID, and tags that are blank or too long', function (): void {
     Route::post('/internal/tool', fn () => response()->json(['trace' => Spectra::currentTraceId(), 'tags' => Spectra::currentTags()]))
         ->middleware('spectra.trace');
 
@@ -140,7 +140,7 @@ it('ignores a baggage trace id that is not a UUID, and tags that are blank or to
         ->and($response->json('tags'))->toBe(['ok']);
 });
 
-it('ignores baggage on routes without the middleware', function () {
+it('ignores baggage on routes without the middleware', function (): void {
     Route::post('/public', fn () => response()->json(['trace' => Spectra::currentTraceId(), 'tags' => Spectra::currentTags()]));
 
     $response = $this->withHeaders(['baggage' => 'spectra.trace_id=4bf92f35-77b3-4da6-a3ce-929d0e0e4736,spectra.tags=injected'])

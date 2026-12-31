@@ -93,7 +93,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
 
         foreach ($this->imageUrls($responseData) as $index => $url) {
@@ -127,7 +127,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
     protected function imageUrls(array $data): array
     {
         return collect($this->outputUrls($data))
-            ->reject(fn (string $url): bool => in_array($this->fileKind($url), ['video', 'audio'], true))
+            ->reject(fn (string $url): bool => in_array($this->fileKind($url), ['video', 'audio'], strict: true))
             ->values()
             ->all();
     }

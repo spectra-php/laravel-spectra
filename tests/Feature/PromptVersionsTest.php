@@ -24,14 +24,14 @@ use Spectra\Models\SpectraRequest;
  */
 function trackPromptCall(array $options = [], int $status = 200): void
 {
-    Spectra::track('openai', 'gpt-4o', function ($context) use ($status) {
+    Spectra::track('openai', 'gpt-4o', function ($context) use ($status): array {
         $context->httpStatus = $status;
 
         return ['choices' => [['message' => ['content' => 'Hi']]], 'usage' => ['prompt_tokens' => 100, 'completion_tokens' => 20]];
     }, $options);
 }
 
-it('tags only the calls made inside withPrompt()', function () {
+it('tags only the calls made inside withPrompt()', function (): void {
     Spectra::withPrompt('support-answer', 'v3', fn () => trackPromptCall());
 
     trackPromptCall();
@@ -43,15 +43,15 @@ it('tags only the calls made inside withPrompt()', function () {
         ]);
 });
 
-it('takes the version from the track() options over withPrompt()', function () {
+it('takes the version from the track() options over withPrompt()', function (): void {
     Spectra::withPrompt('support-answer', 'v3', fn () => trackPromptCall(['prompt_version' => 'v4-beta']));
 
     expect(SpectraRequest::query()->sole(['prompt_name', 'prompt_version'])->only(['prompt_name', 'prompt_version']))
         ->toBe(['prompt_name' => 'support-answer', 'prompt_version' => 'v4-beta']);
 });
 
-it('tags a call from usingPrompt() on its context', function () {
-    Spectra::track('openai', 'gpt-4o', function ($context) {
+it('tags a call from usingPrompt() on its context', function (): void {
+    Spectra::track('openai', 'gpt-4o', function ($context): array {
         $context->usingPrompt('summarize', '2026-11');
 
         return ['choices' => [['message' => ['content' => 'Hi']]]];
@@ -61,18 +61,18 @@ it('tags a call from usingPrompt() on its context', function () {
         ->toBe(['prompt_name' => 'summarize', 'prompt_version' => '2026-11']);
 });
 
-it('compares versions on calls, errors, tokens and scores', function () {
-    Spectra::withPrompt('support-answer', 'v3', function () {
+it('compares versions on calls, errors, tokens and scores', function (): void {
+    Spectra::withPrompt('support-answer', 'v3', function (): void {
         trackPromptCall();
         trackPromptCall();
         trackPromptCall(status: 500);
-        Spectra::score('helpful', true);
+        Spectra::score('helpful', value: true);
     });
     // The next version runs in its own request, so its own trace.
     Spectra::newTrace();
     Spectra::withPrompt('support-answer', 'v4', fn () => trackPromptCall());
 
-    $versions = collect(app()->call([app(PromptsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray()['versions'])
+    $versions = collect(app()->call([resolve(PromptsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray()['versions'])
         ->keyBy('prompt_version');
 
     expect($versions['v3'])->toMatchArray([
@@ -86,23 +86,23 @@ it('compares versions on calls, errors, tokens and scores', function () {
         ->and($versions['v4']['scores'])->toBe([]);
 });
 
-it('filters the requests list by prompt and version', function () {
+it('filters the requests list by prompt and version', function (): void {
     Spectra::withPrompt('support-answer', 'v3', fn () => trackPromptCall());
     Spectra::withPrompt('support-answer', 'v4', fn () => trackPromptCall());
 
-    $list = app()->call([app(RequestsController::class), '__invoke'], ['request' => new Request(['period' => 'all', 'prompt_name' => 'support-answer', 'prompt_version' => 'v4'])]);
+    $list = app()->call([resolve(RequestsController::class), '__invoke'], ['request' => new Request(['period' => 'all', 'prompt_name' => 'support-answer', 'prompt_version' => 'v4'])]);
 
     expect(Arr::pluck($list->toArray()['data'], 'id'))->toBe([SpectraRequest::query()->where('prompt_version', 'v4')->sole()->id]);
 });
 
-it('saves calls without the prompt columns, keeping the trace columns, until the migration runs', function () {
-    Schema::table('spectra_requests', function ($table) {
+it('saves calls without the prompt columns, keeping the trace columns, until the migration runs', function (): void {
+    Schema::table('spectra_requests', function ($table): void {
         $table->dropIndex('spectra_requests_prompt_index');
         $table->dropColumn(['prompt_name', 'prompt_version']);
     });
     Log::spy();
 
-    Spectra::withPrompt('support-answer', 'v3', function () {
+    Spectra::withPrompt('support-answer', 'v3', function (): void {
         trackPromptCall();
         trackPromptCall();
     });
@@ -112,8 +112,8 @@ it('saves calls without the prompt columns, keeping the trace columns, until the
     Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message) => Str::contains($message, 'prompt_name, prompt_version'));
 });
 
-it('lists no versions and says the migration is missing until it runs', function () {
-    Schema::table('spectra_requests', function ($table) {
+it('lists no versions and says the migration is missing until it runs', function (): void {
+    Schema::table('spectra_requests', function ($table): void {
         $table->dropIndex('spectra_requests_prompt_index');
         $table->dropColumn(['prompt_name', 'prompt_version']);
     });
@@ -124,7 +124,7 @@ it('lists no versions and says the migration is missing until it runs', function
     trackPromptCall();
     trackPromptCall();
 
-    $response = app()->call([app(PromptsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
+    $response = app()->call([resolve(PromptsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
 
     expect($response['migrated'])->toBeFalse()
         ->and($response['versions'])->toBeEmpty();

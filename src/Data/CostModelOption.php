@@ -31,7 +31,7 @@ readonly class CostModelOption extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): CostModelOption => new self(
             model: $item->model,
             provider: $item->provider,
             cost: Value::float($item->cost),

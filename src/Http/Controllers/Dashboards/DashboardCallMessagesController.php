@@ -12,6 +12,7 @@ use Spectra\Data\Responses\DashboardCallMessagesResponse;
 use Spectra\Enums\DashboardSection;
 use Spectra\Models\SpectraDashboard;
 use Spectra\Support\Dashboards\DashboardAccess;
+use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\Dashboards\DashboardViewer;
 
 /**
@@ -28,17 +29,17 @@ class DashboardCallMessagesController
     {
         abort_unless(DashboardAccess::enabled(), 404);
 
-        $dashboard = SpectraDashboard::query()->where('is_active', true)->findOrFail($id);
+        $dashboard = SpectraDashboard::query()->where('is_active', '=', value: true)->findOrFail($id);
         $scope = $viewer->scope($dashboard, $user);
 
-        abort_if($scope === null, 403);
+        abort_if(! $scope instanceof DashboardScope, 403);
         abort_unless($dashboard->hasSection(DashboardSection::Requests), 404);
 
         abort_unless($dashboard->show_messages, 404);
 
         $messages = $getMessages($scope, $requestId);
 
-        abort_if($messages === null, 404);
+        abort_if(! $messages instanceof DashboardCallMessagesResponse, 404);
 
         return $messages;
     }

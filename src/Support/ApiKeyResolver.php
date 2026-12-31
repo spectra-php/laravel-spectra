@@ -119,7 +119,7 @@ class ApiKeyResolver
         foreach ($urls as $url) {
             $host = $this->hostFromUrl($url);
 
-            if ($host !== null && ! in_array($host, $hosts, true)) {
+            if ($host !== null && ! in_array($host, $hosts, strict: true)) {
                 $hosts[] = $host;
             }
         }

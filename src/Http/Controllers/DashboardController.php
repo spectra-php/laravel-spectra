@@ -12,7 +12,7 @@ use Illuminate\View\View;
  * controller, so it checks the `viewSpectra` gate itself, the same way
  * BaseApiController does.
  */
-#[Authorize('viewSpectra')]
+#[Authorize(ability: 'viewSpectra')]
 class DashboardController
 {
     /**

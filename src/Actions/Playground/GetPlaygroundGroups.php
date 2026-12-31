@@ -52,7 +52,7 @@ class GetPlaygroundGroups
             $counts[$key] = ($counts[$key] ?? 0) + 1;
         }
 
-        $newest = array_slice($newest, 0, self::LIMIT, true);
+        $newest = array_slice($newest, 0, self::LIMIT, preserve_keys: true);
 
         $latestRuns = SpectraRequest::query()
             ->findMany(array_map(fn (SpectraRequest $run): string => $run->id, array_values($newest)))
@@ -81,7 +81,7 @@ class GetPlaygroundGroups
                 open_id: $original->id ?? $latest->id,
                 prompt: $this->textExtractor->prompt(($original ?? $latest)->request),
                 run_count: $counts[$key],
-                latest: PlaygroundCall::fromModel($latest, $this->textExtractor->prompt($latest->request), null),
+                latest: PlaygroundCall::fromModel($latest, $this->textExtractor->prompt($latest->request), reply: null),
             );
         }
 

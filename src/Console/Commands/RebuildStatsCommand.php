@@ -19,8 +19,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * saved; rebuild them after importing, deleting or repricing requests.
  */
 #[AsCommand(name: 'spectra:rebuild-stats')]
-#[Description('Rebuild aggregated statistics from request data')]
-#[Signature('spectra:rebuild-stats
+#[Description(description: 'Rebuild aggregated statistics from request data')]
+#[Signature(signature: 'spectra:rebuild-stats
                             {--from= : Start date (Y-m-d)}
                             {--to= : End date (Y-m-d)}
                             {--yesterday : Rebuild only yesterday stats}')]
@@ -73,7 +73,7 @@ class RebuildStatsCommand extends Command
             $this->info("Rebuilding stats up to {$to->format('Y-m-d')}...");
         } else {
             // Not Prompts' confirm(), which takes the default when a script pipes the answer in.
-            if (! $this->confirm('This will rebuild ALL stats. Continue?', false)) {
+            if (! $this->confirm('This will rebuild ALL stats. Continue?', default: false)) {
                 return self::FAILURE;
             }
             $this->info('Rebuilding all stats...');

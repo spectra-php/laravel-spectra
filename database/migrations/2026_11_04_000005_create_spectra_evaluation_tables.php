@@ -33,14 +33,14 @@ return new class extends Migration
             }
         };
 
-        $create('spectra_datasets', function (Blueprint $table) {
+        $create('spectra_datasets', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name', 100)->unique();
             $table->text('description')->nullable();
             $table->timestamps();
         });
 
-        $create('spectra_dataset_examples', function (Blueprint $table) {
+        $create('spectra_dataset_examples', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('dataset_id');
             $table->json('input');
@@ -52,7 +52,7 @@ return new class extends Migration
             $table->index(['dataset_id', 'created_at']);
         });
 
-        $create('spectra_eval_runs', function (Blueprint $table) {
+        $create('spectra_eval_runs', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('evaluation', 100);
             $table->string('dataset', 100);
@@ -67,7 +67,7 @@ return new class extends Migration
             $table->index(['evaluation', 'started_at']);
         });
 
-        $create('spectra_eval_results', function (Blueprint $table) {
+        $create('spectra_eval_results', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('run_id');
             $table->uuid('example_id')->nullable();

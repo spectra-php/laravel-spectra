@@ -7,7 +7,7 @@ namespace Workbench\App\Pricing\Feeds;
 /**
  * What one run of the price sync did to the pricing catalog.
  */
-final class PricingFileSync
+final readonly class PricingFileSync
 {
     /**
      * Create a new pricing file sync result.
@@ -20,13 +20,13 @@ final class PricingFileSync
      * @param  int  $models  The models the file holds after the run.
      */
     public function __construct(
-        public readonly string $path,
-        public readonly array $providers,
-        public readonly array $notices,
-        public readonly bool $changed,
-        public readonly bool $written,
-        public readonly ?int $declined,
-        public readonly int $staleDeclines,
-        public readonly int $models,
+        public string $path,
+        public array $providers,
+        public array $notices,
+        public bool $changed,
+        public bool $written,
+        public ?int $declined,
+        public int $staleDeclines,
+        public int $models,
     ) {}
 }

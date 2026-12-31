@@ -10,8 +10,8 @@ use Spectra\Spectra;
  * Mistral Voxtral audio recorded by hand: transcription is billed per
  * minute, speech per character.
  */
-it('bills a voxtral transcription per minute of audio', function () {
-    $manager = app(Spectra::class);
+it('bills a voxtral transcription per minute of audio', function (): void {
+    $manager = resolve(Spectra::class);
 
     $context = $manager->startRequest('mistral', 'voxtral-mini-latest', [
         'endpoint' => '/v1/audio/transcriptions',
@@ -30,8 +30,8 @@ it('bills a voxtral transcription per minute of audio', function () {
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.6, 0.001);
 });
 
-it('bills voxtral speech per input character without storing the audio', function () {
-    $manager = app(Spectra::class);
+it('bills voxtral speech per input character without storing the audio', function (): void {
+    $manager = resolve(Spectra::class);
 
     $input = Str::repeat('a', 1000);
 

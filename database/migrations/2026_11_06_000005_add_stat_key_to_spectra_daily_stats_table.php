@@ -29,21 +29,21 @@ return new class extends Migration
         $schema = Schema::connection($this->getConnection());
 
         if (! $schema->hasColumn('spectra_daily_stats', 'stat_key')) {
-            $schema->table('spectra_daily_stats', function (Blueprint $table) {
+            $schema->table('spectra_daily_stats', function (Blueprint $table): void {
                 $table->string('stat_key', 32)->nullable();
                 $table->unsignedInteger('latency_samples')->nullable();
             });
         }
 
         if (! $schema->hasIndex('spectra_daily_stats', 'spectra_daily_stats_stat_key_unique')) {
-            $schema->table('spectra_daily_stats', function (Blueprint $table) {
+            $schema->table('spectra_daily_stats', function (Blueprint $table): void {
                 $table->unique('stat_key', 'spectra_daily_stats_stat_key_unique');
             });
         }
 
         // Screens that list trackables over a period start from this one.
         if (! $schema->hasIndex('spectra_daily_stats', 'spectra_daily_stats_date_trackable')) {
-            $schema->table('spectra_daily_stats', function (Blueprint $table) {
+            $schema->table('spectra_daily_stats', function (Blueprint $table): void {
                 $table->index(['date', 'trackable_type', 'trackable_id'], 'spectra_daily_stats_date_trackable');
             });
         }
@@ -51,20 +51,20 @@ return new class extends Migration
         // The key replaces the old unique index, which never held for the global
         // rows; nothing filters on the model type index without a date first.
         if ($schema->hasIndex('spectra_daily_stats', 'spectra_daily_stats_unique')) {
-            $schema->table('spectra_daily_stats', function (Blueprint $table) {
+            $schema->table('spectra_daily_stats', function (Blueprint $table): void {
                 $table->dropUnique('spectra_daily_stats_unique');
             });
         }
 
         if ($schema->hasIndex('spectra_daily_stats', 'spectra_daily_stats_model_type_date_index')) {
-            $schema->table('spectra_daily_stats', function (Blueprint $table) {
+            $schema->table('spectra_daily_stats', function (Blueprint $table): void {
                 $table->dropIndex('spectra_daily_stats_model_type_date_index');
             });
         }
 
         // Requests keep model names of up to 255 characters; a longer one must
         // not lose its stats. This widens in place, once the index on it is gone.
-        $schema->table('spectra_daily_stats', function (Blueprint $table) {
+        $schema->table('spectra_daily_stats', function (Blueprint $table): void {
             $table->string('model', 255)->change();
         });
     }
@@ -75,7 +75,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->getConnection())->table('spectra_daily_stats', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->table('spectra_daily_stats', function (Blueprint $table): void {
             $table->dropUnique('spectra_daily_stats_stat_key_unique');
             $table->dropIndex('spectra_daily_stats_date_trackable');
             $table->dropColumn(['stat_key', 'latency_samples']);

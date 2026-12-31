@@ -89,7 +89,7 @@ class ImageHandler extends ChatHandler implements HasMedia
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
         $index = 0;
 
@@ -110,7 +110,7 @@ class ImageHandler extends ChatHandler implements HasMedia
                 if (preg_match('#^data:image/([a-z]+);base64,(.+)$#i', $dataUrl, $matches)) {
                     $imageType = Str::lower($matches[1]);
                     $extension = $imageType === 'jpeg' ? 'jpg' : $imageType;
-                    $content = base64_decode($matches[2], true);
+                    $content = base64_decode($matches[2], strict: true);
 
                     if ($content === false) {
                         continue;
@@ -140,6 +140,6 @@ class ImageHandler extends ChatHandler implements HasMedia
 
         return collect(is_array($choices) ? $choices : [])
             ->map(fn (mixed $choice) => data_get($choice, 'message.images'))
-            ->sum(fn (mixed $images) => is_array($images) ? count($images) : 0);
+            ->sum(fn (mixed $images): int => is_array($images) ? count($images) : 0);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\Fireworks;
 
+use Spectra\Contracts\Handler;
 use Spectra\Providers\Fireworks\Handlers\ChatHandler;
 use Spectra\Providers\Provider;
 
@@ -34,11 +35,13 @@ class Fireworks extends Provider
 
     /**
      * Get the handler for chat completions.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ChatHandler::class),
+            resolve(ChatHandler::class),
         ];
     }
 }

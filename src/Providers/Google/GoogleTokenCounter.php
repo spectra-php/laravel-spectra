@@ -38,6 +38,7 @@ class GoogleTokenCounter
             ?? 'https://generativelanguage.googleapis.com';
 
         $baseUrl = rtrim($baseUrl, '/');
+
         $url = "{$baseUrl}/v1beta/models/{$model}:countTokens";
 
         // Token counting is best-effort: a failed call leaves the count unknown.
@@ -52,7 +53,7 @@ class GoogleTokenCounter
                 ]);
 
             return $response->successful() ? Payload::int($response->json('totalTokens')) : null;
-        }, null, false);
+        }, report: false);
     }
 
     /**

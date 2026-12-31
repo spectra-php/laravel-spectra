@@ -18,8 +18,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * change that was just published.
  */
 #[AsCommand(name: 'spectra:pricing-fetch')]
-#[Description('Download the latest pricing catalog now')]
-#[Signature('spectra:pricing-fetch')]
+#[Description(description: 'Download the latest pricing catalog now')]
+#[Signature(signature: 'spectra:pricing-fetch')]
 class FetchPricingCommand extends Command
 {
     /**
@@ -29,7 +29,7 @@ class FetchPricingCommand extends Command
     {
         $remote = RemoteCatalog::fromConfig();
 
-        if ($remote === null) {
+        if (! $remote instanceof RemoteCatalog) {
             $this->components->error('SPECTRA_PRICING_URL is empty, so Spectra bills with the catalog bundled with the package.');
 
             return self::FAILURE;
@@ -43,8 +43,8 @@ class FetchPricingCommand extends Command
 
         try {
             $changed = $remote->refresh();
-        } catch (RuntimeException $e) {
-            $this->components->error("Spectra {$e->getMessage()}");
+        } catch (RuntimeException $runtimeException) {
+            $this->components->error("Spectra {$runtimeException->getMessage()}");
 
             return self::FAILURE;
         }

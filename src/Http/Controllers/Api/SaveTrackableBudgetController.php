@@ -68,7 +68,7 @@ class SaveTrackableBudgetController extends BaseApiController
         $budgets->save(
             Value::string($input['type']),
             $id,
-            array_map(fn (array $limit) => ['metric' => Value::string($limit['metric']), 'period' => Value::string($limit['period']), 'limit' => Value::int($limit['limit'])], Value::maps($input['limits'])),
+            array_map(fn (array $limit): array => ['metric' => Value::string($limit['metric']), 'period' => Value::string($limit['period']), 'limit' => Value::int($limit['limit'])], Value::maps($input['limits'])),
             $request->boolean('hard_limit'),
             $request->boolean('is_active'),
         );

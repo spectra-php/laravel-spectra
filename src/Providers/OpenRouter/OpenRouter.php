@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Providers\OpenRouter;
 
+use Spectra\Contracts\Handler;
 use Spectra\Contracts\ReportsRequestCost;
 use Spectra\Providers\OpenRouter\Handlers\ChatHandler;
 use Spectra\Providers\OpenRouter\Handlers\EmbeddingHandler;
@@ -40,18 +41,20 @@ class OpenRouter extends Provider implements ReportsRequestCost
 
     /**
      * Get the handlers for OpenRouter's endpoints, specialists after the chat handler.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         // ImageHandler must come after ChatHandler: both match the same
         // endpoint, and specialists are resolved from the end of this list.
         return [
-            app(ChatHandler::class),
-            app(ImageHandler::class),
-            app(ImageGenerationHandler::class),
-            app(VideoHandler::class),
-            app(EmbeddingHandler::class),
-            app(RerankHandler::class),
+            resolve(ChatHandler::class),
+            resolve(ImageHandler::class),
+            resolve(ImageGenerationHandler::class),
+            resolve(VideoHandler::class),
+            resolve(EmbeddingHandler::class),
+            resolve(RerankHandler::class),
         ];
     }
 }

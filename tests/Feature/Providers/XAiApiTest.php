@@ -13,11 +13,11 @@ use Spectra\Models\SpectraRequest;
 function xaiSse(array ...$events): string
 {
     return collect($events)
-        ->map(fn (array $event) => 'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n")
+        ->map(fn (array $event): string => 'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n")
         ->implode('')."data: [DONE]\n\n";
 }
 
-it('bills reasoning tokens on top of completion tokens and uses the reported cost', function () {
+it('bills reasoning tokens on top of completion tokens and uses the reported cost', function (): void {
     Http::fake(['api.x.ai/*' => Http::response($this->loadMockResponse('xai/chat-reasoning.json'))]);
 
     Http::post('https://api.x.ai/v1/chat/completions', ['model' => 'grok-4.3', 'messages' => [['role' => 'user', 'content' => 'What is 101*3?']]]);
@@ -38,7 +38,7 @@ it('bills reasoning tokens on top of completion tokens and uses the reported cos
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.02912, 1e-9);
 });
 
-it('estimates the same cost from the catalog when no cost is reported', function () {
+it('estimates the same cost from the catalog when no cost is reported', function (): void {
     $body = $this->loadMockResponse('xai/chat-reasoning.json');
     unset($body['usage']['cost_in_usd_ticks']);
     Http::fake(['api.x.ai/*' => Http::response($body)]);
@@ -49,7 +49,7 @@ it('estimates the same cost from the catalog when no cost is reported', function
     expect((float) SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(0.02912, 1e-9);
 });
 
-it('uses the priority tier only when the response confirms it', function () {
+it('uses the priority tier only when the response confirms it', function (): void {
     $body = $this->loadMockResponse('xai/chat-reasoning.json');
     unset($body['usage']['cost_in_usd_ticks']);
     $body['service_tier'] = 'priority';
@@ -70,7 +70,7 @@ it('uses the priority tier only when the response confirms it', function () {
         ->and((float) $downgraded->total_cost_in_cents)->toEqualWithDelta(0.02912, 1e-9);
 });
 
-it('bills every token at the long-context rate once the prompt reaches 200K', function () {
+it('bills every token at the long-context rate once the prompt reaches 200K', function (): void {
     $body = $this->loadMockResponse('xai/chat-reasoning.json');
     $body['usage'] = ['prompt_tokens' => 250_000, 'completion_tokens' => 1_000, 'total_tokens' => 251_000,
         'prompt_tokens_details' => ['text_tokens' => 250_000, 'cached_tokens' => 0], 'completion_tokens_details' => ['reasoning_tokens' => 0]];
@@ -82,7 +82,7 @@ it('bills every token at the long-context rate once the prompt reaches 200K', fu
     expect((float) SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(63.0, 1e-9);
 });
 
-it('tracks the Responses API with server-side tools and their fees', function () {
+it('tracks the Responses API with server-side tools and their fees', function (): void {
     $body = $this->loadMockResponse('xai/responses-tools.json');
     unset($body['usage']['cost_in_usd_ticks']);
     Http::fake(['api.x.ai/*' => Http::response($body)]);
@@ -108,7 +108,7 @@ it('tracks the Responses API with server-side tools and their fees', function ()
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(10.0, 1e-9);
 });
 
-it('uses the reported cost, which includes the US endpoint surcharge', function () {
+it('uses the reported cost, which includes the US endpoint surcharge', function (): void {
     $body = $this->loadMockResponse('xai/responses-tools.json');
     // Tokens at 1.1x (3 × 1.1 = 3.3 cents) plus 7 cents of tool fees = 10.3 cents.
     $body['usage']['cost_in_usd_ticks'] = 1_030_000_000;
@@ -119,13 +119,13 @@ it('uses the reported cost, which includes the US endpoint surcharge', function 
     expect((float) SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(10.3, 1e-9);
 });
 
-it('tracks streamed chat completions with the final reported cost', function () {
+it('tracks streamed chat completions with the final reported cost', function (): void {
     $chunk = fn (array $delta, ?array $usage = null, ?array $choices = null) => Arr::where([
         'id' => 'chatcmpl-stream-1', 'object' => 'chat.completion.chunk', 'created' => 1760536800, 'model' => 'grok-4.3',
         'choices' => $choices ?? [['index' => 0, 'delta' => $delta]],
         'usage' => $usage,
         'system_fingerprint' => 'fp_3a7881249c',
-    ], fn ($value) => $value !== null);
+    ], fn ($value): bool => $value !== null);
 
     $sse = xaiSse(
         $chunk(['reasoning_content' => 'Thinking', 'role' => 'assistant'], ['prompt_tokens' => 32, 'completion_tokens' => 1, 'total_tokens' => 33, 'prompt_tokens_details' => ['text_tokens' => 32, 'cached_tokens' => 6]]),
@@ -158,7 +158,7 @@ it('tracks streamed chat completions with the final reported cost', function () 
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.02912, 1e-9);
 });
 
-it('records a streamed Responses API call at its reported cost', function () {
+it('records a streamed Responses API call at its reported cost', function (): void {
     $completed = $this->loadMockResponse('xai/responses-tools.json');
 
     $sse = 'event: response.created'."\n".'data: '.json_encode(['type' => 'response.created', 'sequence_number' => 0, 'response' => ['id' => $completed['id'], 'object' => 'response', 'model' => 'grok-4.7', 'status' => 'in_progress', 'output' => []]], JSON_THROW_ON_ERROR)."\n\n"
@@ -181,7 +181,7 @@ it('records a streamed Responses API call at its reported cost', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(10.0, 1e-9);
 });
 
-it('records a video once, from the finished poll, priced by the reported cost', function () {
+it('records a video once, from the finished poll, priced by the reported cost', function (): void {
     $requestId = 'a3d1008e-4544-40d4-d075-11527e794e4a';
 
     Http::fake([
@@ -212,7 +212,7 @@ it('records a video once, from the finished poll, priced by the reported cost', 
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(84.0, 1e-9);
 });
 
-it('estimates a video per second when no cost is reported', function () {
+it('estimates a video per second when no cost is reported', function (): void {
     $body = $this->loadMockResponse('xai/video-done.json');
     unset($body['usage']);
     Http::fake(['api.x.ai/*' => Http::response($body)]);
@@ -223,7 +223,7 @@ it('estimates a video per second when no cost is reported', function () {
     expect((float) SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(48.0, 1e-9);
 });
 
-it('tracks image generation with the reported cost', function () {
+it('tracks image generation with the reported cost', function (): void {
     Http::fake(['api.x.ai/*' => Http::response($this->loadMockResponse('xai/image.json'))]);
 
     Http::post('https://api.x.ai/v1/images/generations', ['model' => 'grok-imagine-image-2.0', 'prompt' => 'A collage of London landmarks', 'n' => 2, 'resolution' => '2k']);
@@ -238,7 +238,7 @@ it('tracks image generation with the reported cost', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(16.0, 1e-9);
 });
 
-it('records a deferred chat completion when its result is fetched', function () {
+it('records a deferred chat completion when its result is fetched', function (): void {
     Http::fake([
         'api.x.ai/v1/chat/completions' => Http::response(['request_id' => 'deferred-1']),
         'api.x.ai/v1/chat/deferred-completion/*' => Http::sequence()

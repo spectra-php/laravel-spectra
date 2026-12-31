@@ -10,7 +10,7 @@ use Spectra\Models\SpectraRequest;
  * to api.perplexity.ai are recorded under `perplexity`, at the cost the
  * response reports (`usage.cost.total_cost`), streamed or not.
  */
-it('records an agent response made with an effort level under the model that answered', function (string $path) {
+it('records an agent response made with an effort level under the model that answered', function (string $path): void {
     Http::fake(['api.perplexity.ai/*' => Http::response($this->loadMockResponse('perplexity/agent-web-search.json'))]);
 
     Http::post("https://api.perplexity.ai{$path}", ['effort' => 'low', 'input' => 'What does MMLU measure?']);
@@ -30,9 +30,9 @@ it('records an agent response made with an effort level under the model that ans
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.232, 1e-9);
 })->with(['/v1/agent', '/v1/responses']);
 
-it('records a streamed agent response with the model and cost of its last event', function () {
+it('records a streamed agent response with the model and cost of its last event', function (): void {
     $response = $this->loadMockResponse('perplexity/agent-web-search.json');
-    $event = fn (array $data) => "event: {$data['type']}\ndata: ".json_encode($data, JSON_THROW_ON_ERROR)."\n\n";
+    $event = fn (array $data): string => "event: {$data['type']}\ndata: ".json_encode($data, JSON_THROW_ON_ERROR)."\n\n";
     $sse = $event(['type' => 'response.created', 'sequence_number' => 0, 'response' => ['id' => $response['id'], 'model' => 'low', 'status' => 'in_progress']])
         .$event(['type' => 'response.output_text.delta', 'sequence_number' => 1, 'delta' => 'MMLU measures'])
         .$event(['type' => 'response.output_text.delta', 'sequence_number' => 2, 'delta' => ' accuracy.'])
@@ -53,7 +53,7 @@ it('records a streamed agent response with the model and cost of its last event'
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.232, 1e-9);
 });
 
-it('records a failed agent stream with the message perplexity sends beside the response', function () {
+it('records a failed agent stream with the message perplexity sends beside the response', function (): void {
     $sse = 'data: '.json_encode(['type' => 'response.output_text.delta', 'sequence_number' => 1, 'delta' => 'MMLU'], JSON_THROW_ON_ERROR)."\n\n"
         .'data: '.json_encode(['type' => 'response.failed', 'sequence_number' => 2, 'error' => ['message' => 'Upstream model unavailable']], JSON_THROW_ON_ERROR)."\n\n";
     Http::fake(['api.perplexity.ai/*' => Http::response($sse, 200, ['Content-Type' => 'text/event-stream'])]);
@@ -63,7 +63,7 @@ it('records a failed agent stream with the message perplexity sends beside the r
     expect(SpectraRequest::query()->sole()->error_message)->toBe('Upstream model unavailable');
 });
 
-it('records a background agent run once, when a poll returns it finished', function () {
+it('records a background agent run once, when a poll returns it finished', function (): void {
     $finished = [...$this->loadMockResponse('perplexity/agent-web-search.json'), 'background' => true];
     $pending = [...$finished, 'status' => 'in_progress', 'output' => [], 'usage' => null];
     Http::fake(['api.perplexity.ai/*' => Http::sequence()
@@ -87,7 +87,7 @@ it('records a background agent run once, when a poll returns it finished', funct
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.232, 1e-9);
 });
 
-it('records a background agent run that ends failed as a failed request', function () {
+it('records a background agent run that ends failed as a failed request', function (): void {
     $failed = [...$this->loadMockResponse('perplexity/agent-web-search.json'), 'background' => true, 'status' => 'failed', 'error' => ['message' => 'The run timed out']];
     Http::fake(['api.perplexity.ai/*' => Http::response($failed)]);
 
@@ -96,7 +96,7 @@ it('records a background agent run that ends failed as a failed request', functi
     expect(SpectraRequest::query()->sole()->error_message)->toBe('The run timed out');
 });
 
-it('does not record a stored agent response again when it is fetched', function () {
+it('does not record a stored agent response again when it is fetched', function (): void {
     $response = $this->loadMockResponse('perplexity/agent-web-search.json');
     Http::fake(['api.perplexity.ai/*' => Http::response($response)]);
 
@@ -105,7 +105,7 @@ it('does not record a stored agent response again when it is fetched', function 
     expect(SpectraRequest::query()->count())->toBe(0);
 });
 
-it('records the cost perplexity reports for a sonar chat completion', function (string $path) {
+it('records the cost perplexity reports for a sonar chat completion', function (string $path): void {
     Http::fake(['api.perplexity.ai/*' => Http::response($this->loadMockResponse('perplexity/chat.json'))]);
 
     Http::post("https://api.perplexity.ai{$path}", ['model' => 'sonar-pro', 'messages' => []]);
@@ -122,7 +122,7 @@ it('records the cost perplexity reports for a sonar chat completion', function (
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(2.92, 1e-9);
 })->with(['/chat/completions', '/v1/sonar']);
 
-it('adds the citation and reasoning tokens deep research bills on their own to the totals', function () {
+it('adds the citation and reasoning tokens deep research bills on their own to the totals', function (): void {
     Http::fake(['api.perplexity.ai/*' => Http::response($this->loadMockResponse('perplexity/chat-deep-research.json'))]);
 
     Http::post('https://api.perplexity.ai/chat/completions', ['model' => 'sonar-deep-research', 'messages' => []]);
@@ -138,8 +138,8 @@ it('adds the citation and reasoning tokens deep research bills on their own to t
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(81.6, 1e-9);
 });
 
-it('records a streamed sonar completion with the usage and cost of its last chunk', function () {
-    $chunk = fn (array $fields) => 'data: '.json_encode(['id' => '74c299b6', 'object' => 'chat.completion.chunk', 'created' => 1779896060, 'model' => 'sonar-deep-research', ...$fields], JSON_THROW_ON_ERROR)."\n\n";
+it('records a streamed sonar completion with the usage and cost of its last chunk', function (): void {
+    $chunk = fn (array $fields): string => 'data: '.json_encode(['id' => '74c299b6', 'object' => 'chat.completion.chunk', 'created' => 1779896060, 'model' => 'sonar-deep-research', ...$fields], JSON_THROW_ON_ERROR)."\n\n";
     $sse = $chunk(['choices' => [['index' => 0, 'delta' => ['role' => 'assistant', 'content' => 'Quantum'], 'finish_reason' => null]], 'usage' => ['prompt_tokens' => 28, 'completion_tokens' => 1, 'total_tokens' => 29, 'cost' => ['input_tokens_cost' => 0, 'output_tokens_cost' => 0, 'total_cost' => 0]]])
         .$chunk(['choices' => [['index' => 0, 'delta' => ['content' => ' computing.'], 'finish_reason' => 'stop']], 'usage' => $this->loadMockResponse('perplexity/chat-deep-research.json')['usage']]);
     Http::fake(['api.perplexity.ai/*' => Http::response($sse, 200, ['Content-Type' => 'text/event-stream'])]);
@@ -157,7 +157,7 @@ it('records a streamed sonar completion with the usage and cost of its last chun
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(81.6, 1e-9);
 });
 
-it('records the cost perplexity reports for embeddings', function () {
+it('records the cost perplexity reports for embeddings', function (): void {
     Http::fake(['api.perplexity.ai/*' => Http::response($this->loadMockResponse('perplexity/embeddings.json'))]);
 
     Http::post('https://api.perplexity.ai/v1/embeddings', ['model' => 'pplx-embed-v1-4b', 'input' => ['one', 'two']]);
@@ -173,7 +173,7 @@ it('records the cost perplexity reports for embeddings', function () {
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.006, 1e-9);
 });
 
-it('leaves the vectors of contextualized embeddings out of the stored response', function (string $path) {
+it('leaves the vectors of contextualized embeddings out of the stored response', function (string $path): void {
     Http::fake(['api.perplexity.ai/*' => Http::response($this->loadMockResponse('perplexity/embeddings-contextualized.json'))]);
 
     Http::post("https://api.perplexity.ai{$path}", ['model' => 'pplx-embed-v2-context-0.6b', 'input' => [['one', 'two'], ['three']]]);
@@ -187,7 +187,7 @@ it('leaves the vectors of contextualized embeddings out of the stored response',
         ->and(json_encode($record->response, JSON_THROW_ON_ERROR))->not->toContain('AQID');
 })->with(['/v1/embeddings', '/v1/contextualizedembeddings']);
 
-it('does not track the orchestrator, which reports no cost', function () {
+it('does not track the orchestrator, which reports no cost', function (): void {
     Http::fake(['api.perplexity.ai/*' => Http::response($this->loadMockResponse('perplexity/chat.json'))]);
 
     Http::post('https://api.perplexity.ai/orchestrator/v1/chat/completions', ['model' => 'perplexity/glm-5.3', 'messages' => []]);

@@ -28,7 +28,7 @@ return new class extends Migration
             return;
         }
 
-        $schema->create('spectra_scores', function (Blueprint $table) {
+        $schema->create('spectra_scores', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name', 100);
             $table->string('type', 12);

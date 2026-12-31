@@ -7,6 +7,7 @@ namespace Spectra\Providers\XAi;
 use Illuminate\Support\Str;
 use Spectra\Contracts\ExtractsPricingTierFromRequest;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Contracts\ReportsRequestCost;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\Provider;
@@ -45,14 +46,16 @@ class XAi extends Provider implements ExtractsPricingTierFromRequest, ExtractsPr
      * Get the handlers for xAI image, video, chat and Responses requests.
      *
      * Each handler has distinct endpoints — no overlap.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(ImageHandler::class),
-            app(VideoHandler::class),
-            app(ChatHandler::class),
-            app(ResponsesHandler::class),
+            resolve(ImageHandler::class),
+            resolve(VideoHandler::class),
+            resolve(ChatHandler::class),
+            resolve(ResponsesHandler::class),
         ];
     }
 

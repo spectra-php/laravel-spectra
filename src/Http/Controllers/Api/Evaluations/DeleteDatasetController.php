@@ -14,7 +14,7 @@ use Spectra\Models\SpectraDataset;
  * DELETE /api/datasets/{id}: delete a dataset and its examples. Past runs stay.
  * Needs the annotateSpectra gate.
  */
-#[Authorize('annotateSpectra')]
+#[Authorize(ability: 'annotateSpectra')]
 class DeleteDatasetController extends BaseApiController
 {
     /**

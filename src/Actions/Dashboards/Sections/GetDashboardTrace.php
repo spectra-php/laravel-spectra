@@ -63,10 +63,10 @@ class GetDashboardTrace
 
         $spans = $this->spans($traceId);
 
-        $earliest = collect([$calls->map(fn (SpectraRequest $call) => $this->startOf($call))->min(), $spans->min('started_at')])->filter()->min();
+        $earliest = collect([$calls->map(fn (SpectraRequest $call): ?CarbonInterface => $this->startOf($call))->min(), $spans->min('started_at')])->filter()->min();
         $start = $earliest instanceof CarbonInterface ? $earliest : null;
 
-        $requests = $calls->map(fn (SpectraRequest $call) => [
+        $requests = $calls->map(fn (SpectraRequest $call): array => [
             'id' => $call->id,
             'provider' => $call->provider,
             'provider_display_name' => $call->provider_display_name,
@@ -88,7 +88,7 @@ class GetDashboardTrace
             'is_current' => false,
         ])->values()->all();
 
-        $spanRows = $spans->map(fn (SpectraSpan $span) => [
+        $spanRows = $spans->map(fn (SpectraSpan $span): array => [
             'span_id' => $span->span_id,
             'parent_span_id' => $span->parent_span_id,
             'name' => match ($span->kind) {
@@ -107,7 +107,7 @@ class GetDashboardTrace
             'duration_ms' => $span->duration_ms,
         ])->values()->all();
 
-        $ends = [0, ...array_map(fn (array $call) => ($call['offset_ms'] ?? 0) + ($call['latency_ms'] ?? 0), $requests), ...array_map(fn (array $span) => ($span['offset_ms'] ?? 0) + $span['duration_ms'], $spanRows)];
+        $ends = [0, ...array_map(fn (array $call): int => ($call['offset_ms'] ?? 0) + ($call['latency_ms'] ?? 0), $requests), ...array_map(fn (array $span): int => ($span['offset_ms'] ?? 0) + $span['duration_ms'], $spanRows)];
 
         return new DashboardTraceResponse(
             trace_id: $traceId,
@@ -139,7 +139,7 @@ class GetDashboardTrace
                 ->limit(self::LIMIT)
                 ->get()
                 ->toBase(),
-            fn () => new Collection,
+            fn (): Collection => new Collection,
             report: false,
         );
     }
@@ -157,6 +157,6 @@ class GetDashboardTrace
      */
     private function offset(?CarbonInterface $from, ?CarbonInterface $to): ?int
     {
-        return $from === null || $to === null ? null : max(0, (int) round($from->diffInMilliseconds($to)));
+        return ! $from instanceof CarbonInterface || ! $to instanceof CarbonInterface ? null : max(0, (int) round($from->diffInMilliseconds($to)));
     }
 }

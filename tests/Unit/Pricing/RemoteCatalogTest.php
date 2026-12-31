@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Cache\FileStore;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
@@ -20,7 +21,7 @@ use Spectra\Tests\Fixtures\FakeCatalogs;
  * refreshed after the response, or the URL asked on every load, and the
  * prices that are used while the host is down.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     // The copy needs a store that outlives a request, which the suite's array store does not.
     $this->cache = storage_path('framework/testing/cache-'.uniqid());
 
@@ -34,28 +35,28 @@ beforeEach(function () {
     $this->bundled = FakeCatalogs::useBundled();
 
     // Nothing is fetched on its own in a test suite, or after the response in a console.
-    app()->detectEnvironment(fn () => 'production');
-    $this->inConsole = fn (bool $value) => (fn () => $this->isRunningInConsole = $value)->call(app());
+    app()->detectEnvironment(fn (): string => 'production');
+    $this->inConsole = fn (bool $value) => (fn (): bool => $this->isRunningInConsole = $value)->call(app());
     ($this->inConsole)(false);
 
-    $this->catalog = fn (int $input, string $generatedAt = '2026-12-01T00:00:00+00:00') => json_encode([
+    $this->catalog = fn (int $input, string $generatedAt = '2026-12-01T00:00:00+00:00'): string => json_encode([
         'generated_at' => $generatedAt,
         'providers' => ['openai' => ['currency' => 'USD', 'models' => [
             'gpt-x' => ['tiers' => [['tier' => 'standard', 'input_price' => $input, 'output_price' => 400]]],
         ]]],
     ], JSON_THROW_ON_ERROR);
 
-    $this->price = fn (string $provider = 'openai', string $model = 'gpt-x') => PricingCatalog::lookup()->get($provider, $model)['input'] ?? null;
+    $this->price = fn (string $provider = 'openai', string $model = 'gpt-x'): int|float|null => PricingCatalog::lookup()->get($provider, $model)['input'] ?? null;
 });
 
-afterEach(function () {
+afterEach(function (): void {
     ($this->inConsole)(true);
-    app()->detectEnvironment(fn () => 'testing');
+    app()->detectEnvironment(fn (): string => 'testing');
     File::delete($this->bundled);
     File::deleteDirectory($this->cache);
 });
 
-it('prices a web request with the prices it has and fetches the latest after the response', function () {
+it('prices a web request with the prices it has and fetches the latest after the response', function (): void {
     Http::fake(['prices.test/*' => Http::response(($this->catalog)(120))]);
 
     expect(($this->price)())->toBe(100);
@@ -67,14 +68,14 @@ it('prices a web request with the prices it has and fetches the latest after the
     Http::assertSentCount(1);
 });
 
-it('fetches first in a queue worker or a command', function () {
+it('fetches first in a queue worker or a command', function (): void {
     ($this->inConsole)(true);
     Http::fake(['prices.test/*' => Http::response(($this->catalog)(120))]);
 
     expect(($this->price)())->toBe(120);
 });
 
-it('asks for a newer catalog only once the copy is a day old', function () {
+it('asks for a newer catalog only once the copy is a day old', function (): void {
     ($this->inConsole)(true);
     Http::fakeSequence('prices.test/*')->push(($this->catalog)(120))->push(($this->catalog)(130));
 
@@ -88,7 +89,7 @@ it('asks for a newer catalog only once the copy is a day old', function () {
     expect(($this->price)())->toBe(130);
 });
 
-it('keeps the copy when the host says it has not changed', function () {
+it('keeps the copy when the host says it has not changed', function (): void {
     ($this->inConsole)(true);
     Http::fakeSequence('prices.test/*')
         ->push(($this->catalog)(120), 200, ['ETag' => '"v1"'])
@@ -105,7 +106,7 @@ it('keeps the copy when the host says it has not changed', function () {
     Http::assertSentCount(2);
 });
 
-it('asks the host on every load with a ttl of 0', function () {
+it('asks the host on every load with a ttl of 0', function (): void {
     config(['spectra.costs.catalog.ttl' => 0]);
     Http::fakeSequence('prices.test/*')->push(($this->catalog)(120))->push(($this->catalog)(130));
 
@@ -113,7 +114,7 @@ it('asks the host on every load with a ttl of 0', function () {
         ->and(($this->price)())->toBe(130);
 });
 
-it('keeps the copy for a minute with a ttl shorter than that', function () {
+it('keeps the copy for a minute with a ttl shorter than that', function (): void {
     ($this->inConsole)(true);
     config(['spectra.costs.catalog.ttl' => 5]);
     Http::fakeSequence('prices.test/*')->push(($this->catalog)(120))->push(($this->catalog)(130));
@@ -126,7 +127,7 @@ it('keeps the copy for a minute with a ttl shorter than that', function () {
     expect(($this->price)())->toBe(130);
 });
 
-it('uses the last copy while the host is down, and waits before asking again', function (int $ttl, int $retryAfter) {
+it('uses the last copy while the host is down, and waits before asking again', function (int $ttl, int $retryAfter): void {
     ($this->inConsole)(true);
     config(['spectra.costs.catalog.ttl' => $ttl]);
     Http::fakeSequence('prices.test/*')->push(($this->catalog)(120))->push('Unavailable', 503)->push(($this->catalog)(130));
@@ -147,7 +148,7 @@ it('uses the last copy while the host is down, and waits before asking again', f
     'no copy kept: a minute' => [0, 61],
 ]);
 
-it('uses the bundled catalog when the first download fails', function (mixed $response) {
+it('uses the bundled catalog when the first download fails', function (mixed $response): void {
     ($this->inConsole)(true);
     Http::fake(['prices.test/*' => $response]);
     Log::spy();
@@ -161,14 +162,14 @@ it('uses the bundled catalog when the first download fails', function (mixed $re
     'no models' => fn () => Http::response(['providers' => []]),
 ]);
 
-it('uses the bundled catalog when the package has newer prices than the copy', function () {
+it('uses the bundled catalog when the package has newer prices than the copy', function (): void {
     ($this->inConsole)(true);
     Http::fake(['prices.test/*' => Http::response(($this->catalog)(120, '2026-10-01T00:00:00+00:00'))]);
 
     expect(($this->price)())->toBe(100);
 });
 
-it('keeps the bundled prices of a provider the copy does not list', function () {
+it('keeps the bundled prices of a provider the copy does not list', function (): void {
     ($this->inConsole)(true);
     Http::fake(['prices.test/*' => Http::response(($this->catalog)(120))]);
 
@@ -177,7 +178,7 @@ it('keeps the bundled prices of a provider the copy does not list', function () 
         ->and(($this->price)('openai', 'gpt-y'))->toBeNull();
 });
 
-it('keeps the bundled price of a model the copy lists in a way this version cannot read', function () {
+it('keeps the bundled price of a model the copy lists in a way this version cannot read', function (): void {
     ($this->inConsole)(true);
     Http::fake(['prices.test/*' => Http::response([
         'generated_at' => '2026-12-01T00:00:00+00:00',
@@ -192,7 +193,7 @@ it('keeps the bundled price of a model the copy lists in a way this version cann
         ->and(($this->price)('openai', 'gpt-y'))->toBe(45);
 });
 
-it('puts your own pricing file on top of the latest prices', function () {
+it('puts your own pricing file on top of the latest prices', function (): void {
     ($this->inConsole)(true);
     $path = storage_path('framework/testing/pricing-'.uniqid().'.json');
     config(['spectra.costs.catalog.path' => $path]);
@@ -206,7 +207,7 @@ it('puts your own pricing file on top of the latest prices', function () {
     File::delete($path);
 });
 
-it('downloads the catalog again when the cache lost the copy', function () {
+it('downloads the catalog again when the cache lost the copy', function (): void {
     ($this->inConsole)(true);
     Http::fake(['prices.test/*' => Http::response(($this->catalog)(120), 200, ['ETag' => '"v1"'])]);
     ($this->price)();
@@ -220,7 +221,7 @@ it('downloads the catalog again when the cache lost the copy', function () {
     expect(($this->price)())->toBe(120);
 });
 
-it('uses a copy another process stored after this one read its state', function () {
+it('uses a copy another process stored after this one read its state', function (): void {
     Http::fakeSequence('prices.test/*')->push(($this->catalog)(120))->push(($this->catalog)(130));
     RemoteCatalog::fromConfig()->refresh();
     $reader = RemoteCatalog::fromConfig();
@@ -231,7 +232,7 @@ it('uses a copy another process stored after this one read its state', function 
         ->and(RemoteCatalog::fromConfig()->version())->toBe($reader->version());
 });
 
-it('bills with the copy when the state of an older copy was written last', function () {
+it('bills with the copy when the state of an older copy was written last', function (): void {
     ($this->inConsole)(true);
     Http::fakeSequence('prices.test/*')->push(($this->catalog)(120))->push(($this->catalog)(130));
     RemoteCatalog::fromConfig()->refresh();
@@ -245,7 +246,7 @@ it('bills with the copy when the state of an older copy was written last', funct
     Http::assertSentCount(2);
 });
 
-it('does not use the copy of another url', function () {
+it('does not use the copy of another url', function (): void {
     ($this->inConsole)(true);
     Http::fake(['prices.test/*' => Http::response(($this->catalog)(120)), 'mirror.test/*' => Http::failedConnection()]);
     ($this->price)();
@@ -255,9 +256,9 @@ it('does not use the copy of another url', function () {
     expect(($this->price)())->toBe(100);
 });
 
-it('never fetches with an empty url or in a test suite', function (string $url, string $environment) {
+it('never fetches with an empty url or in a test suite', function (string $url, string $environment): void {
     ($this->inConsole)(true);
-    app()->detectEnvironment(fn () => $environment);
+    app()->detectEnvironment(fn (): string => $environment);
     config(['spectra.costs.catalog.url' => $url]);
     Http::fake();
 
@@ -268,7 +269,7 @@ it('never fetches with an empty url or in a test suite', function (string $url, 
     'test suite' => ['https://prices.test/catalog.json', 'testing'],
 ]);
 
-it('prices requests from the bundled catalog, without a download per process, when the cache store is unusable', function () {
+it('prices requests from the bundled catalog, without a download per process, when the cache store is unusable', function (): void {
     ($this->inConsole)(true);
     config(['spectra.costs.catalog.store' => 'nope']);
     Http::fake();
@@ -278,7 +279,7 @@ it('prices requests from the bundled catalog, without a download per process, wh
     Http::assertNothingSent();
 });
 
-it('downloads nothing on its own when the cache store loses the copy after the request', function (string $driver) {
+it('downloads nothing on its own when the cache store loses the copy after the request', function (string $driver): void {
     ($this->inConsole)(true);
     config(['cache.stores.short-lived' => ['driver' => $driver], 'cache.default' => 'short-lived']);
     Http::fake();
@@ -287,10 +288,10 @@ it('downloads nothing on its own when the cache store loses the copy after the r
     Http::assertNothingSent();
 })->with(['array', 'null']);
 
-it('waits before asking again when the cache store cannot hold the copy', function () {
+it('waits before asking again when the cache store cannot hold the copy', function (): void {
     ($this->inConsole)(true);
     $path = $this->cache;
-    Cache::extend('full', fn () => Cache::repository(new class(app('files'), $path) extends FileStore
+    Cache::extend('full', fn () => Cache::repository(new class(resolve(Filesystem::class), $path) extends FileStore
     {
         public function forever($key, $value): bool
         {

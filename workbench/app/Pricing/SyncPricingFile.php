@@ -44,8 +44,8 @@ class SyncPricingFile
         $file = PricingCatalog::bundledFile();
         $fileContents = $file->read();
 
-        $catalogs = Arr::where(PricingCatalog::bundled(), fn (ProviderPricing $pricing, string $provider) => LiteLlmFeed::covers($provider)
-            && ($providers === [] || in_array($provider, $providers, true)));
+        $catalogs = Arr::where(PricingCatalog::bundled(), fn (ProviderPricing $pricing, string $provider): bool => LiteLlmFeed::covers($provider)
+            && ($providers === [] || in_array($provider, $providers, strict: true)));
 
         $declinedPath ??= self::declinedPath();
         $previouslyDeclined = $this->readDeclined($declinedPath);
@@ -56,9 +56,9 @@ class SyncPricingFile
 
         try {
             $modelsDev = ModelsDevPrices::fetch();
-        } catch (RuntimeException $e) {
+        } catch (RuntimeException $runtimeException) {
             $modelsDev = null;
-            $notices[] = $e->getMessage();
+            $notices[] = $runtimeException->getMessage();
         }
 
         $before = $fileContents['providers'];
@@ -84,7 +84,7 @@ class SyncPricingFile
 
         if ($decline) {
             // Providers that were not synced keep what they had declined.
-            $nowDeclined += Arr::where($previouslyDeclined, fn (mixed $value, string $key) => ! isset($catalogs[Str::before($key, '|')]));
+            $nowDeclined += Arr::where($previouslyDeclined, fn (mixed $value, string $key): bool => ! isset($catalogs[Str::before($key, '|')]));
             ksort($nowDeclined);
             $declinedCount = count($nowDeclined);
 
@@ -151,12 +151,12 @@ class SyncPricingFile
             return [];
         }
 
-        $declined = json_decode(File::get($path), true);
+        $declined = json_decode(File::get($path), associative: true);
 
         throw_unless(is_array($declined), RuntimeException::class, "The declined changes file at {$path} is not valid JSON.");
 
         return collect($declined)
-            ->mapWithKeys(fn (mixed $value, int|string $key) => [(string) $key => is_numeric($value) ? (float) $value : null])
+            ->mapWithKeys(fn (mixed $value, int|string $key): array => [(string) $key => is_numeric($value) ? (float) $value : null])
             ->all();
     }
 }

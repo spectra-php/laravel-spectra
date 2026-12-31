@@ -19,7 +19,7 @@ class GetDatasets
      */
     public function __invoke(): array
     {
-        return SpectraDataset::query()->withCount('examples')->orderBy('name')->get()->map(fn (SpectraDataset $dataset) => [
+        return SpectraDataset::query()->withCount('examples')->orderBy('name')->get()->map(fn (SpectraDataset $dataset): array => [
             'id' => $dataset->id,
             'name' => $dataset->name,
             'description' => $dataset->description,
@@ -35,6 +35,6 @@ class GetDatasets
     {
         $dataset = new SpectraDataset;
 
-        return rescue(fn () => Schema::connection($dataset->getConnectionName())->hasTable($dataset->getTable()), false, report: false);
+        return rescue(fn () => Schema::connection($dataset->getConnectionName())->hasTable($dataset->getTable()), rescue: false, report: false);
     }
 }

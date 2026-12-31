@@ -54,7 +54,7 @@ class Redactor
      */
     public function isEnabled(): bool
     {
-        return (bool) config('spectra.storage.redaction.enabled', false);
+        return (bool) config('spectra.storage.redaction.enabled', default: false);
     }
 
     /**
@@ -94,7 +94,7 @@ class Redactor
     protected function walk(mixed $value, array $patterns): mixed
     {
         if (is_array($value)) {
-            return Arr::map($value, fn (mixed $item) => $this->walk($item, $patterns));
+            return Arr::map($value, fn (mixed $item): mixed => $this->walk($item, $patterns));
         }
 
         if (! is_string($value) || $value === '') {
@@ -112,7 +112,7 @@ class Redactor
             $value = Str::replaceMatches($pattern, "[REDACTED:{$name}]", $value) ?? $value;
         }
 
-        return $this->callback !== null ? Value::string(($this->callback)($value)) : $value;
+        return $this->callback instanceof Closure ? Value::string(($this->callback)($value)) : $value;
     }
 
     /**

@@ -76,7 +76,7 @@ class EmbeddingHandler implements ExtractsModelFromResponse, Handler, MatchesRes
             return null;
         }
 
-        $count = collect($response['data'])->sum(function (mixed $item) {
+        $count = collect($response['data'])->sum(function (mixed $item): int {
             $chunks = Value::get($item, 'data');
 
             return is_array($chunks) ? count($chunks) : 1;

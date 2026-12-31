@@ -23,10 +23,10 @@ class AlertsController extends BaseApiController
     {
         try {
             $statuses = $monitor->statuses(now());
-        } catch (InvalidArgumentException $e) {
-            return new AlertsResponse(alerts: [], error: $e->getMessage());
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            return new AlertsResponse(alerts: [], error: $invalidArgumentException->getMessage());
         }
 
-        return new AlertsResponse(alerts: collect($statuses)->map(fn (AlertStatus $status) => AlertEntry::fromStatus($status))->all());
+        return new AlertsResponse(alerts: collect($statuses)->map(fn (AlertStatus $status): AlertEntry => AlertEntry::fromStatus($status))->all());
     }
 }

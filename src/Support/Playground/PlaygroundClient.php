@@ -19,6 +19,7 @@ use Spectra\Support\MessageTextExtractor;
 use Spectra\Support\ProviderRegistry;
 use Spectra\Support\Redaction\Redactor;
 use Spectra\Support\Tracking\RecordingSwitch;
+use Spectra\Support\Tracking\RequestContext;
 use Spectra\Support\Value;
 
 /**
@@ -156,11 +157,11 @@ class PlaygroundClient
     public function unavailableReason(SpectraRequest $call): ?string
     {
         if (! $this->isChatCall($call)) {
-            return 'The Playground runs text calls to a provider\'s chat endpoint. This call went to '.($call->endpoint ?? 'an unknown endpoint').' at '.$this->providers->displayName($call->provider).'.';
+            return "The Playground runs text calls to a provider's chat endpoint. This call went to ".($call->endpoint ?? 'an unknown endpoint').' at '.$this->providers->displayName($call->provider).'.';
         }
 
         if (blank($call->request)) {
-            return 'This call\'s request body wasn\'t stored, so there is nothing to run. Payload sampling or the storage settings left it out.';
+            return "This call's request body wasn't stored, so there is nothing to run. Payload sampling or the storage settings left it out.";
         }
 
         return $this->missingKeyReason($call->provider);
@@ -273,7 +274,7 @@ class PlaygroundClient
      */
     protected function isChatCall(SpectraRequest $call): bool
     {
-        return in_array($call->model_type, [ModelType::Text->value, null], true)
+        return in_array($call->model_type, [ModelType::Text->value, null], strict: true)
             && $this->supportsEndpoint($call->provider, (string) $call->endpoint);
     }
 
@@ -286,7 +287,7 @@ class PlaygroundClient
             return preg_match(self::GEMINI_ENDPOINT, $endpoint) === 1;
         }
 
-        return in_array($endpoint, self::ENDPOINTS[$provider] ?? [], true);
+        return in_array($endpoint, self::ENDPOINTS[$provider] ?? [], strict: true);
     }
 
     /**
@@ -356,7 +357,7 @@ class PlaygroundClient
     protected function result(string $provider, string $endpoint, string $model, ?Response $response): PlaygroundRunResponse
     {
         $context = $this->spectra->getCurrentContext();
-        $attributes = $context !== null ? $this->spectra->getPersister()->buildAttributes($context) : [];
+        $attributes = $context instanceof RequestContext ? $this->spectra->getPersister()->buildAttributes($context) : [];
         $decoded = $response?->json();
         $responseBody = is_array($decoded) ? Value::map($decoded) : null;
         $statusCode = $response?->status();
@@ -376,7 +377,7 @@ class PlaygroundClient
             completion_tokens: Value::int($attributes['completion_tokens'] ?? 0),
             total_cost_in_cents: Value::float($attributes['total_cost_in_cents'] ?? 0),
             latency_ms: Value::intOrNull($attributes['latency_ms'] ?? null),
-            request_id: $context !== null && $this->isRecorded() ? $context->id : null,
+            request_id: $context instanceof RequestContext && $this->isRecorded() ? $context->id : null,
         );
     }
 
@@ -393,7 +394,7 @@ class PlaygroundClient
 
         $call = (new SpectraRequest)->forceFill(['provider' => $provider, 'endpoint' => $endpoint, 'response' => $responseBody]);
 
-        return rescue(fn () => $this->textExtractor->reply($call), report: false);
+        return rescue(fn (): ?string => $this->textExtractor->reply($call), report: false);
     }
 
     /**
@@ -401,11 +402,11 @@ class PlaygroundClient
      */
     protected function fallbackError(?Response $response): ?string
     {
-        if ($response === null) {
+        if (! $response instanceof Response) {
             return 'The provider could not be reached.';
         }
 
-        return $response->successful() ? null : app(Redactor::class)->scrubSecrets($response->body());
+        return $response->successful() ? null : resolve(Redactor::class)->scrubSecrets($response->body());
     }
 
     /**
@@ -414,7 +415,7 @@ class PlaygroundClient
     protected function isRecorded(): bool
     {
         return $this->spectra->isEnabled()
-            && config('spectra.storage.store_requests', true)
+            && config('spectra.storage.store_requests', default: true)
             && ! RecordingSwitch::isPaused();
     }
 
@@ -432,7 +433,7 @@ class PlaygroundClient
             }
 
             // An Anthropic tool_use block with no arguments has `input: {}`.
-            $isObjectKey = in_array($key, self::OBJECT_KEYS, true) || ($key === 'input' && ($data['type'] ?? null) === 'tool_use');
+            $isObjectKey = in_array($key, self::OBJECT_KEYS, strict: true) || ($key === 'input' && ($data['type'] ?? null) === 'tool_use');
 
             $data[$key] = $value === [] && $isObjectKey ? (object) [] : $this->withEmptyObjects($value);
         }

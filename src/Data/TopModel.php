@@ -32,7 +32,7 @@ readonly class TopModel extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): TopModel => new self(
             model: $item->model,
             provider: $item->provider,
             count: Value::int($item->count),

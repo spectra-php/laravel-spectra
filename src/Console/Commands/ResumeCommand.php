@@ -14,8 +14,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * Resumes recording after spectra:pause or a pause from the dashboard.
  */
 #[AsCommand(name: 'spectra:resume')]
-#[Description('Resume recording AI requests')]
-#[Signature('spectra:resume')]
+#[Description(description: 'Resume recording AI requests')]
+#[Signature(signature: 'spectra:resume')]
 class ResumeCommand extends Command
 {
     /**

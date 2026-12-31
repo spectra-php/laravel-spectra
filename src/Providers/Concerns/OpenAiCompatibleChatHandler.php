@@ -139,7 +139,8 @@ abstract class OpenAiCompatibleChatHandler implements ExtractsModelFromResponse,
      */
     public function extractResponse(array $response): ?string
     {
-        $content = data_get($response, 'choices.0.message.content') ?? data_get($response, 'choices.0.text');
+        $content = data_get($response, 'choices.0.message.content');
+        $content ??= data_get($response, 'choices.0.text');
 
         if (is_string($content)) {
             return $content;
@@ -150,8 +151,8 @@ abstract class OpenAiCompatibleChatHandler implements ExtractsModelFromResponse,
         }
 
         $texts = collect($content)
-            ->map(fn (mixed $part) => is_array($part) ? ($part['text'] ?? null) : $part)
-            ->filter(fn (mixed $text) => filled($text));
+            ->map(fn (mixed $part): mixed => is_array($part) ? ($part['text'] ?? null) : $part)
+            ->filter(fn (mixed $text): bool => filled($text));
 
         return $texts->isNotEmpty() ? $texts->implode("\n") : null;
     }

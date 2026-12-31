@@ -48,7 +48,7 @@ trait ParsesRequestData
                 return Value::map($fields);
             }
 
-            $decoded = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($contents, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
 
             return Value::map($decoded);
         } catch (\Throwable) {
@@ -148,11 +148,11 @@ trait ParsesRequestData
             $body = $request->body();
 
             if (filled($body)) {
-                return Value::map(json_decode($body, true, 512, JSON_THROW_ON_ERROR));
+                return Value::map(json_decode($body, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR));
             }
 
             return [];
-        }, [], false);
+        }, [], report: false);
     }
 
     /**

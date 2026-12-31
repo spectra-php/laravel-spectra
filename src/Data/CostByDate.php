@@ -29,7 +29,7 @@ readonly class CostByDate extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): CostByDate => new self(
             date: Value::string($item->date),
             cost: Value::float($item->cost),
         ));

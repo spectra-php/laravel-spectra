@@ -121,7 +121,7 @@ class AnnotationQueues
      */
     public function add(string $queue, string $traceId, ?string $requestId = null): bool
     {
-        if (! config('spectra.enabled', true) || RecordingSwitch::isPaused()) {
+        if (! config('spectra.enabled', default: true) || RecordingSwitch::isPaused()) {
             return false;
         }
 
@@ -202,7 +202,7 @@ class AnnotationQueues
             'status' => $status->value,
             'comment' => filled($comment) ? $comment : null,
             'reviewer_type' => $reviewer?->getMorphClass(),
-            'reviewer_id' => $reviewer !== null ? Value::string($reviewer->getKey()) : null,
+            'reviewer_id' => $reviewer instanceof Model ? Value::string($reviewer->getKey()) : null,
             'reviewed_at' => Date::now(),
         ];
 

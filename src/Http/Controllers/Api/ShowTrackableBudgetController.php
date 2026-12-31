@@ -7,6 +7,7 @@ namespace Spectra\Http\Controllers\Api;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Spectra\Data\Responses\TrackableBudgetResponse;
+use Spectra\Models\SpectraBudget;
 use Spectra\Support\Budget\BudgetAccess;
 use Spectra\Support\Budget\TrackableBudgets;
 
@@ -30,7 +31,7 @@ class ShowTrackableBudgetController extends BaseApiController
 
         return TrackableBudgetResponse::fromBudget(
             $budget,
-            $budget === null ? new Collection : $budgets->limits($budget),
+            $budget instanceof SpectraBudget ? $budgets->limits($budget) : new Collection,
             BudgetAccess::allowed(),
         );
     }

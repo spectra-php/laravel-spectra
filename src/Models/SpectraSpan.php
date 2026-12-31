@@ -6,9 +6,12 @@ namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spectra\Database\Factories\SpectraSpanFactory;
 use Spectra\Enums\SpanKind;
 use Spectra\Enums\SpanStatus;
 use Spectra\Support\Casts\PreciseDateTime;
@@ -38,8 +41,12 @@ use Spectra\Support\Value;
  */
 #[Guarded(['id'])]
 #[WithoutTimestamps]
+#[UseFactory(factoryClass: SpectraSpanFactory::class)]
 class SpectraSpan extends Model
 {
+    /** @use HasFactory<SpectraSpanFactory> */
+    use HasFactory;
+
     use HasUuids;
 
     /**

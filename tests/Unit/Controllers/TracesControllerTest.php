@@ -26,12 +26,12 @@ const SEARCH_TRACE = '6a1f0c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b';
 
 function callTraces(array $query = []): array
 {
-    return app()->call([app(TracesController::class), '__invoke'], ['request' => new Request(['period' => 'all', ...$query])])->toArray();
+    return app()->call([resolve(TracesController::class), '__invoke'], ['request' => new Request(['period' => 'all', ...$query])])->toArray();
 }
 
 function callTrace(string $traceId): array
 {
-    return app()->call([app(ShowTraceController::class), '__invoke'], ['traceId' => $traceId])->toArray();
+    return app()->call([resolve(ShowTraceController::class), '__invoke'], ['traceId' => $traceId])->toArray();
 }
 
 /**
@@ -51,7 +51,7 @@ function checkoutCall(int $offsetMs, array $attributes = []): SpectraRequest
     ]);
 }
 
-it('lists one row of totals per trace', function () {
+it('lists one row of totals per trace', function (): void {
     checkoutCall(0, ['origin' => 'POST /checkout', 'model' => 'text-embedding-3-small', 'latency_ms' => 120, 'total_cost_in_cents' => 1, 'prompt_tokens' => 50]);
     checkoutCall(150, ['origin' => 'POST /checkout', 'model' => 'gpt-4o', 'latency_ms' => 900, 'total_cost_in_cents' => 40, 'prompt_tokens' => 400, 'completion_tokens' => 100]);
     checkoutCall(1100, ['origin' => 'App\Jobs\SendReceipt', 'model' => 'gpt-4o', 'status_code' => 500, 'latency_ms' => 300, 'total_cost_in_cents' => 900]);
@@ -74,14 +74,14 @@ it('lists one row of totals per trace', function () {
         ->and(collect($trace['models'])->pluck('model')->all())->toBe(['text-embedding-3-small', 'gpt-4o']);
 });
 
-it('starts calls saved before started_at existed at created_at', function () {
+it('starts calls saved before started_at existed at created_at', function (): void {
     SpectraRequest::factory()->create(['trace_id' => CHECKOUT_TRACE, 'started_at' => null, 'created_at' => Date::parse('2026-11-03 10:00:00'), 'latency_ms' => 500]);
     SpectraRequest::factory()->create(['trace_id' => CHECKOUT_TRACE, 'started_at' => null, 'created_at' => Date::parse('2026-11-03 10:00:02'), 'latency_ms' => 500]);
 
     expect(callTraces()['data'][0]['duration_ms'])->toBe(2500);
 });
 
-it('keeps every call of a trace in its totals when a filter matches one call', function () {
+it('keeps every call of a trace in its totals when a filter matches one call', function (): void {
     checkoutCall(0, ['model' => 'text-embedding-3-small', 'total_cost_in_cents' => 1]);
     checkoutCall(100, ['model' => 'gpt-4o', 'total_cost_in_cents' => 40]);
     SpectraRequest::factory()->create(['trace_id' => SEARCH_TRACE, 'model' => 'claude-x', 'total_cost_in_cents' => 7]);
@@ -93,7 +93,7 @@ it('keeps every call of a trace in its totals when a filter matches one call', f
         ->and($json['data'][0]['total_cost_in_cents'])->toEqualWithDelta(41.0, 0.0001);
 });
 
-it('keeps only the traces with a call attributed to the trackable type asked for', function () {
+it('keeps only the traces with a call attributed to the trackable type asked for', function (): void {
     checkoutCall(0, ['trackable_type' => 'App\\Models\\User', 'trackable_id' => '1']);
     checkoutCall(100, ['trackable_type' => 'App\\Models\\User', 'trackable_id' => '1']);
     SpectraRequest::factory()->create(['trace_id' => SEARCH_TRACE, 'trackable_type' => 'App\\Models\\Team', 'trackable_id' => '1']);
@@ -106,7 +106,7 @@ it('keeps only the traces with a call attributed to the trackable type asked for
         ->and($json['available_trackable_types'])->toBe(['App\\Models\\Team', 'App\\Models\\User']);
 });
 
-it('keeps only traces with a failed call when filtering by errors', function () {
+it('keeps only traces with a failed call when filtering by errors', function (): void {
     checkoutCall(0, ['status_code' => 200]);
     checkoutCall(100, ['status_code' => 429]);
     SpectraRequest::factory()->create(['trace_id' => SEARCH_TRACE, 'status_code' => 200]);
@@ -114,7 +114,7 @@ it('keeps only traces with a failed call when filtering by errors', function () 
     expect(collect(callTraces(['status' => 'error'])['data'])->pluck('trace_id')->all())->toBe([CHECKOUT_TRACE]);
 });
 
-it('finds a trace by its exact id or by the origin of a call', function () {
+it('finds a trace by its exact id or by the origin of a call', function (): void {
     checkoutCall(0, ['origin' => 'POST /checkout']);
     SpectraRequest::factory()->create(['trace_id' => SEARCH_TRACE, 'origin' => 'artisan reports:send']);
 
@@ -122,7 +122,7 @@ it('finds a trace by its exact id or by the origin of a call', function () {
         ->and(collect(callTraces(['search' => 'checkout'])['data'])->pluck('trace_id')->all())->toBe([CHECKOUT_TRACE]);
 });
 
-it('sorts traces by cost and by duration', function () {
+it('sorts traces by cost and by duration', function (): void {
     checkoutCall(0, ['latency_ms' => 100, 'total_cost_in_cents' => 50]);
     SpectraRequest::factory()->create(['trace_id' => SEARCH_TRACE, 'latency_ms' => 5000, 'total_cost_in_cents' => 2]);
 
@@ -130,7 +130,7 @@ it('sorts traces by cost and by duration', function () {
         ->and(collect(callTraces(['sort_by' => 'duration'])['data'])->pluck('trace_id')->all())->toBe([SEARCH_TRACE, CHECKOUT_TRACE]);
 });
 
-it('sums the summary over every matching trace, not just the page', function () {
+it('sums the summary over every matching trace, not just the page', function (): void {
     checkoutCall(0, ['total_cost_in_cents' => 30]);
     checkoutCall(100, ['status_code' => 500]);
     SpectraRequest::factory()->create(['trace_id' => SEARCH_TRACE, 'total_cost_in_cents' => 10]);
@@ -144,7 +144,7 @@ it('sums the summary over every matching trace, not just the page', function () 
         ->and($summary['avg_request_count'])->toBe(1.5);
 });
 
-it('names the trackable of a trace only when all its calls share one', function () {
+it('names the trackable of a trace only when all its calls share one', function (): void {
     $ada = User::query()->create(['name' => 'Ada', 'email' => 'ada@example.com', 'password' => 'secret']);
     $grace = User::query()->create(['name' => 'Grace', 'email' => 'grace@example.com', 'password' => 'secret']);
 
@@ -159,7 +159,7 @@ it('names the trackable of a trace only when all its calls share one', function 
         ->and($traces[SEARCH_TRACE]['trackable'])->toBeNull();
 });
 
-it('shows a trace with its calls on one millisecond timeline', function () {
+it('shows a trace with its calls on one millisecond timeline', function (): void {
     $tag = SpectraTag::findOrCreateByName('checkout');
     $first = checkoutCall(0, ['origin' => 'POST /checkout', 'model' => 'gpt-4o', 'latency_ms' => 120, 'total_cost_in_cents' => 4]);
     $first->tags()->attach($tag);
@@ -181,24 +181,24 @@ it('shows a trace with its calls on one millisecond timeline', function () {
         ->and($trace['tags'])->toBe(['checkout']);
 });
 
-it('marks the current call and its place in the trace on the request screen', function () {
+it('marks the current call and its place in the trace on the request screen', function (): void {
     checkoutCall(0);
     $second = checkoutCall(400);
 
-    $trace = app()->call([app(ShowRequestController::class), '__invoke'], ['id' => $second->id])->toArray()['trace'];
+    $trace = app()->call([resolve(ShowRequestController::class), '__invoke'], ['id' => $second->id])->toArray()['trace'];
 
     expect($trace['position'])->toBe(2)
         ->and(collect($trace['requests'])->pluck('is_current')->all())->toBe([false, true]);
 });
 
-it('lists nothing and says the trace migrations are missing until they run', function () {
-    Schema::table('spectra_requests', function (Blueprint $table) {
+it('lists nothing and says the trace migrations are missing until they run', function (): void {
+    Schema::table('spectra_requests', function (Blueprint $table): void {
         $table->dropIndex('spectra_requests_trace_id_started_at_index');
         $table->dropColumn(['started_at', 'origin', 'span_id']);
     });
     Log::spy();
     Spectra::withTraceId(CHECKOUT_TRACE);
-    Spectra::track('openai', 'gpt-4o', fn () => ['choices' => [['message' => ['content' => 'Hi']]]]);
+    Spectra::track('openai', 'gpt-4o', fn (): array => ['choices' => [['message' => ['content' => 'Hi']]]]);
 
     $list = callTraces();
     $trace = callTrace(CHECKOUT_TRACE);
@@ -212,6 +212,6 @@ it('lists nothing and says the trace migrations are missing until they run', fun
         ->and($trace['requests'])->toBe([]);
 });
 
-it('answers 404 for a trace with no calls', function () {
+it('answers 404 for a trace with no calls', function (): void {
     callTrace('9f8e7d6c-5b4a-4f3e-8d2c-1b0a9f8e7d6c');
 })->throws(NotFoundHttpException::class);

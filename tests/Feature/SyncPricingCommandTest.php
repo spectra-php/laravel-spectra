@@ -18,7 +18,7 @@ use Workbench\App\Pricing\Feeds\ModelsDevPrices;
  * its models in place: one feed id per catalog model, new models only when
  * models.dev agrees, and nothing that was declined.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->bundled = FakeCatalogs::useBundled([
         'openai' => [
             ...FakeCatalogs::openaiSection(),
@@ -34,7 +34,7 @@ beforeEach(function () {
     $this->declined = storage_path('framework/testing/sync-declined-'.uniqid().'.json');
     $this->app->make(Kernel::class)->registerCommand($this->app->make(SyncPricingCommand::class));
 
-    $this->openai = fn (array $prices) => ['litellm_provider' => 'openai', 'mode' => 'chat', ...$prices];
+    $this->openai = fn (array $prices): array => ['litellm_provider' => 'openai', 'mode' => 'chat', ...$prices];
 
     $this->feeds = fn (array $litellm = [], array $modelsDev = []) => Http::fake([
         LiteLlmFeed::SOURCE => Http::response($litellm),
@@ -42,14 +42,14 @@ beforeEach(function () {
     ]);
 
     $this->sync = fn (array $options = []) => $this->artisan('spectra:pricing-sync', ['--declined' => $this->declined, ...$options]);
-    $this->models = fn (string $provider = 'openai') => json_decode(File::get($this->bundled), true, 512, JSON_THROW_ON_ERROR)['providers'][$provider]['models'];
+    $this->models = fn (string $provider = 'openai'): mixed => json_decode(File::get($this->bundled), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR)['providers'][$provider]['models'];
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::delete([$this->bundled, $this->declined]);
 });
 
-it('writes the feed prices that differ to the catalog and leaves the rest as it was', function () {
+it('writes the feed prices that differ to the catalog and leaves the rest as it was', function (): void {
     ($this->feeds)([
         'gpt-x' => ($this->openai)([
             'input_cost_per_token' => 0.9e-6, 'output_cost_per_token' => 4e-6, 'cache_read_input_token_cost' => 0.1e-6,
@@ -73,7 +73,7 @@ it('writes the feed prices that differ to the catalog and leaves the rest as it 
         ->and(($this->models)('scaleway'))->toHaveKey('claude-x');
 });
 
-it('adds a new model only when models.dev lists it at the same price', function () {
+it('adds a new model only when models.dev lists it at the same price', function (): void {
     ($this->feeds)(
         litellm: [
             'gpt-new' => ($this->openai)(['input_cost_per_token' => 2e-6, 'output_cost_per_token' => 8e-6]),
@@ -103,7 +103,7 @@ it('adds a new model only when models.dev lists it at the same price', function 
         ->and($models['gpt-new']['tiers'])->toBe([['tier' => 'standard', 'input_price' => 200, 'output_price' => 800]]);
 });
 
-it('adds no new models when models.dev cannot be loaded', function () {
+it('adds no new models when models.dev cannot be loaded', function (): void {
     Sleep::fake();
     Http::fake([
         LiteLlmFeed::SOURCE => Http::response(['gpt-new' => ($this->openai)(['input_cost_per_token' => 2e-6, 'output_cost_per_token' => 8e-6])]),
@@ -118,7 +118,7 @@ it('adds no new models when models.dev cannot be loaded', function () {
     expect(($this->models)())->not->toHaveKey('gpt-new');
 });
 
-it('bills a model at its own id and reports an alias the feed prices differently', function () {
+it('bills a model at its own id and reports an alias the feed prices differently', function (): void {
     ($this->feeds)([
         'gpt-x-latest' => ($this->openai)(['input_cost_per_token' => 3e-6, 'output_cost_per_token' => 9e-6]),
         'gpt-x' => ($this->openai)(['input_cost_per_token' => 1.2e-6, 'output_cost_per_token' => 4e-6]),
@@ -133,7 +133,7 @@ it('bills a model at its own id and reports an alias the feed prices differently
     expect(($this->models)()['gpt-x']['tiers'][0]['input_price'])->toBe(120);
 });
 
-it('uses a dated snapshot when the feed lacks the model under its own id', function () {
+it('uses a dated snapshot when the feed lacks the model under its own id', function (): void {
     ($this->feeds)(['gpt-y-2026-01-01' => ($this->openai)(['input_cost_per_token' => 0.4e-6, 'output_cost_per_token' => 1.2e-6])]);
 
     ($this->sync)()->assertSuccessful();
@@ -141,7 +141,7 @@ it('uses a dated snapshot when the feed lacks the model under its own id', funct
     expect(($this->models)()['gpt-y']['tiers'][0]['input_price'])->toBe(40);
 });
 
-it('leaves a declined change alone until the feed changes that price', function () {
+it('leaves a declined change alone until the feed changes that price', function (): void {
     $feed = fn (float $input) => ($this->feeds)(['gpt-x' => ($this->openai)([
         'input_cost_per_token' => $input, 'output_cost_per_token' => 4e-6,
         'input_cost_per_token_above_200k_tokens' => 2.5e-6, 'output_cost_per_token_above_200k_tokens' => 6e-6,
@@ -151,7 +151,7 @@ it('leaves a declined change alone until the feed changes that price', function 
     $feed(0.9e-6);
     ($this->sync)(['--decline' => true])->expectsOutputToContain('Declined 2 changes')->assertSuccessful();
 
-    expect(json_decode(File::get($this->declined), true, 512, JSON_THROW_ON_ERROR))->toBe([
+    expect(json_decode(File::get($this->declined), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR))->toBe([
         'openai|gpt-x|standard>200000|input_price' => 250.0,
         'openai|gpt-x|standard|input_price' => 90.0,
     ])->and(($this->models)())->toBe($before);
@@ -169,7 +169,7 @@ it('leaves a declined change alone until the feed changes that price', function 
         ->and(($this->models)()['gpt-x']['tiers'][1]['input_price'])->toBe(200);
 });
 
-it('converts a per-unit price to the catalog unit and ignores a rounded figure', function () {
+it('converts a per-unit price to the catalog unit and ignores a rounded figure', function (): void {
     ($this->feeds)([
         // $0.0000611 a second is the catalog's 0.3667 cents a minute, rounded.
         'whisper-x' => ['litellm_provider' => 'openai', 'mode' => 'audio_transcription', 'input_cost_per_second' => 6.11e-05],
@@ -188,7 +188,7 @@ it('converts a per-unit price to the catalog unit and ignores a rounded figure',
         ->and($models)->not->toHaveKey('tts-new');
 });
 
-it('adds a new embedding model as an embedding model', function () {
+it('adds a new embedding model as an embedding model', function (): void {
     ($this->feeds)(
         litellm: ['embed-new' => ($this->openai)(['mode' => 'embedding', 'input_cost_per_token' => 0.02e-6, 'output_cost_per_token' => 0.0])],
         modelsDev: ['openai' => ['models' => ['embed-new' => ['name' => 'Embed New', 'cost' => ['input' => 0.02, 'output' => 0]]]]],
@@ -199,7 +199,7 @@ it('adds a new embedding model as an embedding model', function () {
     expect(($this->models)()['embed-new']['type'])->toBe('embedding');
 });
 
-it('declines nothing on a dry run', function () {
+it('declines nothing on a dry run', function (): void {
     ($this->feeds)(['gpt-x' => ($this->openai)(['input_cost_per_token' => 0.9e-6, 'output_cost_per_token' => 4e-6])]);
 
     ($this->sync)(['--decline' => true, '--dry-run' => true])
@@ -209,7 +209,7 @@ it('declines nothing on a dry run', function () {
     expect(File::exists($this->declined))->toBeFalse();
 });
 
-it('refuses a declined changes file it cannot read, so no declined price is written', function () {
+it('refuses a declined changes file it cannot read, so no declined price is written', function (): void {
     ($this->feeds)(['gpt-x' => ($this->openai)(['input_cost_per_token' => 0.9e-6, 'output_cost_per_token' => 4e-6])]);
     File::put($this->declined, '{"openai|gpt-x|standard||input": 90,}');
     $before = File::get($this->bundled);
@@ -219,7 +219,7 @@ it('refuses a declined changes file it cannot read, so no declined price is writ
     expect(File::get($this->bundled))->toBe($before);
 });
 
-it('writes nothing on a dry run', function () {
+it('writes nothing on a dry run', function (): void {
     ($this->feeds)(['gpt-y' => ($this->openai)(['input_cost_per_token' => 0.4e-6, 'output_cost_per_token' => 1.2e-6])]);
     $before = File::get($this->bundled);
 
@@ -231,7 +231,7 @@ it('writes nothing on a dry run', function () {
     expect(File::get($this->bundled))->toBe($before);
 });
 
-it('fails without writing when the feed cannot be loaded', function () {
+it('fails without writing when the feed cannot be loaded', function (): void {
     Sleep::fake();
     Http::fake(['*' => Http::response('', 503)]);
     $before = File::get($this->bundled);
@@ -244,7 +244,7 @@ it('fails without writing when the feed cannot be loaded', function () {
     expect(File::get($this->bundled))->toBe($before);
 });
 
-it('refuses a provider the feed does not cover', function () {
+it('refuses a provider the feed does not cover', function (): void {
     ($this->feeds)();
 
     ($this->sync)(['provider' => ['scaleway']])

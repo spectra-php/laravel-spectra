@@ -31,7 +31,7 @@ class GetUserTrackableTypes
     {
         return array_values(array_filter(
             ($this->getAvailableTrackableTypes)(),
-            fn (string $type) => is_a(Relation::getMorphedModel($type) ?? $type, Authenticatable::class, true),
+            fn (string $type): bool => is_a(Relation::getMorphedModel($type) ?? $type, Authenticatable::class, allow_string: true),
         ));
     }
 }

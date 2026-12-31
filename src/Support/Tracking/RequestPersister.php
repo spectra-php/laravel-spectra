@@ -49,17 +49,17 @@ class RequestPersister
      */
     public function persist(RequestContext $context): SpectraRequest
     {
-        if (! config('spectra.enabled', true) || RecordingSwitch::isPaused()) {
+        if (! config('spectra.enabled', default: true) || RecordingSwitch::isPaused()) {
             return new SpectraRequest;
         }
 
         // The tools the model asked for before this call, when tool spans are on.
-        rescue(fn () => app(ToolSpanRecorder::class)->callFinished($context));
+        rescue(fn () => resolve(ToolSpanRecorder::class)->callFinished($context));
 
         try {
             return $this->store($context);
-        } catch (Throwable $e) {
-            report($e);
+        } catch (Throwable $throwable) {
+            report($throwable);
 
             return (new SpectraRequest)->forceFill($this->safeAttributes($context));
         }
@@ -72,7 +72,7 @@ class RequestPersister
     {
         $attributes = $this->buildAttributes($context);
 
-        if (! config('spectra.storage.store_requests', true)) {
+        if (! config('spectra.storage.store_requests', default: true)) {
             $request = (new SpectraRequest)->forceFill($attributes);
             $this->exportToIntegrations($request);
 
@@ -84,7 +84,7 @@ class RequestPersister
         // The review queues that sample this call's trace, picked now from
         // config and written with the row, so the queue setting keeps that
         // write off the request too.
-        $reviewQueues = rescue(fn () => app(AnnotationQueues::class)->sampling($context, $this->isFailed($context)), []);
+        $reviewQueues = rescue(fn () => resolve(AnnotationQueues::class)->sampling($context, $this->isFailed($context)), []);
 
         if (config('spectra.queue.enabled')) {
             // A retried job must update the row an earlier attempt saved,
@@ -113,9 +113,9 @@ class RequestPersister
         $columns = $context->toArray();
 
         $pricingTier = $context->pricingTier
-            ?? app(PricingLookup::class)->defaultTier($context->provider)->value;
+            ?? resolve(PricingLookup::class)->defaultTier($context->provider)->value;
 
-        $cost = config('spectra.costs.enabled', true)
+        $cost = config('spectra.costs.enabled', default: true)
             ? $this->costCalculator->forContext($context, $pricingTier)
             : ['total_cost_in_cents' => 0.0];
 
@@ -178,8 +178,8 @@ class RequestPersister
             'is_streaming' => $context->isStreaming,
             'status_code' => $context->httpStatus,
             'error_type' => $context->errorType,
-            'error_message' => $this->redact($this->truncate(app(Redactor::class)->scrubSecrets($context->errorMessage), 10_000)),
-            'error_fingerprint' => $this->isFailed($context) ? app(ErrorFingerprint::class)->for($context->provider, $context->httpStatus, $context->errorType, $context->errorMessage, [$context->model, $context->snapshot]) : null,
+            'error_message' => $this->redact($this->truncate(resolve(Redactor::class)->scrubSecrets($context->errorMessage), 10_000)),
+            'error_fingerprint' => $this->isFailed($context) ? resolve(ErrorFingerprint::class)->for($context->provider, $context->httpStatus, $context->errorType, $context->errorMessage, [$context->model, $context->snapshot]) : null,
             'media_storage_path' => $context->mediaStoragePath ?: null,
             'metadata' => $this->sanitizeForJson($context->metadata) ?: null,
             'request_source' => $context->requestSource,
@@ -204,7 +204,7 @@ class RequestPersister
      */
     protected function keepsPayload(RequestContext $context): bool
     {
-        return app(PayloadSampler::class)->keeps($context->traceId, $this->isFailed($context));
+        return resolve(PayloadSampler::class)->keeps($context->traceId, $this->isFailed($context));
     }
 
     /**
@@ -221,7 +221,7 @@ class RequestPersister
      */
     protected function redact(mixed $value): mixed
     {
-        return app(Redactor::class)->redact($value);
+        return resolve(Redactor::class)->redact($value);
     }
 
     /**
@@ -229,7 +229,7 @@ class RequestPersister
      */
     protected function resolveDisplayName(string $provider, string $model): string
     {
-        return app(PricingLookup::class)->getDisplayName($provider, $model) ?? $model;
+        return resolve(PricingLookup::class)->getDisplayName($provider, $model) ?? $model;
     }
 
     /**
@@ -295,7 +295,7 @@ class RequestPersister
         $payload = $this->transformer->transform($request);
 
         // A listener of the app's that throws must not cost it the export.
-        rescue(fn () => RequestTracked::dispatch($payload));
+        rescue(fn () => event(new RequestTracked($payload)));
 
         if (! config('spectra.integrations.opentelemetry.enabled')) {
             return;
@@ -358,18 +358,18 @@ class RequestPersister
             return $response;
         }
 
-        $filter = app(RequestDataFilter::class);
+        $filter = resolve(RequestDataFilter::class);
         $response = Value::map($response);
 
-        if (! config('spectra.storage.store_system_prompts', true)) {
+        if (! config('spectra.storage.store_system_prompts', default: true)) {
             $response = $filter->withoutSystemPrompts($response);
         }
 
-        if (! config('spectra.storage.store_tools', true)) {
+        if (! config('spectra.storage.store_tools', default: true)) {
             $response = $filter->withoutTools($response);
         }
 
-        if ($context->modelType === ModelType::Embedding->value && ! config('spectra.storage.store_embeddings', false)) {
+        if ($context->modelType === ModelType::Embedding->value && ! config('spectra.storage.store_embeddings', default: false)) {
             // OpenAI / Mistral: data[].embedding
             if (is_array($response['data'] ?? null)) {
                 foreach ($response['data'] as $i => $item) {
@@ -422,6 +422,6 @@ class RequestPersister
      */
     protected function sanitizeForJson(mixed $data): mixed
     {
-        return app(RequestDataFilter::class)->withoutBinary($data);
+        return resolve(RequestDataFilter::class)->withoutBinary($data);
     }
 }

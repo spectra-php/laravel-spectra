@@ -77,7 +77,9 @@ of properties and methods. Calling them is unchanged. If you extend one:
 
 - A model's scopes are `#[Scope]` methods: `scopeSuccessful()` is now a
   protected `successful()`. Rename an override and add `#[Scope]`.
-  `scopeProvider()` and `scopeModel()` keep their names.
+  `scopeProvider()` and `scopeModel()` moved to the query builder of both
+  models, `ProviderModelBuilder`: `->provider('openai')` works as before, and
+  a query builder of your own should extend that class.
 - A model's accessors are `Attribute` methods: `getSlugAttribute()` is now a
   protected `slug()`. Reading `$tag->slug` is unchanged.
 - A command's `#[Signature]` is not inherited: put `#[Signature]` and

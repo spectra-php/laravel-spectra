@@ -24,8 +24,8 @@ use Spectra\Support\Value;
  * cost, timing and error, as the dashboard's request page shows it. Long
  * text is cut at `max_chars`, so a large payload can't flood the agent.
  */
-#[Name('get-request')]
-#[Description('Get one recorded AI call in full: the last user message and the reply as text, the stored request and response bodies, tokens, cost, latency, error, tags, metadata and its trace. Long text is cut at max_chars.')]
+#[Name(value: 'get-request')]
+#[Description(value: 'Get one recorded AI call in full: the last user message and the reply as text, the stored request and response bodies, tokens, cost, latency, error, tags, metadata and its trace. Long text is cut at max_chars.')]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetRequestTool extends SpectraTool

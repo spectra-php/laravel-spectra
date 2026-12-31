@@ -10,7 +10,7 @@ use Spectra\Support\Value;
  * Value gives untyped input (provider JSON, config, raw query columns) its
  * type: scalars are cast as PHP casts them, anything else gives the default.
  */
-it('casts scalars to numbers as PHP does and gives the default for anything else', function (mixed $value, int $int, float $float) {
+it('casts scalars to numbers as PHP does and gives the default for anything else', function (mixed $value, int $int, float $float): void {
     expect(Value::int($value))->toBe($int)
         ->and(Value::float($value))->toBe($float);
 })->with([
@@ -24,13 +24,13 @@ it('casts scalars to numbers as PHP does and gives the default for anything else
     'an object' => [new stdClass, 0, 0.0],
 ]);
 
-it('uses the default it is given when there is no number', function () {
-    expect(Value::int(null, 7))->toBe(7)
+it('uses the default it is given when there is no number', function (): void {
+    expect(Value::int(value: null, default: 7))->toBe(7)
         ->and(Value::float(['x'], 1.5))->toBe(1.5)
-        ->and(Value::string(null, 'none'))->toBe('none');
+        ->and(Value::string(value: null, default: 'none'))->toBe('none');
 });
 
-it('casts scalars and stringable objects to strings', function () {
+it('casts scalars and stringable objects to strings', function (): void {
     $stringable = new class implements Stringable
     {
         public function __toString(): string
@@ -40,28 +40,28 @@ it('casts scalars and stringable objects to strings', function () {
     };
 
     expect(Value::string(42))->toBe('42')
-        ->and(Value::string(false))->toBe('')
+        ->and(Value::string(value: false))->toBe('')
         ->and(Value::string($stringable))->toBe('as text')
         ->and(Value::string(['a']))->toBe('')
         ->and(Value::stringOrNull('gpt-5.2'))->toBe('gpt-5.2')
-        ->and(Value::stringOrNull(null))->toBeNull()
+        ->and(Value::stringOrNull(value: null))->toBeNull()
         ->and(Value::stringOrNull(['a']))->toBeNull();
 });
 
-it('reads an enum as its value, the way Laravel takes one for a queue or a disk', function () {
+it('reads an enum as its value, the way Laravel takes one for a queue or a disk', function (): void {
     expect(Value::string(PricingTier::Batch))->toBe('batch')
         ->and(Value::stringOrNull(PricingTier::Batch))->toBe('batch')
         ->and(Value::stringOrNull(ModelType::Text))->toBe(ModelType::Text->value);
 });
 
-it('keeps a missing number apart from zero', function () {
+it('keeps a missing number apart from zero', function (): void {
     expect(Value::intOrNull('0'))->toBe(0)
-        ->and(Value::intOrNull(null))->toBeNull()
+        ->and(Value::intOrNull(value: null))->toBeNull()
         ->and(Value::floatOrNull('1.5'))->toBe(1.5)
         ->and(Value::floatOrNull([]))->toBeNull();
 });
 
-it('reads a nested key, one level per key, and gives null when a level is missing', function () {
+it('reads a nested key, one level per key, and gives null when a level is missing', function (): void {
     $data = ['usage' => ['prompt_tokens' => 10, 'by_model' => ['gpt-4.1' => 3]], 'model' => 'gpt-4.1'];
 
     expect(Value::get($data, 'usage', 'prompt_tokens'))->toBe(10)
@@ -72,13 +72,13 @@ it('reads a nested key, one level per key, and gives null when a level is missin
         ->and(Value::get($data))->toBe($data);
 });
 
-it('gives an empty array for anything that is not one', function () {
+it('gives an empty array for anything that is not one', function (): void {
     expect(Value::array(['a' => 1]))->toBe(['a' => 1])
         ->and(Value::array('text'))->toBe([])
         ->and(Value::map(['a' => 1]))->toBe(['a' => 1])
-        ->and(Value::map(null))->toBe([])
+        ->and(Value::map(value: null))->toBe([])
         ->and(Value::list([3 => 'a', 7 => 'b']))->toBe(['a', 'b'])
         ->and(Value::list(5))->toBe([])
         ->and(Value::maps([['id' => 1], 'text', ['id' => 2]]))->toBe([['id' => 1], ['id' => 2]])
-        ->and(Value::maps(null))->toBe([]);
+        ->and(Value::maps(value: null))->toBe([]);
 });

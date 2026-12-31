@@ -11,6 +11,7 @@ use Spectra\Data\Responses\DashboardTraceResponse;
 use Spectra\Enums\DashboardSection;
 use Spectra\Models\SpectraDashboard;
 use Spectra\Support\Dashboards\DashboardAccess;
+use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\Dashboards\DashboardViewer;
 
 /**
@@ -27,15 +28,15 @@ class DashboardTraceController
     {
         abort_unless(DashboardAccess::enabled(), 404);
 
-        $dashboard = SpectraDashboard::query()->where('is_active', true)->findOrFail($id);
+        $dashboard = SpectraDashboard::query()->where('is_active', '=', value: true)->findOrFail($id);
         $scope = $viewer->scope($dashboard, $user);
 
-        abort_if($scope === null, 403);
+        abort_if(! $scope instanceof DashboardScope, 403);
         abort_unless($dashboard->hasSection(DashboardSection::Traces), 404);
 
         $trace = $getTrace($scope, $traceId, $dashboard->showsCosts(), $dashboard->show_messages);
 
-        abort_if($trace === null, 404);
+        abort_if(! $trace instanceof DashboardTraceResponse, 404);
 
         return $trace;
     }

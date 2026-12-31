@@ -13,9 +13,9 @@ use Spectra\Tests\Fixtures\FakeCatalogs;
  * latest prices read from a URL, the app's own pricing file when it has one, and the cache. Recalculating the
  * stored requests' costs from the card is covered in RecalculateCostsTest.
  */
-beforeEach(function () {
-    Gate::define('viewSpectra', fn ($user = null) => true);
-    Gate::define('manageSpectra', fn ($user = null) => true);
+beforeEach(function (): void {
+    Gate::define('viewSpectra', fn ($user = null): true => true);
+    Gate::define('manageSpectra', fn ($user = null): true => true);
 
     $this->bundled = FakeCatalogs::useBundled();
     $this->path = storage_path('framework/testing/pricing-'.uniqid().'.json');
@@ -23,11 +23,11 @@ beforeEach(function () {
     config(['spectra.costs.catalog.path' => null]);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::delete([$this->path, $this->bundled]);
 });
 
-it('shows the bundled catalog, no file of your own and the cache', function () {
+it('shows the bundled catalog, no file of your own and the cache', function (): void {
     $this->getJson('/spectra/api/maintenance/pricing')
         ->assertOk()
         ->assertJsonPath('bundled.exists', true)
@@ -39,7 +39,7 @@ it('shows the bundled catalog, no file of your own and the cache', function () {
         ->assertJsonPath('cache.store', null);
 });
 
-it('shows the latest prices once they were fetched, and why a later fetch failed', function () {
+it('shows the latest prices once they were fetched, and why a later fetch failed', function (): void {
     // The copy needs a store that outlives a request, which the suite's array store does not.
     $cache = storage_path('framework/testing/cache-'.uniqid());
     config([
@@ -71,7 +71,7 @@ it('shows the latest prices once they were fetched, and why a later fetch failed
     File::deleteDirectory($cache);
 });
 
-it('summarises your pricing file', function () {
+it('summarises your pricing file', function (): void {
     config(['spectra.costs.catalog.path' => $this->path]);
     (new PricingFile($this->path))->write(['providers' => [
         'openai' => ['currency' => 'USD', 'scraped_at' => '2026-11-05', 'models' => [
@@ -88,7 +88,7 @@ it('summarises your pricing file', function () {
         ->assertJsonPath('file.providers.openai', ['scraped_at' => '2026-11-05', 'models' => 2]);
 });
 
-it('says when your pricing file is missing', function () {
+it('says when your pricing file is missing', function (): void {
     config(['spectra.costs.catalog.path' => $this->path]);
 
     $this->getJson('/spectra/api/maintenance/pricing')
@@ -97,7 +97,7 @@ it('says when your pricing file is missing', function () {
         ->assertJsonPath('file.providers', []);
 });
 
-it('says why the file cannot be read', function () {
+it('says why the file cannot be read', function (): void {
     config(['spectra.costs.catalog.path' => $this->path]);
     File::put($this->path, '{not json');
 

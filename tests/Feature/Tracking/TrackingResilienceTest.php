@@ -22,74 +22,74 @@ use Spectra\Support\Tracking\ResponseProcessor;
  * type is read as missing, and the request is still recorded with whatever
  * could be read, including its cost.
  */
-describe('Spectra::track()', function () {
-    it('returns the callback result when recording it fails', function () {
+describe('Spectra::track()', function (): void {
+    it('returns the callback result when recording it fails', function (): void {
         Exceptions::fake();
         $this->mock(ResponseProcessor::class)
             ->shouldReceive('processResponse')
             ->andThrow(new TypeError('handler read a malformed field'));
 
-        $result = Spectra::track('openai', 'gpt-4.1', fn () => ['answer' => 42]);
+        $result = Spectra::track('openai', 'gpt-4.1', fn (): array => ['answer' => 42]);
 
         expect($result)->toBe(['answer' => 42]);
         Exceptions::assertReported(TypeError::class);
     });
 
-    it('makes the AI call when an option is of the wrong type', function () {
+    it('makes the AI call when an option is of the wrong type', function (): void {
         Exceptions::fake();
 
-        $result = Spectra::track('openai', 'gpt-4.1', fn () => ['answer' => 42], ['tags' => 'not-a-list', 'metadata' => 'not-a-list']);
+        $result = Spectra::track('openai', 'gpt-4.1', fn (): array => ['answer' => 42], ['tags' => 'not-a-list', 'metadata' => 'not-a-list']);
 
         expect($result)->toBe(['answer' => 42])
             ->and(SpectraRequest::query()->count())->toBe(1);
         Exceptions::assertReported(TypeError::class);
     });
 
-    it('makes the AI call when the signed-in user cannot be looked up', function () {
+    it('makes the AI call when the signed-in user cannot be looked up', function (): void {
         Exceptions::fake();
         Auth::shouldReceive('user')->andThrow(new RuntimeException('the token service is down'));
 
-        $result = Spectra::track('openai', 'gpt-4.1', fn () => ['answer' => 42]);
+        $result = Spectra::track('openai', 'gpt-4.1', fn (): array => ['answer' => 42]);
 
         expect($result)->toBe(['answer' => 42]);
         Exceptions::assertReported(RuntimeException::class);
     });
 
-    it('takes a conversation id and a prompt version given as numbers', function () {
-        Spectra::track('openai', 'gpt-4.1', fn () => ['answer' => 42], ['conversation_id' => 42, 'prompt_name' => 'support', 'prompt_version' => 3]);
+    it('takes a conversation id and a prompt version given as numbers', function (): void {
+        Spectra::track('openai', 'gpt-4.1', fn (): array => ['answer' => 42], ['conversation_id' => 42, 'prompt_name' => 'support', 'prompt_version' => 3]);
 
         expect(SpectraRequest::query()->sole())
             ->conversation_id->toBe('42')
             ->prompt_version->toBe('3');
     });
 
-    it('records a response that holds bytes JSON cannot, with its daily stats', function () {
-        Spectra::track('openai', 'gpt-4.1', fn () => ['audio' => "\xFF\xFB\x90"]);
+    it('records a response that holds bytes JSON cannot, with its daily stats', function (): void {
+        Spectra::track('openai', 'gpt-4.1', fn (): array => ['audio' => "\xFF\xFB\x90"]);
 
         expect(SpectraRequest::query()->sole()->response['audio'])->toBe('[binary data]')
             ->and(SpectraDailyStat::query()->sum('request_count'))->toEqual(1);
     });
 
-    it('saves the span of a tool that returns bytes', function () {
-        Spectra::tool('render_chart', fn () => "\x89PNG\xFF");
+    it('saves the span of a tool that returns bytes', function (): void {
+        Spectra::tool('render_chart', fn (): string => "\x89PNG\xFF");
 
         expect(SpectraSpan::query()->sole()->name)->toBe('render_chart');
     });
 
-    it('rethrows the callback exception when recording the failure fails', function () {
+    it('rethrows the callback exception when recording the failure fails', function (): void {
         Exceptions::fake();
         $this->mock(RequestPersister::class)
             ->shouldReceive('persist')
             ->andThrow(new RuntimeException('database is down'));
 
-        expect(fn () => Spectra::track('openai', 'gpt-4.1', fn () => throw new LogicException('the app failed')))
+        expect(fn () => Spectra::track('openai', 'gpt-4.1', fn (): never => throw new LogicException('the app failed')))
             ->toThrow(LogicException::class, 'the app failed');
         Exceptions::assertReported(RuntimeException::class);
     });
 });
 
-describe('Spectra::stream()', function () {
-    it('keeps yielding text and records the stream when a chunk is malformed', function () {
+describe('Spectra::stream()', function (): void {
+    it('keeps yielding text and records the stream when a chunk is malformed', function (): void {
         Exceptions::fake();
         $tracker = Spectra::stream('openai', 'gpt-4.1');
         $chunks = [
@@ -112,7 +112,7 @@ describe('Spectra::stream()', function () {
             ->and($row->total_cost_in_cents)->toBeGreaterThan(0);
     });
 
-    it('yields the text when its request cannot be started, and reports that once', function () {
+    it('yields the text when its request cannot be started, and reports that once', function (): void {
         Exceptions::fake();
         $tracker = Spectra::stream('openai', 'gpt-4.1', ['tags' => 'not-a-list']);
 
@@ -125,7 +125,7 @@ describe('Spectra::stream()', function () {
         Exceptions::assertReportedCount(1);
     });
 
-    it('returns an unsaved request when recording the stream fails', function () {
+    it('returns an unsaved request when recording the stream fails', function (): void {
         Exceptions::fake();
         $this->mock(ResponseProcessor::class)
             ->shouldReceive('processResponse')
@@ -142,8 +142,8 @@ describe('Spectra::stream()', function () {
     });
 });
 
-describe('ResponseProcessor', function () {
-    it('records an OpenAI chat response whose fields have the wrong types, with its cost', function () {
+describe('ResponseProcessor', function (): void {
+    it('records an OpenAI chat response whose fields have the wrong types, with its cost', function (): void {
         Exceptions::fake();
         $body = $this->loadMockResponse('openai/completion.json');
         $body['id'] = ['chatcmpl-B9MBs8CjcvOU2jLn4n570S5qMJKcT'];
@@ -167,7 +167,7 @@ describe('ResponseProcessor', function () {
         Exceptions::assertNothingReported();
     });
 
-    it('records a failed request with the raw body when the error message is not a string', function () {
+    it('records a failed request with the raw body when the error message is not a string', function (): void {
         Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => ['quota' => 'exceeded']]], 429)]);
 
         Http::post('https://api.openai.com/v1/chat/completions', ['model' => 'gpt-4.1']);
@@ -176,9 +176,9 @@ describe('ResponseProcessor', function () {
             ->and(SpectraRequest::query()->sole()->status_code)->toBe(429);
     });
 
-    it('records a Gemini image response whose parts have the wrong types, with its cost', function () {
+    it('records a Gemini image response whose parts have the wrong types, with its cost', function (): void {
         Exceptions::fake();
-        config()->set('spectra.storage.media.enabled', true);
+        config()->set('spectra.storage.media.enabled', value: true);
         config()->set('spectra.storage.media.disk', 'spectra-test');
         Storage::fake('spectra-test');
         $body = $this->loadMockResponse('google/generate-content-image.json');
@@ -201,7 +201,7 @@ describe('ResponseProcessor', function () {
         Exceptions::assertNothingReported();
     });
 
-    it('records the request with its cost when a handler step throws', function () {
+    it('records the request with its cost when a handler step throws', function (): void {
         Exceptions::fake();
         app()->instance('spectra.provider.openai', new class extends OpenAI
         {
@@ -224,17 +224,17 @@ describe('ResponseProcessor', function () {
     });
 });
 
-describe('media downloads', function () {
-    it('stores the other images and still records the request when one download fails', function () {
+describe('media downloads', function (): void {
+    it('stores the other images and still records the request when one download fails', function (): void {
         Exceptions::fake();
-        config()->set('spectra.storage.media.enabled', true);
+        config()->set('spectra.storage.media.enabled', value: true);
         config()->set('spectra.storage.media.disk', 'spectra-test');
         Storage::fake('spectra-test');
         $body = $this->loadMockResponse('replicate/prediction-flux-1.1-pro.json');
         $body['output'] = ['https://replicate.delivery/a/broken.webp', 'https://replicate.delivery/b/fine.webp'];
         Http::fake([
             'api.replicate.com/*' => Http::response($body, 201),
-            'replicate.delivery/a/*' => fn () => throw new ConnectionException('Connection timed out'),
+            'replicate.delivery/a/*' => fn (): never => throw new ConnectionException('Connection timed out'),
             'replicate.delivery/b/*' => Http::response('webp-bytes', 200, ['Content-Type' => 'image/webp']),
         ]);
 
@@ -248,9 +248,9 @@ describe('media downloads', function () {
         Exceptions::assertReported(ConnectionException::class);
     });
 
-    it('keeps the other inline images when the disk refuses one', function (string $url, string $fixture, string $image, string $list) {
+    it('keeps the other inline images when the disk refuses one', function (string $url, string $fixture, string $image, string $list): void {
         Exceptions::fake();
-        config()->set('spectra.storage.media.enabled', true);
+        config()->set('spectra.storage.media.enabled', value: true);
         config()->set('spectra.storage.media.disk', 'spectra-test');
         Storage::set('spectra-test', $disk = Mockery::mock(Filesystem::class));
         $disk->shouldReceive('put')->times(3)->andReturn(true, false, true);
@@ -272,9 +272,9 @@ describe('media downloads', function () {
         'OpenRouter images' => ['https://openrouter.ai/api/v1/images', 'openrouter/images.json', 'data.0', 'data'],
     ]);
 
-    it('records the request without a media path when the disk refuses the file', function () {
+    it('records the request without a media path when the disk refuses the file', function (): void {
         Exceptions::fake();
-        config()->set('spectra.storage.media.enabled', true);
+        config()->set('spectra.storage.media.enabled', value: true);
         config()->set('spectra.storage.media.disk', 'spectra-test');
         // A disk that isn't set to throw answers false when it can't write.
         Storage::set('spectra-test', Mockery::mock(Filesystem::class, ['put' => false]));

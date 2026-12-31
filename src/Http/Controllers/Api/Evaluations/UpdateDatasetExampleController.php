@@ -15,7 +15,7 @@ use Spectra\Models\SpectraDataset;
  * `expected`, each any JSON value. Past runs keep the values they ran with.
  * Needs the annotateSpectra gate.
  */
-#[Authorize('annotateSpectra')]
+#[Authorize(ability: 'annotateSpectra')]
 class UpdateDatasetExampleController extends BaseApiController
 {
     /**

@@ -14,7 +14,7 @@ use Spectra\Tests\Fixtures\FakeCatalogs;
  * spectra:pricing-fetch downloads the latest prices now, and a running queue
  * worker picks up prices that were fetched after it started.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     // The copy needs a store that outlives the command, which the suite's array store does not.
     $this->cache = storage_path('framework/testing/cache-'.uniqid());
 
@@ -38,22 +38,22 @@ beforeEach(function () {
     };
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::delete($this->bundled);
     File::deleteDirectory($this->cache);
 });
 
-it('bills with the prices it fetched', function () {
+it('bills with the prices it fetched', function (): void {
     ($this->fakeCatalog)();
 
     $this->artisan('spectra:pricing-fetch')
         ->expectsOutputToContain('Fetched 1 models')
         ->assertSuccessful();
 
-    expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(120);
+    expect(resolve(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(120);
 });
 
-it('says when the installed version has newer prices', function () {
+it('says when the installed version has newer prices', function (): void {
     ($this->fakeCatalog)('2026-10-01T00:00:00+00:00');
 
     $this->artisan('spectra:pricing-fetch')
@@ -61,7 +61,7 @@ it('says when the installed version has newer prices', function () {
         ->assertSuccessful();
 });
 
-it('fails when the host is down', function () {
+it('fails when the host is down', function (): void {
     Http::fake(['prices.test/*' => Http::response('Unavailable', 503)]);
 
     $this->artisan('spectra:pricing-fetch')
@@ -69,7 +69,7 @@ it('fails when the host is down', function () {
         ->assertFailed();
 });
 
-it('keeps the token of a private copy out of what it shows', function (string $error) {
+it('keeps the token of a private copy out of what it shows', function (string $error): void {
     config(['spectra.costs.catalog.url' => 'https://user:secret@prices.test/catalog.json?token=secret']);
     Http::fake(['*prices.test/*' => Http::failedConnection($error)]);
 
@@ -85,7 +85,7 @@ it('keeps the token of a private copy out of what it shows', function (string $e
     'the url as Guzzle writes it' => 'cURL error 28: Timed out (see https://curl.se/libcurl/c/libcurl-errors.html) for https://user:***@prices.test/catalog.json?token=secret',
 ]);
 
-it('keeps a password that holds an @ out of what it shows', function () {
+it('keeps a password that holds an @ out of what it shows', function (): void {
     config(['spectra.costs.catalog.url' => 'https://user:first@second@prices.test/catalog.json']);
     Http::fake(['*prices.test/*' => Http::failedConnection('cURL error 28: Timed out for https://user:first@second@prices.test/catalog.json')]);
 
@@ -99,7 +99,7 @@ it('keeps a password that holds an @ out of what it shows', function () {
         ->error()->not->toContain('second');
 });
 
-it('fails when the cache store loses the prices once the command ends', function () {
+it('fails when the cache store loses the prices once the command ends', function (): void {
     config(['cache.default' => 'array']);
     Http::fake();
 
@@ -109,7 +109,7 @@ it('fails when the cache store loses the prices once the command ends', function
     Http::assertNothingSent();
 });
 
-it('fails when no url is configured', function () {
+it('fails when no url is configured', function (): void {
     config(['spectra.costs.catalog.url' => null]);
 
     $this->artisan('spectra:pricing-fetch')
@@ -117,28 +117,28 @@ it('fails when no url is configured', function () {
         ->assertFailed();
 });
 
-it('loads the prices again in a worker after an hour', function () {
-    $loaded = app(PricingLookup::class);
+it('loads the prices again in a worker after an hour', function (): void {
+    $loaded = resolve(PricingLookup::class);
     ($this->fakeCatalog)();
     $this->artisan('spectra:pricing-fetch')->assertSuccessful();
 
     ($this->startJob)('redis');
-    expect(app(PricingLookup::class))->toBe($loaded);
+    expect(resolve(PricingLookup::class))->toBe($loaded);
 
     $this->travel(61)->minutes();
     ($this->startJob)('redis');
-    expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(120);
+    expect(resolve(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(120);
 });
 
-it('loads the prices again before each worker job with a ttl of 0, and not for a sync job', function () {
+it('loads the prices again before each worker job with a ttl of 0, and not for a sync job', function (): void {
     config(['spectra.costs.catalog.ttl' => 0]);
-    $loaded = app(PricingLookup::class);
+    $loaded = resolve(PricingLookup::class);
     ($this->fakeCatalog)();
     $this->artisan('spectra:pricing-fetch')->assertSuccessful();
 
     ($this->startJob)('sync');
-    expect(app(PricingLookup::class))->toBe($loaded);
+    expect(resolve(PricingLookup::class))->toBe($loaded);
 
     ($this->startJob)('redis');
-    expect(app(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(120);
+    expect(resolve(PricingLookup::class)->get('openai', 'gpt-x')['input'])->toBe(120);
 });

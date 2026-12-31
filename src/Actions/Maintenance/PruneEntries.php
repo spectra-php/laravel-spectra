@@ -178,7 +178,7 @@ class PruneEntries
             $rows = SpectraRequest::query()
                 ->where('created_at', '<', $cutoff)
                 ->when($from !== null, fn ($query) => $query->where('created_at', '>=', $from))
-                ->where(fn ($query) => $query->whereNotNull('request')->orWhereNotNull('response'))->oldest()
+                ->where(fn (\Illuminate\Contracts\Database\Query\Builder $query) => $query->whereNotNull('request')->orWhereNotNull('response'))->oldest()
                 ->limit($chunk)
                 ->toBase()
                 ->get(['id', 'created_at']);
@@ -286,9 +286,9 @@ class PruneEntries
     protected function deleteMedia(array $paths): int
     {
         $files = collect($paths)
-            ->filter(fn ($value) => is_array($value))
+            ->filter(fn ($value): bool => is_array($value))
             ->flatten()
-            ->filter(fn ($path) => filled($path))
+            ->filter(fn ($path): bool => filled($path))
             ->values()
             ->all();
 
@@ -298,8 +298,8 @@ class PruneEntries
 
         try {
             Storage::disk(Value::stringOrNull(config('spectra.storage.media.disk', 'local')))->delete($files);
-        } catch (Throwable $e) {
-            report($e);
+        } catch (Throwable $throwable) {
+            report($throwable);
 
             return 0;
         }

@@ -39,7 +39,7 @@ function seedCapitals(): void
     $dataset->add(['country' => 'Atlantis'], expected: 'Poseidonia');
 }
 
-it('adds examples to a dataset made on first use', function () {
+it('adds examples to a dataset made on first use', function (): void {
     seedCapitals();
 
     expect(SpectraDataset::query()->sole()->name)->toBe('capitals')
@@ -47,8 +47,8 @@ it('adds examples to a dataset made on first use', function () {
         ->and(fn () => Spectra::dataset(Str::repeat('x', 101)))->toThrow(InvalidArgumentException::class);
 });
 
-it('adds a tracked call as an example, with its reply as expected when asked', function () {
-    Spectra::track('openai', 'gpt-4o', fn () => ['choices' => [['message' => ['content' => 'Paris.']]]], [
+it('adds a tracked call as an example, with its reply as expected when asked', function (): void {
+    Spectra::track('openai', 'gpt-4o', fn (): array => ['choices' => [['message' => ['content' => 'Paris.']]]], [
         'endpoint' => '/v1/chat/completions',
         'request_data' => ['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => 'Capital of France?']]],
     ]);
@@ -61,38 +61,38 @@ it('adds a tracked call as an example, with its reply as expected when asked', f
         ->and($example->source_request_id)->toBe($call->id);
 });
 
-it('ExactMatch ignores case and surrounding spaces', function () {
+it('ExactMatch ignores case and surrounding spaces', function (): void {
     expect((new ExactMatch)(' paris ', 'Paris'))->toBeTrue();
 });
 
-it('ExactMatch fails on a difference in case when case sensitive', function () {
+it('ExactMatch fails on a difference in case when case sensitive', function (): void {
     expect((new ExactMatch(caseSensitive: true))('paris', 'Paris'))->toBeFalse();
 });
 
-it('ExactMatch passes for an array equal to the expected one', function () {
+it('ExactMatch passes for an array equal to the expected one', function (): void {
     expect((new ExactMatch)(['a' => 1], ['a' => 1]))->toBeTrue();
 });
 
-it('ExactMatch answers null without an expected value', function () {
+it('ExactMatch answers null without an expected value', function (): void {
     expect((new ExactMatch)('Paris', null))->toBeNull();
 });
 
-it('Contains passes when every needle is in the output', function () {
+it('Contains passes when every needle is in the output', function (): void {
     expect((new Contains(['refund', '30 days']))('Refund within 30 days.', null))->toBeTrue();
 });
 
-it('Contains looks for the expected value when given no needles', function () {
+it('Contains looks for the expected value when given no needles', function (): void {
     expect((new Contains)('It is Paris.', 'paris'))->toBeTrue();
 });
 
-it('Contains answers null with no needles and no expected value', function () {
+it('Contains answers null with no needles and no expected value', function (): void {
     expect((new Contains)('It is Paris.', null))->toBeNull();
 });
 
-it('runs each example in its own trace, scores it, and saves the run', function () {
+it('runs each example in its own trace, scores it, and saves the run', function (): void {
     seedCapitals();
 
-    $run = app(EvaluationRunner::class)->run(new CapitalsEval);
+    $run = resolve(EvaluationRunner::class)->run(new CapitalsEval);
     $results = SpectraEvalResult::query()->oldest('created_at')->get();
 
     expect($run->status)->toBe(EvalRunStatus::Completed)
@@ -115,7 +115,7 @@ it('runs each example in its own trace, scores it, and saves the run', function 
         ->and(Spectra::currentTraceId())->not->toBe($results[3]->trace_id);
 });
 
-it('leaves out a scorer\'s answer that cannot be saved and finishes the run', function (float|string $answer) {
+it("leaves out a scorer's answer that cannot be saved and finishes the run", function (float|string $answer): void {
     Spectra::dataset('capitals')->add(['country' => 'France'], expected: 'Paris');
     $evaluation = new class($answer) extends Evaluation
     {
@@ -133,17 +133,17 @@ it('leaves out a scorer\'s answer that cannot be saved and finishes the run', fu
 
         public function scorers(): array
         {
-            return ['broken' => fn () => $this->answer, 'correct' => new ExactMatch];
+            return ['broken' => fn (): float|string => $this->answer, 'correct' => new ExactMatch];
         }
     };
 
-    $run = app(EvaluationRunner::class)->run($evaluation);
+    $run = resolve(EvaluationRunner::class)->run($evaluation);
 
     expect($run->status)->toBe(EvalRunStatus::Completed)
         ->and(array_keys($run->summary))->toBe(['correct']);
 })->with(['not a number' => NAN, 'infinite' => INF, 'only spaces' => '  ']);
 
-it('refuses a limit that is not a positive number', function () {
+it('refuses a limit that is not a positive number', function (): void {
     seedCapitals();
 
     $this->artisan('spectra:eval', ['evaluation' => CapitalsEval::class, '--limit' => 'all'])
@@ -153,7 +153,7 @@ it('refuses a limit that is not a positive number', function () {
     expect(SpectraEvalRun::query()->exists())->toBeFalse();
 });
 
-it('runs an evaluation from the command by its class', function () {
+it('runs an evaluation from the command by its class', function (): void {
     seedCapitals();
 
     $this->artisan('spectra:eval', ['evaluation' => CapitalsEval::class, '--limit' => 2])
@@ -164,7 +164,7 @@ it('runs an evaluation from the command by its class', function () {
     expect(SpectraEvalRun::query()->sole()->example_count)->toBe(2);
 });
 
-it('fails for an evaluation the command cannot find', function () {
+it('fails for an evaluation the command cannot find', function (): void {
     seedCapitals();
 
     $this->artisan('spectra:eval', ['evaluation' => 'NoSuchEval'])->assertFailed();
@@ -172,7 +172,7 @@ it('fails for an evaluation the command cannot find', function () {
     expect(SpectraEvalRun::query()->exists())->toBeFalse();
 });
 
-it('fails clearly for a missing or empty dataset', function () {
+it('fails clearly for a missing or empty dataset', function (): void {
     $this->artisan('spectra:eval', ['evaluation' => CapitalsEval::class])
         ->expectsOutputToContain('The dataset [capitals] does not exist')
         ->assertFailed();
@@ -184,14 +184,14 @@ it('fails clearly for a missing or empty dataset', function () {
         ->assertFailed();
 });
 
-describe('on the dashboard', function () {
-    beforeEach(function () {
-        Gate::define('viewSpectra', fn ($user = null) => true);
+describe('on the dashboard', function (): void {
+    beforeEach(function (): void {
+        Gate::define('viewSpectra', fn ($user = null): true => true);
     });
 
-    it('lists each evaluation with its runs', function () {
+    it('lists each evaluation with its runs', function (): void {
         seedCapitals();
-        app(EvaluationRunner::class)->run(new CapitalsEval);
+        resolve(EvaluationRunner::class)->run(new CapitalsEval);
 
         $data = $this->getJson('/spectra/api/evals')->assertOk()->json();
 
@@ -200,7 +200,7 @@ describe('on the dashboard', function () {
             ->and($data['evaluations'][0]['runs'][0])->toMatchArray(['dataset' => 'capitals', 'example_count' => 4, 'error_count' => 1, 'status' => 'completed']);
     });
 
-    it('keeps an evaluation on the list however often another one runs', function () {
+    it('keeps an evaluation on the list however often another one runs', function (): void {
         $this->freezeSecond();
         $run = fn (string $evaluation, int $minutesAgo) => SpectraEvalRun::query()->create([
             'evaluation' => $evaluation, 'dataset' => 'capitals', 'status' => EvalRunStatus::Completed,
@@ -218,13 +218,13 @@ describe('on the dashboard', function () {
             ->and($evaluations[0]['runs'][0]['started_at'])->toBe(now()->subMinute()->toIso8601String());
     });
 
-    it('adds up what a whole run cost, also past the results it shows', function () {
+    it('adds up what a whole run cost, also past the results it shows', function (): void {
         $this->freezeSecond();
         $run = SpectraEvalRun::query()->create([
             'evaluation' => 'big-eval', 'dataset' => 'capitals', 'status' => EvalRunStatus::Completed,
             'example_count' => 503, 'error_count' => 0, 'started_at' => now(),
         ]);
-        SpectraEvalResult::query()->insert(collect(range(1, 503))->map(fn (int $index) => [
+        SpectraEvalResult::query()->insert(collect(range(1, 503))->map(fn (int $index): array => [
             'id' => (string) Str::uuid7(), 'run_id' => $run->id, 'trace_id' => "eval-trace-{$index}", 'input' => '"x"', 'created_at' => now()->addSeconds($index),
         ])->all());
         foreach ([1, 502, 503] as $index) {
@@ -237,10 +237,10 @@ describe('on the dashboard', function () {
             ->and($data['run']['total_cost_in_cents'])->toEqualWithDelta(30.0, 1e-6);
     });
 
-    it('lists the datasets with their number of examples, and whether the user can add to them', function () {
+    it('lists the datasets with their number of examples, and whether the user can add to them', function (): void {
         seedCapitals();
         SpectraDataset::query()->create(['name' => 'empty']);
-        Gate::define('annotateSpectra', fn ($user = null) => true);
+        Gate::define('annotateSpectra', fn ($user = null): true => true);
 
         $data = $this->getJson('/spectra/api/datasets')->assertOk()->json();
 
@@ -249,15 +249,15 @@ describe('on the dashboard', function () {
             ->and($data['datasets'][0])->toMatchArray(['name' => 'capitals', 'example_count' => 4])
             ->and($data['datasets'][1])->toMatchArray(['name' => 'empty', 'example_count' => 0]);
 
-        Gate::define('annotateSpectra', fn ($user = null) => false);
+        Gate::define('annotateSpectra', fn ($user = null): false => false);
 
         $this->getJson('/spectra/api/datasets')->assertOk()->assertJsonPath('can_curate', false);
     });
 
-    it('shows a run with each result\'s cost, compared with an earlier run', function () {
+    it("shows a run with each result's cost, compared with an earlier run", function (): void {
         seedCapitals();
-        $first = app(EvaluationRunner::class)->run(new CapitalsEval);
-        $second = app(EvaluationRunner::class)->run(new CapitalsEval);
+        $first = resolve(EvaluationRunner::class)->run(new CapitalsEval);
+        $second = resolve(EvaluationRunner::class)->run(new CapitalsEval);
 
         $data = $this->getJson("/spectra/api/evals/runs/{$second->id}?compare={$first->id}")->assertOk()->json();
 
@@ -271,8 +271,8 @@ describe('on the dashboard', function () {
             ->and($data['results'][3]['error'])->toContain('No capital for Atlantis');
     });
 
-    it('adds a tracked call to a dataset from the dashboard', function () {
-        Spectra::track('openai', 'gpt-4o', fn () => ['choices' => [['message' => ['content' => 'Paris.']]]], [
+    it('adds a tracked call to a dataset from the dashboard', function (): void {
+        Spectra::track('openai', 'gpt-4o', fn (): array => ['choices' => [['message' => ['content' => 'Paris.']]]], [
             'endpoint' => '/v1/chat/completions',
             'request_data' => ['model' => 'gpt-4o', 'messages' => [['role' => 'user', 'content' => 'Capital of France?']]],
         ]);
@@ -284,7 +284,7 @@ describe('on the dashboard', function () {
             ->toMatchArray(['input' => ['prompt' => 'Capital of France?'], 'expected' => 'Paris.']);
     });
 
-    it('shows a dataset with its examples', function () {
+    it('shows a dataset with its examples', function (): void {
         $dataset = Spectra::dataset('from-code');
         $dataset->add(['country' => 'France'], expected: 'Paris');
 
@@ -294,7 +294,7 @@ describe('on the dashboard', function () {
             ->and($data['examples'][0])->toMatchArray(['input' => ['country' => 'France'], 'expected' => 'Paris']);
     });
 
-    it('creates an empty dataset with a description', function () {
+    it('creates an empty dataset with a description', function (): void {
         $created = $this->postJson('/spectra/api/datasets', ['name' => 'refunds', 'description' => 'Refund questions'])->assertCreated()->json();
 
         expect(SpectraDataset::query()->findOrFail($created['id']))
@@ -307,7 +307,7 @@ describe('on the dashboard', function () {
             ->assertJsonPath('can_curate', true);
     });
 
-    it('refuses a dataset with no name, a name too long or a name already used', function () {
+    it('refuses a dataset with no name, a name too long or a name already used', function (): void {
         SpectraDataset::query()->create(['name' => 'refunds']);
 
         $this->postJson('/spectra/api/datasets', ['name' => ''])->assertUnprocessable()->assertJsonValidationErrors('name');
@@ -318,9 +318,9 @@ describe('on the dashboard', function () {
         expect(SpectraDataset::query()->count())->toBe(1);
     });
 
-    it('renames a dataset and moves its runs with it', function () {
+    it('renames a dataset and moves its runs with it', function (): void {
         seedCapitals();
-        $run = app(EvaluationRunner::class)->run(new CapitalsEval);
+        $run = resolve(EvaluationRunner::class)->run(new CapitalsEval);
         $other = SpectraEvalRun::query()->create(['evaluation' => 'other', 'dataset' => 'other', 'status' => $run->status]);
         $dataset = Spectra::dataset('capitals')->model();
 
@@ -334,7 +334,7 @@ describe('on the dashboard', function () {
             ->and($other->fresh()->dataset)->toBe('other');
     });
 
-    it('changes or clears a dataset\'s description', function () {
+    it("changes or clears a dataset's description", function (): void {
         $dataset = SpectraDataset::query()->create(['name' => 'world-capitals']);
 
         $this->putJson("/spectra/api/datasets/{$dataset->id}", ['name' => 'world-capitals', 'description' => 'Every capital'])->assertOk();
@@ -347,7 +347,7 @@ describe('on the dashboard', function () {
         expect($dataset->fresh())->name->toBe('world-capitals')->description->toBeNull();
     });
 
-    it('refuses a name another dataset uses, or none', function () {
+    it('refuses a name another dataset uses, or none', function (): void {
         $dataset = SpectraDataset::query()->create(['name' => 'mine', 'description' => 'Kept']);
         SpectraDataset::query()->create(['name' => 'taken']);
 
@@ -358,7 +358,7 @@ describe('on the dashboard', function () {
         expect($dataset->fresh())->name->toBe('mine')->description->toBe('Kept');
     });
 
-    it('renames a dataset from code, keeping its examples', function () {
+    it('renames a dataset from code, keeping its examples', function (): void {
         Spectra::dataset('old')->add('France');
 
         $renamed = Spectra::dataset('old')->rename('new');
@@ -366,7 +366,7 @@ describe('on the dashboard', function () {
         expect($renamed->examples())->toHaveCount(1);
     });
 
-    it('throws when renamed from code to a name that is used or too long', function () {
+    it('throws when renamed from code to a name that is used or too long', function (): void {
         Spectra::dataset('new')->add('France');
         SpectraDataset::query()->create(['name' => 'taken']);
 
@@ -374,7 +374,7 @@ describe('on the dashboard', function () {
             ->and(fn () => Spectra::dataset('new')->rename(Str::repeat('x', 101)))->toThrow(InvalidArgumentException::class);
     });
 
-    it('accepts a dataset\'s own name when renaming it from code', function () {
+    it("accepts a dataset's own name when renaming it from code", function (): void {
         Spectra::dataset('new')->add('France');
 
         $renamed = Spectra::dataset('new')->rename('new');
@@ -382,9 +382,9 @@ describe('on the dashboard', function () {
         expect($renamed->name)->toBe('new');
     });
 
-    it('deletes a dataset and its examples, and past runs stay', function () {
+    it('deletes a dataset and its examples, and past runs stay', function (): void {
         seedCapitals();
-        $run = app(EvaluationRunner::class)->run(new CapitalsEval);
+        $run = resolve(EvaluationRunner::class)->run(new CapitalsEval);
         $kept = Spectra::dataset('kept')->add('Kept');
         $dataset = Spectra::dataset('capitals')->model();
 
@@ -398,7 +398,7 @@ describe('on the dashboard', function () {
         $this->getJson('/spectra/api/evals')->assertOk()->assertJsonPath('evaluations.0.dataset', 'capitals');
     });
 
-    it('adds an example written on the dashboard, in any JSON shape', function (mixed $input, mixed $expected) {
+    it('adds an example written on the dashboard, in any JSON shape', function (mixed $input, mixed $expected): void {
         $dataset = SpectraDataset::query()->create(['name' => 'written']);
 
         $this->postJson("/spectra/api/datasets/{$dataset->id}/examples", ['input' => $input, 'expected' => $expected])->assertCreated();
@@ -413,7 +413,7 @@ describe('on the dashboard', function () {
         'several fields, JSON expected' => [['country' => 'France', 'year' => 2026], ['capital' => 'Paris']],
     ]);
 
-    it('sends the newest example\'s input for the form to start from', function () {
+    it("sends the newest example's input for the form to start from", function (): void {
         $dataset = Spectra::dataset('shaped');
         $dataset->add(['country' => 'France']);
         $this->travel(1)->minute();
@@ -424,7 +424,7 @@ describe('on the dashboard', function () {
         expect($latestInput)->toEqual(['country' => 'Italy', 'year' => 2026]);
     });
 
-    it('rejects an example with no input', function () {
+    it('rejects an example with no input', function (): void {
         $dataset = SpectraDataset::query()->create(['name' => 'written']);
 
         $this->postJson("/spectra/api/datasets/{$dataset->id}/examples", ['input' => ''])->assertUnprocessable()->assertJsonValidationErrors('input');
@@ -432,11 +432,11 @@ describe('on the dashboard', function () {
         expect(Spectra::dataset('written')->examples())->toBeEmpty();
     });
 
-    it('answers 404 when the dataset an example is added to does not exist', function () {
+    it('answers 404 when the dataset an example is added to does not exist', function (): void {
         $this->postJson('/spectra/api/datasets/0192f7c3-8a1b-7c2d-9e3f-4a5b6c7d8e9f/examples', ['input' => 'Italy'])->assertNotFound();
     });
 
-    it('changes an example, keeping where it came from', function () {
+    it('changes an example, keeping where it came from', function (): void {
         $dataset = Spectra::dataset('edited');
         $example = $dataset->add(['country' => 'France'], expected: 'Lyon', metadata: ['model' => 'gpt-4o'], sourceRequestId: '0192f7c3-8a1b-7c2d-9e3f-4a5b6c7d8e9f');
 
@@ -454,9 +454,9 @@ describe('on the dashboard', function () {
         $this->putJson("/spectra/api/datasets/{$example->dataset_id}/examples/{$example->id}", ['input' => ''])->assertUnprocessable();
     });
 
-    it('deletes an example, and past runs keep their results for it', function () {
+    it('deletes an example, and past runs keep their results for it', function (): void {
         seedCapitals();
-        $run = app(EvaluationRunner::class)->run(new CapitalsEval);
+        $run = resolve(EvaluationRunner::class)->run(new CapitalsEval);
         $example = Spectra::dataset('capitals')->examples()->first();
 
         $this->deleteJson("/spectra/api/datasets/{$example->dataset_id}/examples/{$example->id}")->assertOk();
@@ -469,7 +469,7 @@ describe('on the dashboard', function () {
             ->and($results[0]['input'])->toBe($example->input);
     });
 
-    it('won\'t reach an example through another dataset', function () {
+    it("won't reach an example through another dataset", function (): void {
         $example = Spectra::dataset('mine')->add('France');
         $other = SpectraDataset::query()->create(['name' => 'other']);
 
@@ -479,9 +479,9 @@ describe('on the dashboard', function () {
         expect($example->fresh()->input)->toBe('France');
     });
 
-    it('needs the annotateSpectra gate to change datasets and examples', function () {
+    it('needs the annotateSpectra gate to change datasets and examples', function (): void {
         $example = Spectra::dataset('guarded')->add('France');
-        Gate::define('annotateSpectra', fn ($user = null) => false);
+        Gate::define('annotateSpectra', fn ($user = null): false => false);
 
         $this->getJson("/spectra/api/datasets/{$example->dataset_id}")->assertOk()->assertJsonPath('can_curate', false);
         $this->postJson('/spectra/api/datasets', ['name' => 'new'])->assertForbidden();
@@ -495,7 +495,7 @@ describe('on the dashboard', function () {
             ->and(Spectra::dataset('guarded')->examples()->sole()->input)->toBe('France');
     });
 
-    it('marks a dataset as updated when an example is added', function () {
+    it('marks a dataset as updated when an example is added', function (): void {
         $dataset = SpectraDataset::query()->create(['name' => 'typed']);
         $this->travel(1)->hour();
 
@@ -504,8 +504,8 @@ describe('on the dashboard', function () {
         expect($dataset->fresh()->updated_at->gt($dataset->updated_at))->toBeTrue();
     });
 
-    it('needs the annotateSpectra gate to add a call to a dataset', function () {
-        Gate::define('annotateSpectra', fn ($user = null) => false);
+    it('needs the annotateSpectra gate to add a call to a dataset', function (): void {
+        Gate::define('annotateSpectra', fn ($user = null): false => false);
 
         $this->postJson('/spectra/api/datasets/examples', ['dataset' => 'x', 'request_id' => '0192f7c3-8a1b-7c2d-9e3f-4a5b6c7d8e9f'])->assertForbidden();
     });

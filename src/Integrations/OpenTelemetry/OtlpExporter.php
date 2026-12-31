@@ -65,7 +65,7 @@ class OtlpExporter implements ExportsSpans, RequestExporter
      */
     public function export(array $data): void
     {
-        if (! config('spectra.integrations.opentelemetry.enabled', false)) {
+        if (! config('spectra.integrations.opentelemetry.enabled', default: false)) {
             return;
         }
 
@@ -80,7 +80,7 @@ class OtlpExporter implements ExportsSpans, RequestExporter
      */
     public function exportSpan(array $span): void
     {
-        if (! config('spectra.integrations.opentelemetry.enabled', false)) {
+        if (! config('spectra.integrations.opentelemetry.enabled', default: false)) {
             return;
         }
 
@@ -92,13 +92,13 @@ class OtlpExporter implements ExportsSpans, RequestExporter
      */
     public function exportBatch(array $requests): void
     {
-        if (! config('spectra.integrations.opentelemetry.enabled', false)) {
+        if (! config('spectra.integrations.opentelemetry.enabled', default: false)) {
             return;
         }
 
         $spans = array_values(Arr::map(
             $requests,
-            fn (array $data) => $this->spanExporter->createSpan($data),
+            fn (array $data): array => $this->spanExporter->createSpan($data),
         ));
 
         $payload = $this->spanExporter->exportBatch($spans);
@@ -128,8 +128,8 @@ class OtlpExporter implements ExportsSpans, RequestExporter
             }
 
             return true;
-        } catch (\Throwable $e) {
-            Log::warning("OTLP export error: {$e->getMessage()}");
+        } catch (\Throwable $throwable) {
+            Log::warning("OTLP export error: {$throwable->getMessage()}");
 
             return false;
         }

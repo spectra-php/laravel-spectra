@@ -117,8 +117,8 @@ class DashboardAssets
             $js = File::get($jsPath);
             $config = Js::from(static::viewerScriptVariables());
             $shared = Js::from([
-                'baseUrl' => route('spectra.dashboards.show', ['id' => $dashboard->id], false),
-                'dataUrl' => route('spectra.dashboards.data', ['id' => $dashboard->id], false),
+                'baseUrl' => route('spectra.dashboards.show', ['id' => $dashboard->id], absolute: false),
+                'dataUrl' => route('spectra.dashboards.data', ['id' => $dashboard->id], absolute: false),
                 'period' => $dashboard->default_period,
                 'name' => $dashboard->name,
                 'trackableName' => isset($trackable->name) && is_string($trackable->name) ? $trackable->name : null,
@@ -173,7 +173,7 @@ class DashboardAssets
             'currencySymbol' => config('spectra.costs.currency_symbol', '$'),
             'version' => static::version(),
             // The maintenance actions are POSTs behind the web middleware's CSRF check.
-            'csrfToken' => rescue(fn () => csrf_token(), null, report: false),
+            'csrfToken' => rescue(fn (): ?string => csrf_token(), report: false),
         ];
     }
 

@@ -242,8 +242,8 @@ class RemoteCatalog
             }
 
             $this->refresh();
-        } catch (Throwable $e) {
-            Log::warning("Spectra: {$e->getMessage()} Requests are priced with ".($this->version() === null ? 'the bundled catalog.' : 'the last copy.'));
+        } catch (Throwable $throwable) {
+            Log::warning("Spectra: {$throwable->getMessage()} Requests are priced with ".($this->version() === null ? 'the bundled catalog.' : 'the last copy.'));
         }
     }
 
@@ -280,20 +280,20 @@ class RemoteCatalog
             throw_if(PricingFile::countModels($prices) === 0, RuntimeException::class, 'it lists no models.');
 
             $version = sha1($json);
-            $isKept = rescue(fn () => $this->cache()->forever(self::COPY_KEY, ['url' => $this->url, 'version' => $version, 'json' => $json]), false, report: false);
+            $isKept = rescue(fn () => $this->cache()->forever(self::COPY_KEY, ['url' => $this->url, 'version' => $version, 'json' => $json]), rescue: false, report: false);
 
             // Kept for $ttl seconds, a copy the store can't hold would be downloaded again by every process.
             throw_if($this->isCached() && ! $isKept, RuntimeException::class, "the cache store couldn't keep it.");
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
             // The lines after the first are the response's body.
-            $reason = Str::of($e->getMessage())->before("\n")->replaceMatches(self::URL_WITH_SECRETS, '$1$2')->rtrim(': ')->toString();
+            $reason = Str::of($throwable->getMessage())->before("\n")->replaceMatches(self::URL_WITH_SECRETS, '$1$2')->rtrim(': ')->toString();
             $this->saveState([
                 ...(array) $this->state,
                 'retry_at' => now()->getTimestamp() + ($this->isCached() ? self::RETRY_CACHED : self::RETRY_LIVE),
                 'error' => $reason,
             ]);
 
-            throw new RuntimeException("couldn't load the pricing catalog from {$this->url()}: {$reason}", $e->getCode(), previous: $e);
+            throw new RuntimeException("couldn't load the pricing catalog from {$this->url()}: {$reason}", $throwable->getCode(), previous: $throwable);
         }
 
         $this->prices = $prices;

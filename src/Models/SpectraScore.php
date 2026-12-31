@@ -6,9 +6,12 @@ namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spectra\Database\Factories\SpectraScoreFactory;
 use Spectra\Enums\ScoreSource;
 use Spectra\Enums\ScoreType;
 use Spectra\Support\Value;
@@ -34,8 +37,12 @@ use Spectra\Support\Value;
  * @property CarbonInterface|null $created_at
  */
 #[Guarded(['id'])]
+#[UseFactory(factoryClass: SpectraScoreFactory::class)]
 class SpectraScore extends Model
 {
+    /** @use HasFactory<SpectraScoreFactory> */
+    use HasFactory;
+
     use HasUuids;
 
     public const UPDATED_AT = null;

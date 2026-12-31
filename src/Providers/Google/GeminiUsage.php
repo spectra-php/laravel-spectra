@@ -110,11 +110,11 @@ final class GeminiUsage
             $chunks = is_array($grounding['groundingChunks'] ?? null) ? $grounding['groundingChunks'] : [];
 
             $hasWeb = $queries > 0 || isset($grounding['searchEntryPoint'])
-                || collect($chunks)->contains(fn (mixed $chunk) => is_array($chunk) && isset($chunk['web']));
+                || collect($chunks)->contains(fn (mixed $chunk): bool => is_array($chunk) && isset($chunk['web']));
 
             $search += $queries > 0 ? $queries : ($hasWeb ? 1 : 0);
 
-            if (collect($chunks)->contains(fn (mixed $chunk) => is_array($chunk) && isset($chunk['maps']))) {
+            if (collect($chunks)->contains(fn (mixed $chunk): bool => is_array($chunk) && isset($chunk['maps']))) {
                 $maps++;
             }
         }
@@ -208,7 +208,7 @@ final class GeminiUsage
      * @param  list<mixed>  $parts
      * @return list<mixed>
      */
-    protected static function appendPart(array $parts, mixed $part): array
+    private static function appendPart(array $parts, mixed $part): array
     {
         $last = array_pop($parts);
 
@@ -238,7 +238,7 @@ final class GeminiUsage
      *
      * @param  array<string, mixed>  $data
      */
-    protected static function int(array $data, string $key): int
+    private static function int(array $data, string $key): int
     {
         return Payload::int($data[$key] ?? null);
     }

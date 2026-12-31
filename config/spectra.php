@@ -42,7 +42,7 @@ return [
     |
     */
 
-    'enabled' => env('SPECTRA_ENABLED', true),
+    'enabled' => env('SPECTRA_ENABLED', default: true),
 
     /*
     |--------------------------------------------------------------------------
@@ -63,26 +63,26 @@ return [
         'connection' => env('SPECTRA_DB_CONNECTION'),
 
         // False tracks calls for events and callbacks without saving them.
-        'store_requests' => env('SPECTRA_STORE_REQUESTS', true),
+        'store_requests' => env('SPECTRA_STORE_REQUESTS', default: true),
 
         // The reply the model gave.
-        'store_responses' => env('SPECTRA_STORE_RESPONSES', true),
+        'store_responses' => env('SPECTRA_STORE_RESPONSES', default: true),
 
         // The prompt text and chat messages.
-        'store_prompts' => env('SPECTRA_STORE_PROMPTS', true),
+        'store_prompts' => env('SPECTRA_STORE_PROMPTS', default: true),
 
         // System and developer messages, and the `system` or `instructions` field.
-        'store_system_prompts' => env('SPECTRA_STORE_SYSTEM_PROMPTS', true),
+        'store_system_prompts' => env('SPECTRA_STORE_SYSTEM_PROMPTS', default: true),
 
         // Tool and function definitions. Tool calls in responses are always kept.
-        'store_tools' => env('SPECTRA_STORE_TOOLS', true),
+        'store_tools' => env('SPECTRA_STORE_TOOLS', default: true),
 
         // The raw request body. Null follows `store_prompts`; true keeps it
         // (prompts included) even with `store_prompts` off.
         'store_request_data' => env('SPECTRA_STORE_REQUEST_DATA'),
 
         // Embedding vectors. Off, they are replaced with a placeholder.
-        'store_embeddings' => env('SPECTRA_STORE_EMBEDDINGS', false),
+        'store_embeddings' => env('SPECTRA_STORE_EMBEDDINGS', default: false),
 
         /*
         | The share of traces (0 to 1) whose bodies are stored. Every call is
@@ -105,7 +105,7 @@ return [
         */
 
         'redaction' => [
-            'enabled' => env('SPECTRA_REDACTION_ENABLED', false),
+            'enabled' => env('SPECTRA_REDACTION_ENABLED', default: false),
             'patterns' => ['email', 'credit_card', 'api_key', 'ip_address', 'phone'],
             'custom' => [
                 // 'account' => '/ACC-\d{8}/',
@@ -120,7 +120,7 @@ return [
         */
 
         'media' => [
-            'enabled' => env('SPECTRA_MEDIA_ENABLED', false),
+            'enabled' => env('SPECTRA_MEDIA_ENABLED', default: false),
             'disk' => env('SPECTRA_MEDIA_DISK'),
             'path' => env('SPECTRA_MEDIA_PATH', 'spectra'),
         ],
@@ -165,11 +165,11 @@ return [
     */
 
     'queue' => [
-        'enabled' => env('SPECTRA_QUEUE_ENABLED', false),
+        'enabled' => env('SPECTRA_QUEUE_ENABLED', default: false),
         'connection' => env('SPECTRA_QUEUE_CONNECTION'),
         'queue' => env('SPECTRA_QUEUE_NAME'),
         'delay' => env('SPECTRA_QUEUE_DELAY'),
-        'after_response' => env('SPECTRA_AFTER_RESPONSE', false),
+        'after_response' => env('SPECTRA_AFTER_RESPONSE', default: false),
     ],
 
     /*
@@ -197,22 +197,22 @@ return [
         'capture_request_id' => true,
 
         // The job class, Artisan command or route pattern (never the URL) a call came from.
-        'capture_origin' => env('SPECTRA_CAPTURE_ORIGIN', true),
+        'capture_origin' => env('SPECTRA_CAPTURE_ORIGIN', default: true),
 
         // Every call of one HTTP request, queued job or command shares a trace.
-        'trace_per_request' => env('SPECTRA_TRACE_PER_REQUEST', true),
+        'trace_per_request' => env('SPECTRA_TRACE_PER_REQUEST', default: true),
 
         // A span per request, job and command, with its calls inside. Needs `trace_per_request`.
-        'root_spans' => env('SPECTRA_ROOT_SPANS', true),
+        'root_spans' => env('SPECTRA_ROOT_SPANS', default: true),
 
         // A span per tool result sent back to the model. Adds spans to traces and exports.
-        'tool_spans' => env('SPECTRA_TOOL_SPANS', false),
+        'tool_spans' => env('SPECTRA_TOOL_SPANS', default: false),
 
         // Join the trace of an incoming W3C `traceparent` header.
-        'use_traceparent' => env('SPECTRA_USE_TRACEPARENT', true),
+        'use_traceparent' => env('SPECTRA_USE_TRACEPARENT', default: true),
 
         // A queued job inherits the tags of the request or job that dispatched it.
-        'propagate_tags' => env('SPECTRA_PROPAGATE_TAGS', true),
+        'propagate_tags' => env('SPECTRA_PROPAGATE_TAGS', default: true),
 
     ],
 
@@ -231,21 +231,21 @@ return [
 
     'dashboard' => [
 
-        'enabled' => env('SPECTRA_DASHBOARD_ENABLED', true),
+        'enabled' => env('SPECTRA_DASHBOARD_ENABLED', default: true),
         'domain' => env('SPECTRA_DOMAIN'),
         'path' => env('SPECTRA_PATH', 'spectra'),
         'middleware' => ['web'],
 
         // Pruning, rebuilding stats and pausing from the Maintenance screen.
-        'maintenance' => env('SPECTRA_DASHBOARD_MAINTENANCE', true),
+        'maintenance' => env('SPECTRA_DASHBOARD_MAINTENANCE', default: true),
 
         // Setting and removing a trackable's budget from its page.
-        'budgets' => env('SPECTRA_DASHBOARD_BUDGETS', true),
+        'budgets' => env('SPECTRA_DASHBOARD_BUDGETS', default: true),
 
         // Sending a prompt, or a stored call again with edits. Every run is a
         // real, paid call to the provider. `timeout` is in seconds.
         'playground' => [
-            'enabled' => env('SPECTRA_PLAYGROUND_ENABLED', false),
+            'enabled' => env('SPECTRA_PLAYGROUND_ENABLED', default: false),
             'timeout' => env('SPECTRA_PLAYGROUND_TIMEOUT', 120),
         ],
 
@@ -253,7 +253,7 @@ return [
         'layout' => env('SPECTRA_DASHBOARD_LAYOUT', 'full'),
 
         // Read the daily stats instead of scanning every call, where a screen allows it.
-        'read_from_rollups' => env('SPECTRA_DASHBOARD_READ_FROM_ROLLUPS', true),
+        'read_from_rollups' => env('SPECTRA_DASHBOARD_READ_FROM_ROLLUPS', default: true),
 
         // Past this many calls in a period, lists show the latest ones and mark totals as estimates.
         'exact_row_limit' => (int) env('SPECTRA_DASHBOARD_EXACT_ROW_LIMIT', 50000),
@@ -277,7 +277,7 @@ return [
     */
 
     'dashboards' => [
-        'enabled' => env('SPECTRA_DASHBOARDS_ENABLED', false),
+        'enabled' => env('SPECTRA_DASHBOARDS_ENABLED', default: false),
         'middleware' => ['web', 'auth', 'throttle:60,1'],
         'domain' => env('SPECTRA_DASHBOARDS_DOMAIN'),
     ],
@@ -296,9 +296,9 @@ return [
     */
 
     'mcp' => [
-        'enabled' => env('SPECTRA_MCP_ENABLED', false),
+        'enabled' => env('SPECTRA_MCP_ENABLED', default: false),
         'web' => [
-            'enabled' => env('SPECTRA_MCP_WEB_ENABLED', false),
+            'enabled' => env('SPECTRA_MCP_WEB_ENABLED', default: false),
             'path' => env('SPECTRA_MCP_PATH', 'mcp/spectra'),
             'middleware' => ['api', 'auth:sanctum', 'throttle:60,1'],
         ],
@@ -366,7 +366,7 @@ return [
 
             // Keep the index built from the prices in the store too, instead
             // of building it in every process.
-            'index_cache' => (bool) env('SPECTRA_PRICING_CACHE', true),
+            'index_cache' => (bool) env('SPECTRA_PRICING_CACHE', default: true),
 
             // A pricing file of your own. Its models replace the catalog's
             // models with the same id. A relative path starts at the app's root.
@@ -390,7 +390,7 @@ return [
     */
 
     'budget' => [
-        'enabled' => env('SPECTRA_BUDGET_ENABLED', true),
+        'enabled' => env('SPECTRA_BUDGET_ENABLED', default: true),
         'default_provider' => 'openai',
         'default_model' => 'gpt-5.2',
     ],
@@ -471,7 +471,7 @@ return [
     */
 
     'watcher' => [
-        'enabled' => env('SPECTRA_WATCHER_ENABLED', true),
+        'enabled' => env('SPECTRA_WATCHER_ENABLED', default: true),
         'watchers' => [
             HttpWatcher::class,
             OpenAiWatcher::class,
@@ -532,7 +532,7 @@ return [
 
         'opentelemetry' => [
 
-            'enabled' => env('SPECTRA_OTEL_ENABLED', false),
+            'enabled' => env('SPECTRA_OTEL_ENABLED', default: false),
 
             // The OTLP HTTP endpoint; most collectors take traces at /v1/traces.
             'endpoint' => env('SPECTRA_OTEL_ENDPOINT', 'http://localhost:4318/v1/traces'),

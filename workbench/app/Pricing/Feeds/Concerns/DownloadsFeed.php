@@ -24,8 +24,8 @@ trait DownloadsFeed
     {
         try {
             $data = Http::withoutAITracking()->timeout(60)->retry(2, 1000, throw: false)->get($url)->throw()->json();
-        } catch (Throwable $e) {
-            throw new RuntimeException("Could not load {$name} ({$url}): {$e->getMessage()}", $e->getCode(), previous: $e);
+        } catch (Throwable $throwable) {
+            throw new RuntimeException("Could not load {$name} ({$url}): {$throwable->getMessage()}", $throwable->getCode(), previous: $throwable);
         }
 
         throw_unless(is_array($data), RuntimeException::class, "{$name} ({$url}) did not return JSON.");

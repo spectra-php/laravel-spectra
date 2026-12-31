@@ -28,7 +28,7 @@ use Spectra\Support\Tracking\RequestWriter;
 function trackPersistedCall(array $options = []): void
 {
     // 4,000 prompt tokens × 250 cents/1M + 1,000 completion tokens × 1,000 cents/1M = 2 cents
-    Spectra::track('openai', 'gpt-4o', fn () => [
+    Spectra::track('openai', 'gpt-4o', fn (): array => [
         'choices' => [['message' => ['role' => 'assistant', 'content' => 'Hi']]],
         'usage' => ['prompt_tokens' => 4000, 'completion_tokens' => 1000],
     ], $options);
@@ -60,13 +60,13 @@ function fakeRequestExporter(): RequestExporter
     return $exporter;
 }
 
-it('queues the write and saves nothing until PersistSpectraRequestJob runs', function () {
+it('queues the write and saves nothing until PersistSpectraRequestJob runs', function (): void {
     Queue::fake();
-    config()->set('spectra.queue.enabled', true);
+    config()->set('spectra.queue.enabled', value: true);
 
     trackPersistedCall(['tags' => ['billing']]);
     $rowsBeforeJob = SpectraRequest::query()->count();
-    Queue::pushed(PersistSpectraRequestJob::class)->each(fn (PersistSpectraRequestJob $job) => $job->handle(app(RequestWriter::class)));
+    Queue::pushed(PersistSpectraRequestJob::class)->each(fn (PersistSpectraRequestJob $job) => $job->handle(resolve(RequestWriter::class)));
     $request = SpectraRequest::query()->sole();
     $stat = SpectraDailyStat::query()->whereNull('trackable_type')->sole();
 
@@ -78,11 +78,11 @@ it('queues the write and saves nothing until PersistSpectraRequestJob runs', fun
     Queue::assertPushed(PersistSpectraRequestJob::class, 1);
 });
 
-it('writes the row when the app terminates in after-response mode', function () {
-    config()->set('spectra.queue.after_response', true);
+it('writes the row when the app terminates in after-response mode', function (): void {
+    config()->set('spectra.queue.after_response', value: true);
     // The test process is a console one, where after_response falls back to
     // a synchronous write; this call runs as a web request instead.
-    (fn () => $this->isRunningInConsole = false)->call($this->app);
+    (fn (): false => $this->isRunningInConsole = false)->call($this->app);
 
     trackPersistedCall(['tags' => ['billing']]);
     $rowsBeforeTerminate = SpectraRequest::query()->count();
@@ -95,17 +95,17 @@ it('writes the row when the app terminates in after-response mode', function () 
         ->and(SpectraDailyStat::query()->whereNull('trackable_type')->sole()->request_count)->toBe(1);
 });
 
-it('writes the row at once in the console even with after-response mode on', function () {
-    config()->set('spectra.queue.after_response', true);
+it('writes the row at once in the console even with after-response mode on', function (): void {
+    config()->set('spectra.queue.after_response', value: true);
 
     trackPersistedCall();
 
     expect(SpectraRequest::query()->count())->toBe(1);
 });
 
-it('exports a saved request once and announces it through RequestTracked', function () {
+it('exports a saved request once and announces it through RequestTracked', function (): void {
     Event::fake([RequestTracked::class]);
-    config()->set('spectra.integrations.opentelemetry.enabled', true);
+    config()->set('spectra.integrations.opentelemetry.enabled', value: true);
     $exporter = fakeRequestExporter();
 
     trackPersistedCall();
@@ -114,15 +114,15 @@ it('exports a saved request once and announces it through RequestTracked', funct
     expect($exporter->exported)->toHaveCount(1)
         ->and($exporter->exported[0])->toMatchArray(['id' => $request->id, 'model' => 'GPT-4o', 'is_failed' => false])
         ->and((float) $exporter->exported[0]['total_cost_in_cents'])->toEqualWithDelta(2.0, 1e-6);
-    Event::assertDispatched(fn (RequestTracked $event) => $event->request['id'] === $request->id
+    Event::assertDispatched(fn (RequestTracked $event): bool => $event->request['id'] === $request->id
         && $event->request['model'] === 'GPT-4o'
         && $event->request['is_failed'] === false);
 });
 
-it('exports a request when a RequestTracked listener of the app throws', function () {
+it('exports a request when a RequestTracked listener of the app throws', function (): void {
     Exceptions::fake();
-    Event::listen(RequestTracked::class, fn () => throw new RuntimeException('the listener failed'));
-    config()->set('spectra.integrations.opentelemetry.enabled', true);
+    Event::listen(RequestTracked::class, fn (): never => throw new RuntimeException('the listener failed'));
+    config()->set('spectra.integrations.opentelemetry.enabled', value: true);
     $exporter = fakeRequestExporter();
 
     trackPersistedCall();
@@ -131,15 +131,16 @@ it('exports a request when a RequestTracked listener of the app throws', functio
     Exceptions::assertReported(RuntimeException::class);
 });
 
-it('exports inside the persist job in queue mode, without a separate export job', function () {
+it('exports inside the persist job in queue mode, without a separate export job', function (): void {
     Queue::fake();
-    config()->set('spectra.queue.enabled', true);
-    config()->set('spectra.integrations.opentelemetry.enabled', true);
+    config()->set('spectra.queue.enabled', value: true);
+    config()->set('spectra.integrations.opentelemetry.enabled', value: true);
+
     $exporter = fakeRequestExporter();
 
     trackPersistedCall();
     $exportedBeforeJob = count($exporter->exported);
-    Queue::pushed(PersistSpectraRequestJob::class)->each(fn (PersistSpectraRequestJob $job) => $job->handle(app(RequestWriter::class)));
+    Queue::pushed(PersistSpectraRequestJob::class)->each(fn (PersistSpectraRequestJob $job) => $job->handle(resolve(RequestWriter::class)));
 
     expect($exportedBeforeJob)->toBe(0)
         ->and($exporter->exported)->toHaveCount(1)
@@ -147,12 +148,13 @@ it('exports inside the persist job in queue mode, without a separate export job'
     Queue::assertNotPushed(ExportTrackedRequestJob::class);
 });
 
-it('queues ExportTrackedRequestJob for a request that is not stored', function () {
+it('queues ExportTrackedRequestJob for a request that is not stored', function (): void {
     Queue::fake();
     Event::fake([RequestTracked::class]);
-    config()->set('spectra.storage.store_requests', false);
-    config()->set('spectra.queue.enabled', true);
-    config()->set('spectra.integrations.opentelemetry.enabled', true);
+    config()->set('spectra.storage.store_requests', value: false);
+    config()->set('spectra.queue.enabled', value: true);
+    config()->set('spectra.integrations.opentelemetry.enabled', value: true);
+
     $exporter = fakeRequestExporter();
 
     trackPersistedCall();
@@ -162,5 +164,12 @@ it('queues ExportTrackedRequestJob for a request that is not stored', function (
         ->and($exporter->exported)->toHaveCount(1)
         ->and($exporter->exported[0])->toMatchArray(['model' => 'GPT-4o', 'is_failed' => false]);
     Queue::assertNotPushed(PersistSpectraRequestJob::class);
-    Event::assertDispatched(fn (RequestTracked $event) => $event->request['model'] === 'GPT-4o');
+    Event::assertDispatched(fn (RequestTracked $event): bool => $event->request['model'] === 'GPT-4o');
+});
+
+it('runs a job queued by a version that had no review queues', function (): void {
+    // A job from the queue is built without its constructor.
+    $job = (new ReflectionClass(PersistSpectraRequestJob::class))->newInstanceWithoutConstructor();
+
+    expect($job->reviewQueues)->toBe([]);
 });

@@ -16,7 +16,7 @@ use Spectra\Support\Value;
  * POST /api/datasets: create an empty dataset with a `name` and an optional
  * `description`. Needs the annotateSpectra gate.
  */
-#[Authorize('annotateSpectra')]
+#[Authorize(ability: 'annotateSpectra')]
 class StoreDatasetController extends BaseApiController
 {
     /**

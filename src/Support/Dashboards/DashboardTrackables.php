@@ -54,6 +54,6 @@ class DashboardTrackables
 
         return $class === null
             ? new Collection
-            : $class::query()->findMany($ids)->toBase()->mapWithKeys(fn (Model $trackable) => [Value::string($trackable->getKey()) => $trackable]);
+            : $class::query()->findMany($ids)->toBase()->mapWithKeys(fn (Model $trackable): array => [Value::string($trackable->getKey()) => $trackable]);
     }
 }

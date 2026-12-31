@@ -140,7 +140,7 @@ class MessageHandler implements ExtractsModelFromResponse, Handler, HasFinishRea
         }
 
         return collect($usage['iterations'])
-            ->filter(fn (mixed $iteration) => is_array($iteration) && ($iteration['type'] ?? null) === 'compaction')
+            ->filter(fn (mixed $iteration): bool => is_array($iteration) && ($iteration['type'] ?? null) === 'compaction')
             ->values()
             ->all();
     }

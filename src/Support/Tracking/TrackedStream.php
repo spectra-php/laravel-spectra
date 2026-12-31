@@ -47,9 +47,11 @@ class TrackedStream implements StreamInterface
         protected ?Closure $onError = null,
     ) {
         try {
-            $this->position = $this->fed = $stream->tell();
+            $this->position = $stream->tell();
+            $this->fed = $this->position;
         } catch (Throwable) {
-            $this->position = $this->fed = 0;
+            $this->position = 0;
+            $this->fed = 0;
         }
     }
 
@@ -61,10 +63,10 @@ class TrackedStream implements StreamInterface
     {
         try {
             $bytes = $this->stream->read($length);
-        } catch (Throwable $e) {
-            $this->fail($e);
+        } catch (Throwable $throwable) {
+            $this->fail($throwable);
 
-            throw $e;
+            throw $throwable;
         }
 
         $this->observe($bytes);
@@ -273,7 +275,7 @@ class TrackedStream implements StreamInterface
 
         $this->ended = true;
 
-        if ($this->onError === null) {
+        if (! $this->onError instanceof Closure) {
             $this->safely($this->onEnd);
 
             return;
@@ -289,9 +291,9 @@ class TrackedStream implements StreamInterface
     {
         try {
             $callback(...$arguments);
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
             // The application may be shutting down; tracking is best effort.
-            rescue(fn () => report($e), report: false);
+            rescue(fn () => report($throwable), report: false);
         }
     }
 }

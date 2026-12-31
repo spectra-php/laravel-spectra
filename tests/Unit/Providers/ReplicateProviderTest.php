@@ -11,7 +11,7 @@ use Spectra\Providers\Replicate\Handlers\VideoHandler;
  * file extension, token counts), the model read from the path or version,
  * skipped running predictions and the provider latency.
  */
-it('extracts output urls from prediction response', function () {
+it('extracts output urls from prediction response', function (): void {
     $response = $this->loadMockResponse('replicate/prediction.json');
 
     $content = (new ImageHandler)->extractResponse($response);
@@ -20,7 +20,7 @@ it('extracts output urls from prediction response', function () {
         ->and($content)->toContain('output2.png');
 });
 
-it('classifies predictions by catalog type, file extension and token counts', function (array $data, string $handler) {
+it('classifies predictions by catalog type, file extension and token counts', function (array $data, string $handler): void {
     $base = ['id' => 'p1', 'status' => 'succeeded', 'urls' => ['get' => 'https://api.replicate.com/v1/predictions/p1']];
 
     expect($this->replicateProvider()->resolveHandler('/v1/predictions/p1', array_merge($base, $data)))->toBeInstanceOf($handler);
@@ -32,7 +32,7 @@ it('classifies predictions by catalog type, file extension and token counts', fu
     'failed catalog video model' => [['model' => 'google/veo-3.1-lite', 'status' => 'failed', 'output' => null], VideoHandler::class],
 ]);
 
-it('extracts the model from the request path or version', function () {
+it('extracts the model from the request path or version', function (): void {
     $handler = new ImageHandler;
 
     expect($handler->extractModelFromRequest([], '/v1/models/black-forest-labs/flux-dev/predictions'))->toBe('black-forest-labs/flux-dev')
@@ -41,7 +41,7 @@ it('extracts the model from the request path or version', function () {
         ->and($handler->extractModelFromRequest([], '/v1/predictions/abc'))->toBeNull();
 });
 
-it('skips predictions that are still running', function () {
+it('skips predictions that are still running', function (): void {
     $handler = new ImageHandler;
 
     expect($handler->shouldSkipResponse(['status' => 'starting']))->toBeTrue()
@@ -53,7 +53,7 @@ it('skips predictions that are still running', function () {
         ->and($handler->shouldSkipResponse(['next' => null, 'previous' => null, 'results' => []]))->toBeTrue();
 });
 
-it('reads the provider latency from iso timestamps or predict_time', function () {
+it('reads the provider latency from iso timestamps or predict_time', function (): void {
     $handler = new ImageHandler;
 
     expect($handler->extractProviderLatency([

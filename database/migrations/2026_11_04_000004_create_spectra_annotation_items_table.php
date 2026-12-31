@@ -28,7 +28,7 @@ return new class extends Migration
             return;
         }
 
-        $schema->create('spectra_annotation_items', function (Blueprint $table) {
+        $schema->create('spectra_annotation_items', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('queue', 100);
             $table->string('trace_id', 64);

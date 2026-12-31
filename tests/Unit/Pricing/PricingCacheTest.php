@@ -20,7 +20,7 @@ use Spectra\Tests\Fixtures\FakeCatalogs;
  * changes, so the files are not parsed on every request. A cache that fails
  * never stops cost tracking.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     config([
         'cache.default' => 'array',
         'spectra.costs.catalog.store' => null,
@@ -32,18 +32,18 @@ beforeEach(function () {
     $this->path = storage_path('framework/testing/pricing-'.uniqid().'.json');
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::delete([$this->path, $this->bundled]);
 });
 
-it('keeps the index in the cache as plain arrays', function () {
+it('keeps the index in the cache as plain arrays', function (): void {
     $lookup = PricingCatalog::lookup();
 
     expect(Cache::get('spectra:pricing')['index'])->toBe($lookup->index())
         ->and($lookup->get('openai', 'gpt-x')['input'])->toBe(100);
 });
 
-it('reuses the cached index in an app whose cache gives back no objects', function () {
+it('reuses the cached index in an app whose cache gives back no objects', function (): void {
     // What a new Laravel 13 app ships with, on a store that serializes as Redis and the database do.
     config(['cache.serializable_classes' => false, 'cache.stores.array.serialize' => true]);
     Cache::forgetDriver('array');
@@ -52,11 +52,11 @@ it('reuses the cached index in an app whose cache gives back no objects', functi
     PricingCatalog::lookup();
     $second = PricingCatalog::lookup();
 
-    expect(Event::dispatched(KeyWritten::class, fn (KeyWritten $event) => $event->key === 'spectra:pricing'))->toHaveCount(1)
+    expect(Event::dispatched(KeyWritten::class, fn (KeyWritten $event): bool => $event->key === 'spectra:pricing'))->toHaveCount(1)
         ->and($second->get('openai', 'gpt-x')['input'])->toBe(100);
 });
 
-it('rebuilds the lookup when a pricing file changes', function () {
+it('rebuilds the lookup when a pricing file changes', function (): void {
     config(['spectra.costs.catalog.path' => $this->path]);
     (new PricingFile($this->path))->write(['providers' => ['openai' => ['models' => [
         'gpt-x' => ['tiers' => [['tier' => 'standard', 'input_price' => 90, 'output_price' => 360]]],
@@ -71,7 +71,7 @@ it('rebuilds the lookup when a pricing file changes', function () {
     expect(PricingCatalog::lookup()->get('openai', 'gpt-x')['input'])->toBe(12345);
 });
 
-it('uses a pricing file that was replaced while the index was built', function () {
+it('uses a pricing file that was replaced while the index was built', function (): void {
     config(['spectra.costs.catalog.path' => $this->path]);
     $file = fn (int $input, array $providers = []) => (new PricingFile($this->path))->write(['providers' => [
         'openai' => ['models' => ['gpt-x' => ['tiers' => [['tier' => 'standard', 'input_price' => $input, 'output_price' => 360]]]]],
@@ -85,21 +85,21 @@ it('uses a pricing file that was replaced while the index was built', function (
         ->and(PricingCatalog::lookup()->get('openai', 'gpt-x')['input'])->toBe(12345);
 });
 
-it('stores nothing while the cache is off', function () {
+it('stores nothing while the cache is off', function (): void {
     config(['spectra.costs.catalog.index_cache' => false]);
 
     expect(PricingCatalog::lookup()->get('openai', 'gpt-x')['input'])->toBe(100)
         ->and(Cache::has('spectra:pricing'))->toBeFalse();
 });
 
-it('keeps the lookup until the prices change', function () {
+it('keeps the lookup until the prices change', function (): void {
     PricingCatalog::lookup();
     $this->travel(2)->days();
 
     expect(Cache::has('spectra:pricing'))->toBeTrue();
 });
 
-it('serializes to its index and back', function () {
+it('serializes to its index and back', function (): void {
     $lookup = new PricingLookup([
         FakeCatalogs::openai(),
         new ProviderPricing('acme', [
@@ -120,7 +120,7 @@ it('serializes to its index and back', function () {
         ->and($copy->hasCatalog('ollama'))->toBeFalse();
 });
 
-it('builds the lookup from the files when the cache store is unusable, and warns once', function () {
+it('builds the lookup from the files when the cache store is unusable, and warns once', function (): void {
     config(['spectra.costs.catalog.store' => 'nope']);
     Log::spy();
 
@@ -130,8 +130,8 @@ it('builds the lookup from the files when the cache store is unusable, and warns
     Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message) => Str::contains($message, 'pricing cache'));
 });
 
-it('is used by the lookup the container resolves', function () {
-    $lookup = app(PricingLookup::class);
+it('is used by the lookup the container resolves', function (): void {
+    $lookup = resolve(PricingLookup::class);
 
     expect(Cache::get('spectra:pricing')['index'])->toBe($lookup->index());
 });

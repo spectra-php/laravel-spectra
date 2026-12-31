@@ -52,15 +52,17 @@ class Google extends Provider implements ExtractsPricingTierFromRequest, Extract
      * Order matters: when multiple handlers match the same endpoint,
      * specialists (MatchesResponseShape) are checked in reverse order.
      * GenerateContentHandler is the default fallback for shared endpoints.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(EmbeddingHandler::class),
-            app(GenerateContentHandler::class), // Default: handles all other generateContent responses
-            app(ImageHandler::class),           // Specialist: matched by response shape (inline image data)
-            app(TtsHandler::class),             // Specialist: matched by response shape (inline audio data)
-            app(VideoHandler::class),           // Veo: matched by endpoint (predictLongRunning, operation polls)
+            resolve(EmbeddingHandler::class),
+            resolve(GenerateContentHandler::class), // Default: handles all other generateContent responses
+            resolve(ImageHandler::class),           // Specialist: matched by response shape (inline image data)
+            resolve(TtsHandler::class),             // Specialist: matched by response shape (inline audio data)
+            resolve(VideoHandler::class),           // Veo: matched by endpoint (predictLongRunning, operation polls)
         ];
     }
 

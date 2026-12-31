@@ -59,7 +59,7 @@ class ScoreRecorder
     ): ?SpectraScore {
         $attributes = $this->attributes($name, $value, $request, $traceId, $conversationId, $comment, $source, $author, $metadata);
 
-        if (! config('spectra.enabled', true) || RecordingSwitch::isPaused()) {
+        if (! config('spectra.enabled', default: true) || RecordingSwitch::isPaused()) {
             return null;
         }
 
@@ -77,7 +77,7 @@ class ScoreRecorder
             return null;
         }
 
-        rescue(fn () => ScoreRecorded::dispatch($score));
+        rescue(fn () => event(new ScoreRecorded($score)));
 
         return $score;
     }
@@ -132,14 +132,14 @@ class ScoreRecorder
                 ScoreType::Numeric => (float) $value,
             },
             'label' => $type === ScoreType::Categorical ? (string) $value : null,
-            'comment' => filled($comment) ? app(Redactor::class)->redact($comment) : null,
+            'comment' => filled($comment) ? resolve(Redactor::class)->redact($comment) : null,
             'source' => $source instanceof ScoreSource ? $source : ScoreSource::from($source),
             'request_id' => filled($requestId) ? $requestId : null,
             'trace_id' => filled($traceId) ? Str::limit($traceId, 64, '') : null,
             // Cut like the request's conversation id, so the two still match.
             'conversation_id' => filled($conversationId) ? Str::limit($conversationId, 255, '') : null,
             'author_type' => $author?->getMorphClass(),
-            'author_id' => $author !== null ? Value::string($author->getKey()) : null,
+            'author_id' => $author instanceof Model ? Value::string($author->getKey()) : null,
             'metadata' => $metadata === [] ? null : $metadata,
         ];
     }

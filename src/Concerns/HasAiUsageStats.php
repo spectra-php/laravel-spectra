@@ -116,7 +116,7 @@ trait HasAiUsageStats
             ")
             ->groupBy('provider')
             ->get()
-            ->mapWithKeys(fn ($item) => [
+            ->mapWithKeys(fn ($item): array => [
                 $item->provider => [
                     'request_count' => Value::int($item->request_count),
                     'total_tokens' => Value::int($item->tokens_sum),
@@ -150,7 +150,7 @@ trait HasAiUsageStats
             ")
             ->groupBy('provider', 'model')
             ->get()
-            ->map(fn ($item) => [
+            ->map(fn ($item): array => [
                 'provider' => $item->provider,
                 'model' => $item->model,
                 'request_count' => Value::int($item->request_count),

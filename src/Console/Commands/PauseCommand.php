@@ -15,8 +15,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * stored until spectra:resume.
  */
 #[AsCommand(name: 'spectra:pause')]
-#[Description('Pause recording AI requests until spectra:resume')]
-#[Signature('spectra:pause')]
+#[Description(description: 'Pause recording AI requests until spectra:resume')]
+#[Signature(signature: 'spectra:pause')]
 class PauseCommand extends Command
 {
     /**

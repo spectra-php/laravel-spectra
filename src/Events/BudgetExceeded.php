@@ -25,7 +25,8 @@ use Spectra\Models\SpectraBudget;
  */
 class BudgetExceeded
 {
-    use Dispatchable, SerializesModels;
+    use Dispatchable;
+    use SerializesModels;
 
     /**
      * Create a new budget exceeded event instance.

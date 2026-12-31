@@ -26,7 +26,7 @@ class PayloadSampler
             return true;
         }
 
-        if ($failed && config('spectra.storage.sampling.keep_failures', true)) {
+        if ($failed && config('spectra.storage.sampling.keep_failures', default: true)) {
             return true;
         }
 

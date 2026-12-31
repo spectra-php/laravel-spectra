@@ -50,7 +50,7 @@ class GetScores
                 ->latest()
                 ->limit(self::LIMIT)
                 ->get()
-                ->map(fn (SpectraScore $score) => ScoreEntry::fromModel($score))
+                ->map(fn (SpectraScore $score): ScoreEntry => ScoreEntry::fromModel($score))
                 ->all(),
             [],
             report: false,

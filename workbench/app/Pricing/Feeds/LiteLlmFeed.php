@@ -136,14 +136,14 @@ class LiteLlmFeed
         $rows = [];
 
         foreach ($this->costMap as $key => $entry) {
-            if (! is_array($entry) || ! in_array($entry['litellm_provider'] ?? null, $feed['providers'], true)) {
+            if (! is_array($entry) || ! in_array($entry['litellm_provider'] ?? null, $feed['providers'], strict: true)) {
                 continue;
             }
 
             $id = Str::chopStart((string) $key, $feed['prefix']);
             $known = $definitions[$lookup->canonicalModel($pricing->provider(), $id) ?? ''] ?? null;
 
-            if ($known === null && ! in_array($entry['mode'] ?? null, self::TOKEN_MODES, true)) {
+            if ($known === null && ! in_array($entry['mode'] ?? null, self::TOKEN_MODES, strict: true)) {
                 continue;
             }
 
@@ -206,7 +206,7 @@ class LiteLlmFeed
         }
 
         // A model LiteLLM lists without a price has zeros: not a price to apply.
-        return array_values(array_filter($rows, fn (array $row) => ($row['input'] ?? 0) > 0 || ($row['output'] ?? 0) > 0));
+        return array_values(array_filter($rows, fn (array $row): bool => ($row['input'] ?? 0) > 0 || ($row['output'] ?? 0) > 0));
     }
 
     /**

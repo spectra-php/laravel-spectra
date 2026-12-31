@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Support\Dashboards;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Spectra\Contracts\DashboardTrackableResolver;
 use Spectra\Models\SpectraDashboard;
 
@@ -27,12 +28,12 @@ class DashboardViewer
      */
     public function scope(SpectraDashboard $dashboard, ?Authenticatable $viewer): ?DashboardScope
     {
-        if ($viewer === null) {
+        if (! $viewer instanceof Authenticatable) {
             return null;
         }
 
         $trackable = $this->resolver->resolve($viewer, $dashboard->trackable_type, $dashboard->trackable_id);
 
-        return $trackable !== null && $dashboard->isFor($trackable) ? new DashboardScope($trackable) : null;
+        return $trackable instanceof Model && $dashboard->isFor($trackable) ? new DashboardScope($trackable) : null;
     }
 }

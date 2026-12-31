@@ -109,9 +109,9 @@ class PricingFile
     public static function decode(string $json, string $origin): array
     {
         try {
-            $prices = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
-        } catch (JsonException $e) {
-            throw new RuntimeException("{$origin} is not valid JSON: {$e->getMessage()}", $e->getCode(), previous: $e);
+            $prices = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $jsonException) {
+            throw new RuntimeException("{$origin} is not valid JSON: {$jsonException->getMessage()}", $jsonException->getCode(), previous: $jsonException);
         }
 
         throw_if(! is_array($prices) || ! is_array($prices['providers'] ?? null), RuntimeException::class, "{$origin} has no \"providers\" object.");
@@ -127,7 +127,7 @@ class PricingFile
     public static function countModels(array $prices): int
     {
         return collect((array) ($prices['providers'] ?? []))
-            ->sum(fn (mixed $section) => is_array($section) && is_array($section['models'] ?? null) ? count($section['models']) : 0);
+            ->sum(fn (mixed $section): int => is_array($section) && is_array($section['models'] ?? null) ? count($section['models']) : 0);
     }
 
     /**
@@ -233,8 +233,8 @@ class PricingFile
 
         try {
             $providers = Value::array($this->read()['providers']);
-        } catch (RuntimeException $e) {
-            Log::warning("Spectra: {$e->getMessage()} The models it would price keep the bundled prices.");
+        } catch (RuntimeException $runtimeException) {
+            Log::warning("Spectra: {$runtimeException->getMessage()} The models it would price keep the bundled prices.");
 
             return [];
         }

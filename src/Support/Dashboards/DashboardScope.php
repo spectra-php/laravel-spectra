@@ -78,7 +78,7 @@ readonly class DashboardScope
     {
         $table = (new SpectraRequest)->getTable();
 
-        return $query->whereNotExists(function (QueryBuilder $others) use ($table, $column) {
+        return $query->whereNotExists(function (QueryBuilder $others) use ($table, $column): void {
             $others->selectRaw('1')
                 ->from("{$table} as others")
                 ->whereColumn("others.{$column}", "{$table}.{$column}")

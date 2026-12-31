@@ -21,7 +21,7 @@ class GetDashboardConfig
     {
         $layout = Value::string(config('spectra.dashboard.layout', 'full'));
 
-        $modelTypes = collect(ModelType::cases())->map(fn (ModelType $type) => [
+        $modelTypes = collect(ModelType::cases())->map(fn (ModelType $type): array => [
             'value' => $type->value,
             'label' => $type->label(),
         ])->values();

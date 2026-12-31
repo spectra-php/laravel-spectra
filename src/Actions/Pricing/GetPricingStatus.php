@@ -33,7 +33,7 @@ class GetPricingStatus
         return new PricingStatusResponse(
             bundled: $this->summarise(PricingCatalog::bundledFile()),
             remote: $this->remoteStatus(),
-            file: $file !== null ? $this->summarise($file) : null,
+            file: $file instanceof PricingFile ? $this->summarise($file) : null,
             cache: ['enabled' => PricingCatalog::cacheEnabled(), 'store' => PricingCatalog::cacheStoreName()],
             can_manage: MaintenanceAccess::allowed(),
             runs_on_queue: (bool) config('spectra.queue.enabled'),
@@ -52,7 +52,7 @@ class GetPricingStatus
     {
         $remote = RemoteCatalog::fromConfig();
 
-        if ($remote === null) {
+        if (! $remote instanceof RemoteCatalog) {
             return null;
         }
 
@@ -89,12 +89,12 @@ class GetPricingStatus
 
         try {
             $prices = $file->read();
-        } catch (RuntimeException $e) {
-            return [...$summary, 'error' => $e->getMessage()];
+        } catch (RuntimeException $runtimeException) {
+            return [...$summary, 'error' => $runtimeException->getMessage()];
         }
 
         $summary['generated_at'] = is_string($prices['generated_at'] ?? null) ? $prices['generated_at'] : null;
-        $summary['providers'] = collect((array) $prices['providers'])->map(fn (mixed $section) => [
+        $summary['providers'] = collect((array) $prices['providers'])->map(fn (mixed $section): array => [
             'scraped_at' => is_array($section) && is_string($section['scraped_at'] ?? null) ? $section['scraped_at'] : null,
             'models' => is_array($section) && is_array($section['models'] ?? null) ? count($section['models']) : 0,
         ])->all();

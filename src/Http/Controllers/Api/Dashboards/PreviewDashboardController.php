@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Http\Controllers\Api\Dashboards;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Spectra\Actions\Dashboards\BuildDashboard;
@@ -39,7 +40,7 @@ class PreviewDashboardController extends BaseApiController
         $dashboard = SpectraDashboard::query()->findOrFail($id);
         $trackable = $trackables->find($dashboard->trackable_type, $dashboard->trackable_id);
 
-        abort_if($trackable === null, 404, 'No trackable of this type has this id.');
+        abort_if(! $trackable instanceof Model, 404, 'No trackable of this type has this id.');
 
         return $buildDashboard($dashboard, $trackable, Value::stringOrNull($input['period'] ?? null) ?? $dashboard->default_period);
     }

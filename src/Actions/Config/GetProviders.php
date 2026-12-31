@@ -27,7 +27,7 @@ class GetProviders
     public function __invoke(): ProvidersResponse
     {
         $providers = collect($this->providerRegistry->slugs())
-            ->map(fn (string $slug) => new Provider(
+            ->map(fn (string $slug): Provider => new Provider(
                 internal_name: $slug,
                 display_name: $this->providerRegistry->displayName($slug),
             ))->values();

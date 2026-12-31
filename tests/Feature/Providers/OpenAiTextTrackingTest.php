@@ -11,7 +11,7 @@ use Spectra\Models\SpectraRequest;
  * real app. Costs are worked out by hand from the catalog's openai prices
  * (cents per 1M tokens) and asserted exactly.
  */
-it('bills chat completion cache reads and writes at the tier OpenAI served, not the one requested', function () {
+it('bills chat completion cache reads and writes at the tier OpenAI served, not the one requested', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/chat_completion_cache_writes.json'))]);
 
     // The request asks for priority, but OpenAI answers service_tier "default".
@@ -39,7 +39,7 @@ it('bills chat completion cache reads and writes at the tier OpenAI served, not 
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(5.475, 1e-9);
 });
 
-it('uses the tier from the response when the request named none', function () {
+it('uses the tier from the response when the request named none', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/response_cache_writes_priority.json'))]);
 
     Http::post('https://api.openai.com/v1/responses', ['model' => 'gpt-5.6-sol', 'input' => 'Check the contract.']);
@@ -60,7 +60,7 @@ it('uses the tier from the response when the request named none', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(16.5, 1e-9);
 });
 
-it('bills cache writes kept for 12 hours at the 12h rate and the rest at the 30m rate', function () {
+it('bills cache writes kept for 12 hours at the 12h rate and the rest at the 30m rate', function (): void {
     $response = $this->loadMockResponse('openai/response_cache_writes_priority.json');
     $response['usage']['input_tokens_details']['cache_write_tokens_details'] = [
         'ttl_30m_tokens' => 1000,
@@ -79,7 +79,7 @@ it('bills cache writes kept for 12 hours at the 12h rate and the rest at the 30m
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(20.25, 1e-9);
 });
 
-it('bills a request served at the ultrafast tier at the ultrafast price', function () {
+it('bills a request served at the ultrafast tier at the ultrafast price', function (): void {
     // The promotional price ends on 2027-02-28.
     $this->travelTo('2026-12-17');
     $response = $this->loadMockResponse('openai/response_cache_writes_priority.json');
@@ -98,7 +98,7 @@ it('bills a request served at the ultrafast tier at the ultrafast price', functi
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(8.55, 1e-9);
 });
 
-it('falls back to the requested tier when the response has none', function () {
+it('falls back to the requested tier when the response has none', function (): void {
     $response = $this->loadMockResponse('openai/chat_completion_cache_writes.json');
     unset($response['service_tier']);
     Http::fake(['api.openai.com/*' => Http::response($response)]);
@@ -113,7 +113,7 @@ it('falls back to the requested tier when the response has none', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(2.7375, 1e-9);
 });
 
-it('prices prompts over 272K tokens at the long-context rates', function () {
+it('prices prompts over 272K tokens at the long-context rates', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/response_long_context.json'))]);
 
     Http::post('https://api.openai.com/v1/responses', ['model' => 'gpt-6-astra', 'input' => 'Summarise the repository.']);
@@ -128,7 +128,7 @@ it('prices prompts over 272K tokens at the long-context rates', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(295.0, 1e-9);
 });
 
-it('keeps short-context rates for a prompt of exactly 272K tokens', function () {
+it('keeps short-context rates for a prompt of exactly 272K tokens', function (): void {
     $response = $this->loadMockResponse('openai/response_long_context.json');
     $response['usage'] = [
         'input_tokens' => 272000,
@@ -145,7 +145,7 @@ it('keeps short-context rates for a prompt of exactly 272K tokens', function () 
     expect((float) SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(277.0, 1e-9);
 });
 
-it('adds hosted tool fees, counting code interpreter once per container', function () {
+it('adds hosted tool fees, counting code interpreter once per container', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/response_with_hosted_tools.json'))]);
 
     Http::post('https://api.openai.com/v1/responses', ['model' => 'gpt-5.4', 'input' => 'Research the fines.']);
@@ -160,7 +160,7 @@ it('adds hosted tool fees, counting code interpreter once per container', functi
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(9.5, 1e-9);
 });
 
-it('bills audio tokens of chat completions at the audio rates', function () {
+it('bills audio tokens of chat completions at the audio rates', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion_audio.json'))]);
 
     Http::post('https://api.openai.com/v1/chat/completions', [
@@ -180,7 +180,7 @@ it('bills audio tokens of chat completions at the audio rates', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(7.83, 1e-9);
 });
 
-it('tracks conversation compaction with the model from the request', function () {
+it('tracks conversation compaction with the model from the request', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/response_compaction.json'))]);
 
     Http::post('https://api.openai.com/v1/responses/compact', ['model' => 'gpt-5.4', 'input' => []]);
@@ -195,7 +195,7 @@ it('tracks conversation compaction with the model from the request', function ()
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(28.72425, 1e-9);
 });
 
-it('does not record token counting requests', function () {
+it('does not record token counting requests', function (): void {
     Http::fake(['api.openai.com/*' => Http::response(['object' => 'response.input_tokens', 'input_tokens' => 11])]);
 
     Http::post('https://api.openai.com/v1/responses/input_tokens', ['model' => 'gpt-5.4', 'input' => 'Hello']);
@@ -203,7 +203,7 @@ it('does not record token counting requests', function () {
     expect(SpectraRequest::query()->count())->toBe(0);
 });
 
-it('records a provider error with its message and no cost', function () {
+it('records a provider error with its message and no cost', function (): void {
     Http::fake(['api.openai.com/*' => Http::response([
         'error' => [
             'message' => 'Rate limit reached for gpt-5.4 in organization org-abc on tokens per min (TPM): Limit 30000, Used 30000, Requested 1200.',
@@ -223,7 +223,7 @@ it('records a provider error with its message and no cost', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-12);
 });
 
-it('prices gpt-4o-2024-05-13 as its own snapshot, not as gpt-4o', function () {
+it('prices gpt-4o-2024-05-13 as its own snapshot, not as gpt-4o', function (): void {
     $response = $this->loadMockResponse('openai/completion.json');
     $response['model'] = 'gpt-4o-2024-05-13';
     Http::fake(['api.openai.com/*' => Http::response($response)]);

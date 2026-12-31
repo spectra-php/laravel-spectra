@@ -59,7 +59,7 @@ class VideoHandler implements Handler, HasFinishReason, ReportsJobFailure, Skips
      */
     public function shouldSkipResponse(array $responseData): bool
     {
-        return ! in_array($responseData['status'] ?? null, self::TERMINAL_STATES, true);
+        return ! in_array($responseData['status'] ?? null, self::TERMINAL_STATES, strict: true);
     }
 
     /**
@@ -107,7 +107,7 @@ class VideoHandler implements Handler, HasFinishReason, ReportsJobFailure, Skips
     {
         $status = $responseData['status'] ?? null;
 
-        if (! in_array($status, ['failed', 'cancelled', 'expired'], true)) {
+        if (! in_array($status, ['failed', 'cancelled', 'expired'], strict: true)) {
             return null;
         }
 

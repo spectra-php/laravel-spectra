@@ -17,7 +17,7 @@ use Throwable;
  * request, as started from the dashboard's Prices card when Spectra's queue
  * is on. It writes the database only. Only one is queued at a time.
  */
-#[UniqueFor(3600)]
+#[UniqueFor(uniqueFor: 3600)]
 class RecalculateCostsJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;

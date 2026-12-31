@@ -10,7 +10,7 @@ use Spectra\Models\SpectraRequest;
  * is recorded under `together` with its tokens and a cost from the catalog.
  * Cached tokens are read from the top of `usage` or from its details.
  */
-it('records a together chat completion with its tokens and cost', function () {
+it('records a together chat completion with its tokens and cost', function (): void {
     Http::fake(['api.together.ai/*' => Http::response($this->loadMockResponse('together/chat.json'))]);
 
     Http::post('https://api.together.ai/v1/chat/completions', ['model' => 'Qwen/Qwen3.5-9B', 'messages' => [['role' => 'user', 'content' => 'What is fun in New York?']]]);
@@ -26,7 +26,7 @@ it('records a together chat completion with its tokens and cost', function () {
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.001058, 1e-9);
 });
 
-it('reads together cached tokens from the top of usage or from its details', function (array $usage) {
+it('reads together cached tokens from the top of usage or from its details', function (array $usage): void {
     $response = [...$this->loadMockResponse('together/chat.json'), 'model' => 'deepseek-ai/DeepSeek-V4-Pro-0813', 'usage' => ['prompt_tokens' => 4000, 'completion_tokens' => 100, 'total_tokens' => 4100, ...$usage]];
     Http::fake(['api.together.xyz/*' => Http::response($response)]);
 

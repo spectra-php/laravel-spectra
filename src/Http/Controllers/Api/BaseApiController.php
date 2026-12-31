@@ -10,5 +10,5 @@ use Illuminate\Routing\Attributes\Controllers\Authorize;
  * Parent of every dashboard API controller. Its attribute denies anyone the
  * `viewSpectra` gate refuses, so no endpoint can forget the check.
  */
-#[Authorize('viewSpectra')]
+#[Authorize(ability: 'viewSpectra')]
 abstract class BaseApiController {}

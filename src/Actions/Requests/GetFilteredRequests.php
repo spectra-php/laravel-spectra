@@ -62,7 +62,7 @@ class GetFilteredRequests
     public function __invoke(Request $request, DateRange $dateRange): RowPage
     {
         $sortable = ['created_at', 'total_tokens', 'total_cost_in_cents', 'latency_ms'];
-        $sortBy = in_array($request->input('sort_by'), $sortable, true) ? $request->input('sort_by') : 'created_at';
+        $sortBy = in_array($request->input('sort_by'), $sortable, strict: true) ? $request->input('sort_by') : 'created_at';
         $sortDirection = $request->input('sort_dir') === 'asc' ? 'asc' : 'desc';
         $perPage = min(max($request->integer('per_page', 25), 1), 100);
         $page = max($request->integer('page', 1), 1);
@@ -123,7 +123,7 @@ class GetFilteredRequests
             ->with('tags')
             ->whereKey($ids)
             ->get()
-            ->sortBy(fn (SpectraRequest $row) => array_search($row->getKey(), $ids, true))
+            ->sortBy(fn (SpectraRequest $row): int|string|false => array_search($row->getKey(), $ids, strict: true))
             ->values();
 
         $offset = ($page - 1) * $perPage;
@@ -152,7 +152,7 @@ class GetFilteredRequests
             return null;
         }
 
-        $parts = explode('|', (string) base64_decode($cursor, true), 2);
+        $parts = explode('|', (string) base64_decode($cursor, strict: true), 2);
 
         if (count($parts) !== 2 || ! Str::isUuid($parts[1]) || rescue(fn () => Date::parse($parts[0]), report: false) === null) {
             return null;
@@ -187,7 +187,7 @@ class GetFilteredRequests
                 ? $this->findModels($search, $dateRange)
                 : null;
 
-            $query->where(function (Builder $searchQuery) use ($search, $models, $isUuid, $matchesTraceId) {
+            $query->where(function (Builder $searchQuery) use ($search, $models, $isUuid, $matchesTraceId): void {
                 $searchQuery
                     ->when($models === null, fn (Builder $byName) => $byName->where('model', 'like', "%{$search}%"))
                     ->when($models !== null && $models !== [], fn (Builder $byName) => $byName->whereIn('model', $models))

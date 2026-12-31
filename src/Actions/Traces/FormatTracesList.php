@@ -48,23 +48,23 @@ class FormatTracesList
         }
 
         $allCalls = RequestAggregateQuery::make()
-            ->forTraces($traces->map(fn (SpectraRequest $trace) => (string) $trace->trace_id)->all())
+            ->forTraces($traces->map(fn (SpectraRequest $trace): string => (string) $trace->trace_id)->all())
             ->groupByColumns('trace_id', 'origin', 'provider', 'model', 'trackable_type', 'trackable_id')
             ->selectRaw('MIN(COALESCE(started_at, created_at)) as first_started_at')
             ->get()
-            ->sortBy(fn (SpectraRequest $call) => Value::string($call->first_started_at));
+            ->sortBy(fn (SpectraRequest $call): string => Value::string($call->first_started_at));
 
         $callsByTrace = $allCalls->groupBy('trace_id');
 
         $metadata = ($this->resolveTrackableMetadata)($allCalls);
 
-        return $traces->map(function (SpectraRequest $trace) use ($callsByTrace, $metadata) {
+        return $traces->map(function (SpectraRequest $trace) use ($callsByTrace, $metadata): array {
             /** @var Collection<int, SpectraRequest> $calls */
             $calls = $callsByTrace->get((string) $trace->trace_id, collect());
 
             return [
                 'trace_id' => (string) $trace->trace_id,
-                'origin' => $calls->first(fn (SpectraRequest $call) => filled($call->origin))?->origin,
+                'origin' => $calls->first(fn (SpectraRequest $call): bool => filled($call->origin))?->origin,
                 'request_count' => $trace->request_count,
                 'failed_count' => $trace->failed_count,
                 'total_cost_in_cents' => $trace->cost,
@@ -72,8 +72,8 @@ class FormatTracesList
                 'started_at' => blank($trace->first_started_at) ? null : Date::parse(Value::string($trace->first_started_at))->format(self::ISO_MILLISECONDS),
                 'duration_ms' => max(0, (int) round(Value::float($trace->duration_ms))),
                 'models' => $calls
-                    ->unique(fn (SpectraRequest $call) => "{$call->provider}|{$call->model}")
-                    ->map(fn (SpectraRequest $call) => [
+                    ->unique(fn (SpectraRequest $call): string => "{$call->provider}|{$call->model}")
+                    ->map(fn (SpectraRequest $call): array => [
                         'provider' => $call->provider,
                         'provider_display_name' => $call->provider_display_name,
                         'model' => $call->model,
@@ -95,8 +95,8 @@ class FormatTracesList
     private function resolveTrackable(Collection $calls, array $metadata): ?array
     {
         $trackables = $calls
-            ->filter(fn (SpectraRequest $call) => filled($call->trackable_type) && filled($call->trackable_id))
-            ->unique(fn (SpectraRequest $call) => "{$call->trackable_type}:{$call->trackable_id}");
+            ->filter(fn (SpectraRequest $call): bool => filled($call->trackable_type) && filled($call->trackable_id))
+            ->unique(fn (SpectraRequest $call): string => "{$call->trackable_type}:{$call->trackable_id}");
 
         if ($trackables->count() !== 1) {
             return null;

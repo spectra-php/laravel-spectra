@@ -13,7 +13,7 @@ use Spectra\Models\SpectraScore;
  * spectra:prune deletes old requests and their media, keeps daily stats
  * unless asked, and refuses an option it can't read.
  */
-it('deletes old requests with their media but keeps daily stats by default', function () {
+it('deletes old requests with their media but keeps daily stats by default', function (): void {
     Storage::fake();
     Storage::put('spectra/old/0.png', 'png');
 
@@ -28,7 +28,7 @@ it('deletes old requests with their media but keeps daily stats by default', fun
         ->and(SpectraDailyStat::query()->count())->toBe(1);
 });
 
-it('deletes nothing when an option is not a whole number', function (array $options, string $message) {
+it('deletes nothing when an option is not a whole number', function (array $options, string $message): void {
     SpectraRequest::factory()->create(['created_at' => now()->subYear()]);
 
     $this->artisan('spectra:prune', $options)
@@ -43,7 +43,7 @@ it('deletes nothing when an option is not a whole number', function (array $opti
     'payload hours as a word' => [['--payload-hours' => 'day'], 'The payload-hours field must be an integer.'],
 ]);
 
-it('deletes every request for --hours=0', function () {
+it('deletes every request for --hours=0', function (): void {
     SpectraRequest::factory()->create(['created_at' => now()->subMinute()]);
 
     $this->artisan('spectra:prune', ['--hours' => 0])->assertSuccessful();
@@ -51,7 +51,7 @@ it('deletes every request for --hours=0', function () {
     expect(SpectraRequest::query()->count())->toBe(0);
 });
 
-it('prunes daily stats only when given a retention', function () {
+it('prunes daily stats only when given a retention', function (): void {
     SpectraDailyStat::query()->create(['date' => now()->subDays(30)->toDateString(), 'provider' => 'openai', 'model' => 'gpt-4o']);
     SpectraDailyStat::query()->create(['date' => now()->toDateString(), 'provider' => 'openai', 'model' => 'gpt-4o']);
 
@@ -60,7 +60,7 @@ it('prunes daily stats only when given a retention', function () {
     expect(SpectraDailyStat::query()->count())->toBe(1);
 });
 
-it('prunes requests when the spans table does not exist yet', function () {
+it('prunes requests when the spans table does not exist yet', function (): void {
     Schema::connection(config('spectra.storage.connection'))->drop('spectra_spans');
     SpectraRequest::factory()->create(['created_at' => now()->subDays(3)]);
     SpectraDailyStat::query()->create(['date' => now()->subDays(30)->toDateString(), 'provider' => 'openai', 'model' => 'gpt-4o']);
@@ -71,7 +71,7 @@ it('prunes requests when the spans table does not exist yet', function () {
         ->and(SpectraDailyStat::query()->count())->toBe(0);
 });
 
-it('prunes scores older than the cutoff', function () {
+it('prunes scores older than the cutoff', function (): void {
     SpectraScore::query()->create(['name' => 'helpful', 'type' => 'boolean', 'value' => 1, 'source' => 'user', 'trace_id' => 't1', 'created_at' => now()->subDays(3)]);
     $recent = SpectraScore::query()->create(['name' => 'helpful', 'type' => 'boolean', 'value' => 0, 'source' => 'user', 'trace_id' => 't2']);
 
@@ -82,7 +82,7 @@ it('prunes scores older than the cutoff', function () {
     expect(SpectraScore::query()->pluck('id')->all())->toBe([$recent->id]);
 });
 
-it('waits between the chunks of scores, as between those of requests', function () {
+it('waits between the chunks of scores, as between those of requests', function (): void {
     Sleep::fake();
     foreach (range(1, 3) as $score) {
         SpectraScore::query()->create(['name' => "score-{$score}", 'type' => 'numeric', 'value' => 1, 'source' => 'api'])
@@ -95,7 +95,7 @@ it('waits between the chunks of scores, as between those of requests', function 
     Sleep::assertSleptTimes(2);
 });
 
-it('succeeds when the scores table does not exist yet', function () {
+it('succeeds when the scores table does not exist yet', function (): void {
     Schema::connection(config('spectra.storage.connection'))->drop('spectra_scores');
 
     $this->artisan('spectra:prune')->assertSuccessful();

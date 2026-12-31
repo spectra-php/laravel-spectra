@@ -24,7 +24,7 @@ class TableSize
      */
     public function rows(Model $model): int
     {
-        $estimate = rescue(fn () => $this->estimate($model), report: false);
+        $estimate = rescue(fn (): ?int => $this->estimate($model), report: false);
 
         return $estimate !== null && $estimate >= self::EXACT_BELOW
             ? $estimate

@@ -55,7 +55,7 @@ readonly class TokenMetrics extends DataTransferObject
     {
         $firstTokenCount = static fn (string ...$keys): int => Payload::int(collect($keys)
             ->map(fn (string $key) => $usage[$key] ?? null)
-            ->first(fn ($value) => is_numeric($value)));
+            ->first(fn ($value): bool => is_numeric($value)));
 
         return new self(
             promptTokens: $firstTokenCount('prompt_tokens', 'input_tokens'),

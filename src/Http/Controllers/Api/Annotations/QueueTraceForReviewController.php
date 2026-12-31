@@ -16,7 +16,7 @@ use Spectra\Support\Value;
  * POST /api/annotations/{queue}/items: put a trace (`trace_id`) in a review
  * queue from the dashboard. Needs the annotateSpectra gate.
  */
-#[Authorize('annotateSpectra')]
+#[Authorize(ability: 'annotateSpectra')]
 class QueueTraceForReviewController extends BaseApiController
 {
     /**
@@ -24,7 +24,7 @@ class QueueTraceForReviewController extends BaseApiController
      */
     public function __invoke(Request $request, string $queue, AnnotationQueues $queues): JsonResponse
     {
-        abort_if(rescue(fn (): AnnotationQueue => $queues->find($queue), null, report: false) === null, 404);
+        abort_if(rescue(fn (): AnnotationQueue => $queues->find($queue), report: false) === null, 404);
 
         $traceId = Value::string($request->validate(['trace_id' => ['required', 'string', 'max:64']])['trace_id']);
 

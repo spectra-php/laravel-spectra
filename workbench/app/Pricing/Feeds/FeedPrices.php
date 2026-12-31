@@ -7,7 +7,7 @@ namespace Workbench\App\Pricing\Feeds;
 /**
  * What a price feed changes in a provider's catalog.
  */
-final class FeedPrices
+final readonly class FeedPrices
 {
     /**
      * Create a new result of mapping a feed's rows onto a provider's catalog.
@@ -18,10 +18,10 @@ final class FeedPrices
      * @param  list<string>  $skipped  Why feed rows were not used.
      */
     public function __construct(
-        public readonly array $models,
-        public readonly array $changes,
-        public readonly array $newModels,
-        public readonly array $skipped,
-        public readonly int $matchedModels,
+        public array $models,
+        public array $changes,
+        public array $newModels,
+        public array $skipped,
+        public int $matchedModels,
     ) {}
 }

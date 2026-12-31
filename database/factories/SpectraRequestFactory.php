@@ -16,7 +16,7 @@ use Spectra\Models\SpectraRequest;
  *
  * @extends Factory<SpectraRequest>
  */
-#[UseModel(SpectraRequest::class)]
+#[UseModel(class: SpectraRequest::class)]
 class SpectraRequestFactory extends Factory
 {
     /**

@@ -12,7 +12,7 @@ use Spectra\Tests\Fixtures\FakeCatalogs;
  * ProviderPricing is one provider's section of a pricing file: its currency,
  * pricing pages, tool call prices and models, in the file's order.
  */
-it('reads a provider section', function () {
+it('reads a provider section', function (): void {
     $pricing = ProviderPricing::fromSection('openai', [
         ...FakeCatalogs::openaiSection(),
         'tool_calls' => ['web_search_call' => 1, 'file_search_call' => '0.25'],
@@ -25,7 +25,7 @@ it('reads a provider section', function () {
         ->and(Arr::map($pricing->models(), fn ($m) => $m->getInternalName()))->toBe(['gpt-x', 'gpt-y', 'image-x']);
 });
 
-it('defaults the currency to the bundled catalog it sits on, else USD', function () {
+it('defaults the currency to the bundled catalog it sits on, else USD', function (): void {
     $bundled = new ProviderPricing('scaleway', [], 'EUR');
 
     expect(ProviderPricing::fromSection('scaleway', ['models' => []], $bundled)->currency())->toBe('EUR')
@@ -33,7 +33,7 @@ it('defaults the currency to the bundled catalog it sits on, else USD', function
         ->and(ProviderPricing::fromSection('acme', ['models' => []])->currency())->toBe('USD');
 });
 
-it('skips a tool call price that is not a number and warns', function () {
+it('skips a tool call price that is not a number and warns', function (): void {
     Log::spy();
 
     $pricing = ProviderPricing::fromSection('acme', ['tool_calls' => ['web_search_call' => 'free', 'code_interpreter_call' => 3], 'models' => []], origin: 'prices.json');
@@ -42,7 +42,7 @@ it('skips a tool call price that is not a number and warns', function () {
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => Str::contains($message, ["'web_search_call'", 'prices.json']));
 });
 
-it('keeps a model\'s variants', function () {
+it("keeps a model's variants", function (): void {
     $pricing = new ProviderPricing('falai', [
         'fal-ai/veo' => ['type' => 'video', 'pricing_unit' => 'second', 'variants' => ['720p' => ['audio' => 40, 'silent' => 20]], 'tiers' => [['tier' => 'standard', 'price_per_unit' => 40]]],
     ]);
@@ -51,7 +51,7 @@ it('keeps a model\'s variants', function () {
         ->and(ProviderPricing::definitionToArray($pricing->models()[0])['variants'])->toBe(['720p' => ['audio' => 40, 'silent' => 20]]);
 });
 
-it('exports its section with every model it could parse', function () {
+it('exports its section with every model it could parse', function (): void {
     $section = [
         'currency' => 'USD',
         'sources' => ['https://example.test/pricing'],
@@ -68,6 +68,6 @@ it('exports its section with every model it could parse', function () {
         ->and(array_keys($exported))->toBe(['currency', 'sources', 'tool_calls', 'models']);
 });
 
-it('leaves empty pages and tool call prices out of its section', function () {
+it('leaves empty pages and tool call prices out of its section', function (): void {
     expect(array_keys(FakeCatalogs::acme()->toSection()))->toBe(['currency', 'models']);
 });

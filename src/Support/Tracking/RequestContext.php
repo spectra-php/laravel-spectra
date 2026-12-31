@@ -273,7 +273,7 @@ class RequestContext implements Arrayable
             }
 
             // A list passed as null is left empty, as callers may still pass null for one.
-            if ($value === null && in_array($property, self::LIST_PROPERTIES, true)) {
+            if ($value === null && in_array($property, self::LIST_PROPERTIES, strict: true)) {
                 continue;
             }
 
@@ -317,8 +317,8 @@ class RequestContext implements Arrayable
             $this->requestSource = request()->expectsJson() ? 'api' : 'web';
         }
 
-        if ($this->origin === null && config('spectra.tracking.capture_origin', true)) {
-            $this->origin = app(TraceOrigin::class)->current();
+        if ($this->origin === null && config('spectra.tracking.capture_origin', default: true)) {
+            $this->origin = resolve(TraceOrigin::class)->current();
         }
 
         // An explicitly given trackable (per call or via Spectra::forTrackable())
@@ -413,7 +413,7 @@ class RequestContext implements Arrayable
      */
     protected function calculateCost(): void
     {
-        if (! config('spectra.costs.enabled', true)) {
+        if (! config('spectra.costs.enabled', default: true)) {
             return;
         }
 
@@ -422,7 +422,7 @@ class RequestContext implements Arrayable
             $pricingTier = PricingTier::tryFrom($this->pricingTier) ?? $this->pricingTier;
         }
 
-        $costs = app(RequestCostCalculator::class)->forContext($this, $pricingTier);
+        $costs = resolve(RequestCostCalculator::class)->forContext($this, $pricingTier);
 
         $this->promptCost = $costs['prompt_cost'] ?? 0;
         $this->completionCost = $costs['completion_cost'] ?? 0;
@@ -637,28 +637,30 @@ class RequestContext implements Arrayable
             'updated_at' => $this->completedAt ?? now(),
         ];
 
-        if (config('spectra.storage.store_prompts', true)) {
+        if (config('spectra.storage.store_prompts', default: true)) {
             $columns['prompt'] = $this->prompt;
             $columns['messages'] = $this->messages ?: null;
         }
 
-        if (config('spectra.storage.store_system_prompts', true)) {
+        if (config('spectra.storage.store_system_prompts', default: true)) {
             $columns['system_prompt'] = $this->systemPrompt;
         }
 
-        if (config('spectra.storage.store_responses', true)) {
+        if (config('spectra.storage.store_responses', default: true)) {
             $columns['response'] = $this->response;
             $columns['tool_calls'] = $this->toolCalls ?: null;
         }
 
-        if (config('spectra.storage.store_tools', true)) {
+        if (config('spectra.storage.store_tools', default: true)) {
             $columns['tools'] = $this->tools ?: null;
         }
 
         // Raw request parameters are broader than prompt content, so they get
-        // their own switch; it falls back to store_prompts for installs that
-        // disabled prompt storage before this key existed.
-        if (config('spectra.storage.store_request_data') ?? config('spectra.storage.store_prompts', true)) {
+        // their own switch; null (the default) follows store_prompts, for installs
+        // that disabled prompt storage before this key existed.
+        $storesRequestData = config('spectra.storage.store_request_data');
+
+        if ($storesRequestData ?? config('spectra.storage.store_prompts', default: true)) {
             $columns['request_data'] = $this->filteredRequestData();
         }
 
@@ -681,14 +683,14 @@ class RequestContext implements Arrayable
             return null;
         }
 
-        $filter = app(RequestDataFilter::class);
+        $filter = resolve(RequestDataFilter::class);
         $requestData = $filter->withoutInlineFiles($this->requestData);
 
-        if (! config('spectra.storage.store_system_prompts', true)) {
+        if (! config('spectra.storage.store_system_prompts', default: true)) {
             $requestData = $filter->withoutSystemPrompts($requestData);
         }
 
-        if (! config('spectra.storage.store_tools', true)) {
+        if (! config('spectra.storage.store_tools', default: true)) {
             $requestData = $filter->withoutTools($requestData);
         }
 

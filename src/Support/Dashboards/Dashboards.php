@@ -128,7 +128,7 @@ class Dashboards
         [$type, $id] = $this->target($trackable, $trackableId);
 
         throw_if($id === null, InvalidArgumentException::class, 'A shared dashboard is for one trackable: pass a model, or a type with an id.');
-        throw_if(is_string($trackable) && $this->trackables->find($type, $id) === null, InvalidArgumentException::class, "No [{$type}] trackable has the id [{$id}].");
+        throw_if(is_string($trackable) && ! $this->trackables->find($type, $id) instanceof Model, InvalidArgumentException::class, "No [{$type}] trackable has the id [{$id}].");
 
         return [
             'name' => $name,
@@ -207,7 +207,7 @@ class Dashboards
             $case = $type instanceof DashboardWidget ? $type : DashboardWidget::tryFrom($type);
 
             throw_if($case === null, InvalidArgumentException::class, 'Unknown dashboard widget ['.(is_string($type) ? $type : '').'].');
-            throw_unless(in_array($size, ['full', 'half'], true), InvalidArgumentException::class, "Unknown dashboard widget size [{$size}]. Use full or half.");
+            throw_unless(in_array($size, ['full', 'half'], strict: true), InvalidArgumentException::class, "Unknown dashboard widget size [{$size}]. Use full or half.");
             throw_if(array_key_exists($case->value, $stored), InvalidArgumentException::class, "The widget [{$case->value}] is on the dashboard twice.");
 
             $stored[$case->value] = ['type' => $case->value, 'size' => $size];

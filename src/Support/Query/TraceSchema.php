@@ -22,7 +22,7 @@ class TraceSchema
     {
         return rescue(
             fn () => Schema::connection((new SpectraRequest)->getConnectionName())->hasColumns('spectra_requests', ['started_at', 'origin', 'span_id']),
-            false,
+            rescue: false,
             report: false,
         );
     }

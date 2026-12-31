@@ -33,10 +33,10 @@ function trackFailure(string $message, int $status = 429, string $model = 'gpt-4
     return Spectra::recordFailure($context, new ProviderErrorException($message, $status), $status);
 }
 
-it('groups messages that differ only in ids, numbers, urls, emails and masked keys', function (string $first, string $second) {
-    $fingerprint = app(ErrorFingerprint::class);
+it('groups messages that differ only in ids, numbers, urls, emails and masked keys', function (string $first, string $second): void {
+    $fingerprint = resolve(ErrorFingerprint::class);
 
-    expect($fingerprint->for('openai', 429, null, $first))->toBe($fingerprint->for('openai', 429, null, $second));
+    expect($fingerprint->for('openai', 429, errorType: null, message: $first))->toBe($fingerprint->for('openai', 429, errorType: null, message: $second));
 })->with([
     'retry delay' => ['Rate limit reached. Please try again in 2s.', 'Rate limit reached. Please try again in 14.5s.'],
     'request id' => ['(Please include the request ID req_8f3a0c1d2e4b5a6978 in your message.)', '(Please include the request ID req_00ffaa11bb22cc33dd in your message.)'],
@@ -46,35 +46,35 @@ it('groups messages that differ only in ids, numbers, urls, emails and masked ke
     'redacted email' => ['No account for ada@example.com', 'No account for [REDACTED:email]'],
 ]);
 
-it('groups the same failure across the models it names', function () {
-    $fingerprint = app(ErrorFingerprint::class);
+it('groups the same failure across the models it names', function (): void {
+    $fingerprint = resolve(ErrorFingerprint::class);
 
-    expect($fingerprint->for('openai', 429, null, 'Rate limit reached for gpt-4o-mini on tokens per min.', ['gpt-4o-mini', 'GPT-4o Mini']))
-        ->toBe($fingerprint->for('openai', 429, null, 'Rate limit reached for gpt-5.5 on tokens per min.', ['gpt-5.5', 'GPT-5.5']));
+    expect($fingerprint->for('openai', 429, errorType: null, message: 'Rate limit reached for gpt-4o-mini on tokens per min.', models: ['gpt-4o-mini', 'GPT-4o Mini']))
+        ->toBe($fingerprint->for('openai', 429, errorType: null, message: 'Rate limit reached for gpt-5.5 on tokens per min.', models: ['gpt-5.5', 'GPT-5.5']));
 });
 
-it('keeps different causes apart', function () {
-    $fingerprint = app(ErrorFingerprint::class);
+it('keeps different causes apart', function (): void {
+    $fingerprint = resolve(ErrorFingerprint::class);
     $message = 'The server had an error while processing your request.';
 
     expect(collect([
-        $fingerprint->for('openai', 500, null, $message),
-        $fingerprint->for('openai', 502, null, $message),
-        $fingerprint->for('anthropic', 500, null, $message),
+        $fingerprint->for('openai', 500, errorType: null, message: $message),
+        $fingerprint->for('openai', 502, errorType: null, message: $message),
+        $fingerprint->for('anthropic', 500, errorType: null, message: $message),
         $fingerprint->for('openai', 500, StreamErrorException::class, $message),
-        $fingerprint->for('openai', 500, null, 'Rate limit reached.'),
+        $fingerprint->for('openai', 500, errorType: null, message: 'Rate limit reached.'),
     ])->unique())->toHaveCount(5);
 });
 
-it('saves a fingerprint on failed calls only', function () {
+it('saves a fingerprint on failed calls only', function (): void {
     $failed = trackFailure('Rate limit reached. Please try again in 2s.');
-    Spectra::track('openai', 'gpt-4o', fn () => ['choices' => [['message' => ['content' => 'Hi']]]]);
+    Spectra::track('openai', 'gpt-4o', fn (): array => ['choices' => [['message' => ['content' => 'Hi']]]]);
 
     expect($failed->fresh()->error_fingerprint)->toHaveLength(16)
         ->and(SpectraRequest::query()->whereNull('error_fingerprint')->count())->toBe(1);
 });
 
-it('lists the groups with the most failures first, with their models, latest message and trend', function () {
+it('lists the groups with the most failures first, with their models, latest message and trend', function (): void {
     $this->travelTo('2026-11-04 12:00:00');
 
     trackFailure('Rate limit reached. Please try again in 2s.', model: 'gpt-4o');
@@ -82,9 +82,9 @@ it('lists the groups with the most failures first, with their models, latest mes
     trackFailure('Rate limit reached. Please try again in 9s.', model: 'gpt-4o-mini');
     $latest = trackFailure('Rate limit reached. Please try again in 1s.', model: 'gpt-4o');
     trackFailure('The server had an error.', 500);
-    Spectra::track('openai', 'gpt-4o', fn () => ['choices' => [['message' => ['content' => 'Hi']]]]);
+    Spectra::track('openai', 'gpt-4o', fn (): array => ['choices' => [['message' => ['content' => 'Hi']]]]);
 
-    $response = app(GetErrorGroups::class)(DateRange::fromRequest(new Request(['period' => 'all'])));
+    $response = resolve(GetErrorGroups::class)(DateRange::fromRequest(new Request(['period' => 'all'])));
     $rateLimits = $response->groups->first();
 
     expect($response->request_count)->toBe(5)
@@ -103,12 +103,12 @@ it('lists the groups with the most failures first, with their models, latest mes
         ->and($rateLimits->trend[13])->toBe(3);
 });
 
-it('lists a job the provider reported as failed inside an HTTP 200 among the failures', function () {
+it('lists a job the provider reported as failed inside an HTTP 200 among the failures', function (): void {
     Http::fake(['api.replicate.com/*' => Http::response($this->loadMockResponse('replicate/prediction-failed.json'))]);
     Http::get('https://api.replicate.com/v1/predictions/x1hfa7zq3hrmc0cs9qwbtyd0rg');
-    Spectra::track('openai', 'gpt-4o', fn () => ['choices' => [['message' => ['content' => 'Hi']]]]);
+    Spectra::track('openai', 'gpt-4o', fn (): array => ['choices' => [['message' => ['content' => 'Hi']]]]);
 
-    $response = app(GetErrorGroups::class)(DateRange::fromRequest(new Request(['period' => 'all'])));
+    $response = resolve(GetErrorGroups::class)(DateRange::fromRequest(new Request(['period' => 'all'])));
     $group = $response->groups->sole();
 
     expect($response->request_count)->toBe(2)
@@ -119,17 +119,17 @@ it('lists a job the provider reported as failed inside an HTTP 200 among the fai
         ->and($group->message)->toBe('NSFW content detected. Try running it again, or try a different prompt.');
 });
 
-it('filters the requests list by error group', function () {
+it('filters the requests list by error group', function (): void {
     $group = trackFailure('Rate limit reached. Please try again in 2s.');
     trackFailure('Rate limit reached. Please try again in 5s.');
     trackFailure('The server had an error.', 500);
 
-    $list = app()->call([app(RequestsController::class), '__invoke'], ['request' => new Request(['period' => 'all', 'error_fingerprint' => $group->error_fingerprint])]);
+    $list = app()->call([resolve(RequestsController::class), '__invoke'], ['request' => new Request(['period' => 'all', 'error_fingerprint' => $group->error_fingerprint])]);
 
     expect($list->toArray()['data'])->toHaveCount(2);
 });
 
-it('groups failures saved before the migration with spectra:group-errors', function () {
+it('groups failures saved before the migration with spectra:group-errors', function (): void {
     trackFailure('Rate limit reached. Please try again in 2s.');
     trackFailure('Rate limit reached. Please try again in 7s.');
     SpectraRequest::query()->update(['error_fingerprint' => null]);
@@ -142,15 +142,15 @@ it('groups failures saved before the migration with spectra:group-errors', funct
     $this->artisan('spectra:group-errors')->expectsOutputToContain('grouped already')->assertSuccessful();
 });
 
-it('saves failures and says the migration is missing until it runs', function () {
-    Schema::table('spectra_requests', function ($table) {
+it('saves failures and says the migration is missing until it runs', function (): void {
+    Schema::table('spectra_requests', function ($table): void {
         $table->dropIndex('spectra_requests_error_fingerprint_index');
         $table->dropColumn('error_fingerprint');
     });
     Log::spy();
 
     trackFailure('Rate limit reached.');
-    $response = app(GetErrorGroups::class)(DateRange::fromRequest(new Request(['period' => 'all'])));
+    $response = resolve(GetErrorGroups::class)(DateRange::fromRequest(new Request(['period' => 'all'])));
 
     expect(SpectraRequest::query()->count())->toBe(1)
         ->and($response->migrated)->toBeFalse()

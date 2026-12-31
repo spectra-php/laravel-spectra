@@ -24,12 +24,12 @@ class WithTrackingMacro
      */
     public static function register(): void
     {
-        Http::macro('withAITracking', function (string $provider, string $model = 'unknown', array $options = []) {
+        Http::macro('withAITracking', function (string $provider, string $model = 'unknown', array $options = []): PendingRequest {
             /** @var Factory $this */
             return WithTrackingMacro::apply($this, $provider, $model, Value::map($options));
         });
 
-        PendingRequest::macro('withAITracking', function (string $provider, string $model = 'unknown', array $options = []) {
+        PendingRequest::macro('withAITracking', function (string $provider, string $model = 'unknown', array $options = []): PendingRequest {
             /** @var PendingRequest $this */
             return WithTrackingMacro::apply($this, $provider, $model, Value::map($options));
         });

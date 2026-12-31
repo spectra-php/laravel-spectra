@@ -132,8 +132,8 @@ class RequestWriter
 
         try {
             [$request, $previous] = $this->transact($connection, $save);
-        } catch (QueryException $e) {
-            throw_unless($this->isMissingColumn($e) && $this->missingColumns === null, $e);
+        } catch (QueryException $queryException) {
+            throw_unless($this->isMissingColumn($queryException) && $this->missingColumns === null, $queryException);
 
             // PostgreSQL answers nothing in a failed savepoint, so the columns
             // could not be looked up in there. It is rolled back now.
@@ -210,7 +210,7 @@ class RequestWriter
      */
     protected function recordStats(SpectraRequest $request, ?SpectraRequest $previous): void
     {
-        if ($previous === null) {
+        if (! $previous instanceof SpectraRequest) {
             $this->statsAggregator->recordRequest($request);
 
             return;
@@ -234,17 +234,17 @@ class RequestWriter
         }
 
         if ($reviewQueues !== [] && filled($request->trace_id)) {
-            $queues = app(AnnotationQueues::class);
+            $queues = resolve(AnnotationQueues::class);
 
             foreach ($reviewQueues as $queue) {
                 rescue(fn () => $queues->add($queue, $request->trace_id, Value::string($request->getKey())));
             }
         }
 
-        $changed = $previous === null || $this->hasChanged($request, $previous);
+        $changed = ! $previous instanceof SpectraRequest || $this->hasChanged($request, $previous);
 
-        if ($changed && config('spectra.budget.enabled', true)) {
-            rescue(fn () => app(BudgetEnforcer::class)->reportRecordedRequest($request));
+        if ($changed && config('spectra.budget.enabled', default: true)) {
+            rescue(fn () => resolve(BudgetEnforcer::class)->reportRecordedRequest($request));
         }
 
         if ($changed && $export) {
@@ -260,7 +260,7 @@ class RequestWriter
         $payload = $this->transformer->transform($request);
 
         // A listener of the app's that throws must not cost it the export.
-        rescue(fn () => RequestTracked::dispatch($payload));
+        rescue(fn () => event(new RequestTracked($payload)));
 
         if (config('spectra.integrations.opentelemetry.enabled')) {
             $this->exporter->export($payload);
@@ -284,13 +284,13 @@ class RequestWriter
      */
     protected function save(array $attributes, bool $mayExist = true, bool $conflicted = false): array
     {
-        $store = app(PayloadStore::class);
+        $store = resolve(PayloadStore::class);
         $bodies = $store->isAvailable() ? Value::map(Arr::only($attributes, PayloadStore::ATTRIBUTES)) : [];
         $columns = Value::map(Arr::except($attributes, array_keys($bodies)));
 
         $existing = $mayExist || $conflicted ? $this->findExisting($attributes, $conflicted) : null;
 
-        if ($existing === null) {
+        if (! $existing instanceof SpectraRequest) {
             try {
                 $request = $this->create($columns);
                 $store->save($request, $bodies);
@@ -359,14 +359,14 @@ class RequestWriter
     {
         try {
             return SpectraRequest::query()->forceCreate($this->withoutMissingColumns($attributes));
-        } catch (QueryException $e) {
-            throw_if($e instanceof UniqueConstraintViolationException || ! $this->isMissingColumn($e) || $this->missingColumns !== null, $e);
+        } catch (QueryException $queryException) {
+            throw_if($queryException instanceof UniqueConstraintViolationException || ! $this->isMissingColumn($queryException) || $this->missingColumns !== null, $queryException);
 
             try {
                 $this->rememberMissingColumns();
             } catch (QueryException) {
                 // Inside a failed PostgreSQL savepoint: see writeInsideHostTransaction().
-                throw $e;
+                throw $queryException;
             }
 
             return SpectraRequest::query()->forceCreate($this->withoutMissingColumns($attributes));
@@ -422,7 +422,7 @@ class RequestWriter
         $code = Value::string($exception->errorInfo[0] ?? $exception->getCode());
 
         // MySQL, MariaDB and SQL Server use 42S22, Postgres 42703; SQLite only says so in words.
-        return in_array($code, ['42S22', '42703'], true)
+        return in_array($code, ['42S22', '42703'], strict: true)
             || Str::contains(Value::string($exception->errorInfo[2] ?? ''), 'has no column named');
     }
 
@@ -454,7 +454,7 @@ class RequestWriter
             ->limit(2)
             ->get();
 
-        return $rows->first(fn (SpectraRequest $row) => filled($responseId) && $row->response_id === $responseId)
+        return $rows->first(fn (SpectraRequest $row): bool => filled($responseId) && $row->response_id === $responseId)
             ?? $rows->first();
     }
 
@@ -463,12 +463,6 @@ class RequestWriter
      */
     protected function hasChanged(SpectraRequest $request, SpectraRequest $previous): bool
     {
-        foreach (self::TRACKED_METRICS as $field) {
-            if (Value::string($request->getAttribute($field)) !== Value::string($previous->getAttribute($field))) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::TRACKED_METRICS, fn ($field): bool => Value::string($request->getAttribute($field)) !== Value::string($previous->getAttribute($field)));
     }
 }

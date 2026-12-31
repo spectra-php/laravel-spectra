@@ -36,7 +36,7 @@ class GetAnnotationQueues
         $counts = $this->counts();
 
         return collect($this->queues->all())
-            ->map(fn (AnnotationQueue $queue) => $this->summary($queue, $counts))
+            ->map(fn (AnnotationQueue $queue): AnnotationQueueSummary => $this->summary($queue, $counts))
             ->values()
             ->all();
     }
@@ -59,7 +59,7 @@ class GetAnnotationQueues
             ->selectRaw('COUNT(*) as item_count')
             ->groupBy('queue', 'status')
             ->get()
-            ->mapWithKeys(fn (stdClass $row) => [Value::string($row->queue).'|'.Value::string($row->status) => Value::int($row->item_count)])
+            ->mapWithKeys(fn (stdClass $row): array => [Value::string($row->queue).'|'.Value::string($row->status) => Value::int($row->item_count)])
             ->all();
     }
 
@@ -89,6 +89,6 @@ class GetAnnotationQueues
     {
         $item = new SpectraAnnotationItem;
 
-        return rescue(fn () => Schema::connection($item->getConnectionName())->hasTable($item->getTable()), false, report: false);
+        return rescue(fn () => Schema::connection($item->getConnectionName())->hasTable($item->getTable()), rescue: false, report: false);
     }
 }

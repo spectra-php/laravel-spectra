@@ -18,7 +18,7 @@ return new class extends Migration
         $schema = Schema::connection($this->getConnection());
 
         if (! $schema->hasColumn('spectra_requests', 'span_id')) {
-            $schema->table('spectra_requests', function (Blueprint $table) {
+            $schema->table('spectra_requests', function (Blueprint $table): void {
                 $table->string('span_id', 16)->nullable()->after('parent_span_id');
             });
         }
@@ -27,7 +27,7 @@ return new class extends Migration
             return;
         }
 
-        $schema->create('spectra_spans', function (Blueprint $table) {
+        $schema->create('spectra_spans', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('trace_id', 64);
             $table->string('span_id', 16)->unique();
@@ -54,7 +54,7 @@ return new class extends Migration
 
         $schema->dropIfExists('spectra_spans');
 
-        $schema->table('spectra_requests', function (Blueprint $table) {
+        $schema->table('spectra_requests', function (Blueprint $table): void {
             $table->dropColumn('span_id');
         });
     }

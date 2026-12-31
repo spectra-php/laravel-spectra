@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Support\Tracking;
 
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use Spectra\Contracts\ExtractsCostMultiplier;
 use Spectra\Contracts\ExtractsCostMultiplierForModel;
@@ -15,8 +16,13 @@ use Spectra\Contracts\HasProviderLatency;
 use Spectra\Contracts\ReportsJobFailure;
 use Spectra\Contracts\ReturnsBinaryResponse;
 use Spectra\Contracts\SkipsResponse;
+use Spectra\Data\AudioMetrics;
+use Spectra\Data\DocumentMetrics;
+use Spectra\Data\ImageMetrics;
 use Spectra\Data\Metrics;
+use Spectra\Data\SearchMetrics;
 use Spectra\Data\TokenMetrics;
+use Spectra\Data\VideoMetrics;
 use Spectra\Enums\ModelType;
 use Spectra\Providers\Provider;
 use Spectra\Support\AudioDurationExtractor;
@@ -87,7 +93,7 @@ class ResponseProcessor
             return [$body, $this->extractUsageFallback($body)];
         }
 
-        $providerInstance = app(ProviderRegistry::class)->provider($context->provider);
+        $providerInstance = resolve(ProviderRegistry::class)->provider($context->provider);
         $endpoint = $context->endpoint ?? '';
 
         // Every step below reads provider JSON that can change shape without
@@ -96,7 +102,7 @@ class ResponseProcessor
         // and left empty while the request is recorded.
         $handler = rescue(fn () => $providerInstance?->resolveHandler($endpoint, $body));
 
-        if ($handler instanceof SkipsResponse && rescue(fn () => $handler->shouldSkipResponse($body), false)) {
+        if ($handler instanceof SkipsResponse && rescue(fn (): bool => $handler->shouldSkipResponse($body), rescue: false)) {
             return null;
         }
 
@@ -115,13 +121,13 @@ class ResponseProcessor
         $this->storeMedia($context, $handler, $body);
 
         $context->modelType ??= $handler?->modelType()->value
-            ?? rescue(fn () => $this->resolveModelType($providerInstance, $context)?->value);
+            ?? rescue(fn (): ?string => $this->resolveModelType($providerInstance, $context)?->value);
 
         $this->resolveResponseDetails($context, $providerInstance, $body, $endpoint);
 
         $context->processed = true;
 
-        $body = rescue(fn () => $this->stripBinaryData($body), $body);
+        $body = rescue(fn (): array => $this->stripBinaryData($body), $body);
 
         return [
             array_merge($body, ['finish_reason' => $finishReason]),
@@ -138,7 +144,7 @@ class ResponseProcessor
      */
     protected function resolveModel(RequestContext $context, ?Provider $providerInstance, array $body, string $endpoint): void
     {
-        rescue(function () use ($context, $providerInstance, $body, $endpoint) {
+        rescue(function () use ($context, $providerInstance, $body, $endpoint): void {
             $responseModel = $providerInstance?->extractModel($body, $endpoint) ?? data_get($body, 'model');
 
             // A model that isn't a string is read as missing.
@@ -155,7 +161,7 @@ class ResponseProcessor
             return;
         }
 
-        rescue(function () use ($context, $providerInstance, $endpoint) {
+        rescue(function () use ($context, $providerInstance, $endpoint): void {
             $requestModel = $providerInstance?->extractModelFromRequest($context->requestData, $endpoint)
                 ?? $context->requestData['model']
                 ?? null;
@@ -183,7 +189,7 @@ class ResponseProcessor
     protected function resolvePricing(RequestContext $context, ?Provider $providerInstance, array $body): void
     {
         if ($context->pricingTier === null) {
-            rescue(function () use ($context, $providerInstance, $body) {
+            rescue(function () use ($context, $providerInstance, $body): void {
                 $responseTier = $providerInstance instanceof ExtractsPricingTierFromResponse
                     ? $providerInstance->extractPricingTierFromResponse($body)
                     : null;
@@ -197,11 +203,11 @@ class ResponseProcessor
         }
 
         if ($providerInstance instanceof ExtractsCostMultiplier) {
-            $context->costMultiplier = rescue(fn () => $providerInstance->extractCostMultiplier($body, $context->requestData)) ?? $context->costMultiplier;
+            $context->costMultiplier = rescue(fn (): ?float => $providerInstance->extractCostMultiplier($body, $context->requestData)) ?? $context->costMultiplier;
         }
 
         if ($providerInstance instanceof ExtractsCostMultiplierForModel) {
-            $context->costMultiplier = rescue(fn () => $providerInstance->extractCostMultiplierForModel($context->model, $body, $context->requestData)) ?? $context->costMultiplier;
+            $context->costMultiplier = rescue(fn (): ?float => $providerInstance->extractCostMultiplierForModel($context->model, $body, $context->requestData)) ?? $context->costMultiplier;
         }
     }
 
@@ -214,7 +220,7 @@ class ResponseProcessor
      */
     protected function recordToolCalls(RequestContext $context, array $body, ?Metrics $metrics, ?string $finishReason): void
     {
-        $toolCallCounts = rescue(fn () => $this->countToolCalls($body), []);
+        $toolCallCounts = rescue(fn (): array => $this->countToolCalls($body), []);
 
         foreach ($metrics->toolCalls ?? [] as $type => $count) {
             if ($count > 0) {
@@ -233,7 +239,7 @@ class ResponseProcessor
     /** Copy the per-unit usage (images, pages, audio, video, searches) and any reported cost. */
     protected function applyMetrics(RequestContext $context, ?Metrics $metrics): void
     {
-        if ($metrics === null) {
+        if (! $metrics instanceof Metrics) {
             return;
         }
 
@@ -241,26 +247,26 @@ class ResponseProcessor
             $context->reportedCostInCents = $metrics->reportedCostInCents;
         }
 
-        if ($metrics->image !== null) {
+        if ($metrics->image instanceof ImageMetrics) {
             $context->imageCount = $metrics->image->count;
             $context->megapixels = $metrics->image->megapixels ?? $context->megapixels;
         }
 
-        if ($metrics->document !== null) {
+        if ($metrics->document instanceof DocumentMetrics) {
             $context->pageCount = $metrics->document->pages;
         }
 
-        if ($metrics->audio !== null) {
+        if ($metrics->audio instanceof AudioMetrics) {
             $context->durationSeconds = $metrics->audio->durationSeconds ?? $context->durationSeconds;
             $context->inputCharacters = $metrics->audio->inputCharacters ?? $context->inputCharacters;
         }
 
-        if ($metrics->video !== null) {
+        if ($metrics->video instanceof VideoMetrics) {
             $context->videoCount = $metrics->video->count;
             $context->durationSeconds = $metrics->video->durationSeconds ?? $context->durationSeconds;
         }
 
-        if ($metrics->search !== null) {
+        if ($metrics->search instanceof SearchMetrics) {
             $context->searchCount = $metrics->search->count;
         }
     }
@@ -281,18 +287,18 @@ class ResponseProcessor
             && $handler->modelType() === ModelType::Tts
         ) {
             $rawResponseBody = $context->rawResponseBody;
-            $context->durationSeconds = rescue(fn () => app(AudioDurationExtractor::class)->extract($rawResponseBody));
+            $context->durationSeconds = rescue(fn () => resolve(AudioDurationExtractor::class)->extract($rawResponseBody));
         }
 
         if ($handler instanceof HasExpiration) {
-            $context->expiresAt = rescue(fn () => $handler->extractExpiresAt($body));
+            $context->expiresAt = rescue(fn (): ?CarbonInterface => $handler->extractExpiresAt($body));
         }
 
         if ($handler instanceof HasProviderLatency) {
-            $context->providerLatencyMs = rescue(fn () => $handler->extractProviderLatency($body));
+            $context->providerLatencyMs = rescue(fn (): ?int => $handler->extractProviderLatency($body));
         }
 
-        if ($handler instanceof ReportsJobFailure && ($failure = rescue(fn () => $handler->extractFailure($body))) !== null) {
+        if ($handler instanceof ReportsJobFailure && ($failure = rescue(fn (): ?string => $handler->extractFailure($body))) !== null) {
             $context->errorType = ProviderErrorException::class;
             $context->errorMessage = $failure;
         }
@@ -323,7 +329,7 @@ class ResponseProcessor
         }
 
         $rawResponseBody = $context->rawResponseBody;
-        $media = rescue(fn () => $handler->storeMedia($context->id, $mediaBody, $rawResponseBody), []);
+        $media = rescue(fn (): array => $handler->storeMedia($context->id, $mediaBody, $rawResponseBody), []);
         if (filled($media)) {
             $context->mediaStoragePath = $media;
         }
@@ -341,16 +347,16 @@ class ResponseProcessor
     protected function resolveResponseDetails(RequestContext $context, ?Provider $providerInstance, array $body, string $endpoint): void
     {
         if ($context->responseId === null) {
-            rescue(function () use ($context, $providerInstance, $body, $endpoint) {
+            rescue(function () use ($context, $providerInstance, $body, $endpoint): void {
                 $context->responseId = $providerInstance?->extractResponseId($body, $endpoint);
             });
         }
 
-        $context->reasoningEffort ??= rescue(fn () => $this->extractReasoningEffort($context->requestData, $body));
+        $context->reasoningEffort ??= rescue(fn (): ?string => $this->extractReasoningEffort($context->requestData, $body));
 
         if (! $context->isReasoning) {
             $context->isReasoning = $context->reasoningEffort !== null
-                || rescue(fn () => $this->hasReasoningOutput($body), false);
+                || rescue(fn (): bool => $this->hasReasoningOutput($body), rescue: false);
         }
     }
 
@@ -451,7 +457,7 @@ class ResponseProcessor
      */
     protected function isToolCallType(string $type): bool
     {
-        return in_array($type, self::TOOL_CALL_TYPES, true);
+        return in_array($type, self::TOOL_CALL_TYPES, strict: true);
     }
 
     /**
@@ -459,7 +465,7 @@ class ResponseProcessor
      */
     protected function detectToolCallsFromFinishReason(?string $finishReason): bool
     {
-        return in_array($finishReason, self::TOOL_CALL_FINISH_REASONS, true);
+        return in_array($finishReason, self::TOOL_CALL_FINISH_REASONS, strict: true);
     }
 
     /**
@@ -596,16 +602,16 @@ class ResponseProcessor
             $context->requestData
         );
 
-        if ($modelType !== null) {
+        if ($modelType instanceof ModelType) {
             return $modelType;
         }
 
-        $modelData = app(PricingLookup::class)->getModelData($context->provider, $context->model);
+        $modelData = resolve(PricingLookup::class)->getModelData($context->provider, $context->model);
 
         if ($modelData) {
             $modelType = ModelType::fromPricingType($modelData['type']);
 
-            if ($modelType === null && $modelData['type'] === 'audio') {
+            if (! $modelType instanceof ModelType && $modelData['type'] === 'audio') {
                 $modelType = $this->resolveAudioModelType($modelData, $context->model);
             }
 

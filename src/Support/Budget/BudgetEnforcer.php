@@ -48,7 +48,7 @@ class BudgetEnforcer
     {
         $budget = $this->getBudget($budgetable);
 
-        if (! $budget) {
+        if (! $budget instanceof SpectraBudget) {
             return;
         }
 
@@ -72,7 +72,7 @@ class BudgetEnforcer
     {
         $budget = $this->getBudget($budgetable);
 
-        if (! $budget) {
+        if (! $budget instanceof SpectraBudget) {
             return new BudgetStatus(
                 allowed: true,
                 budget: null,
@@ -153,7 +153,7 @@ class BudgetEnforcer
     {
         $budget = $this->getBudget($budgetable);
 
-        if (! $budget) {
+        if (! $budget instanceof SpectraBudget) {
             return;
         }
 
@@ -183,13 +183,13 @@ class BudgetEnforcer
 
         $budget = $this->findBudget($type, $id);
 
-        if ($budget === null) {
+        if (! $budget instanceof SpectraBudget) {
             return;
         }
 
         $budgetable = $this->resolveBudgetable($type, $id);
 
-        if ($budgetable === null) {
+        if (! $budgetable instanceof Model) {
             return;
         }
 
@@ -264,7 +264,7 @@ class BudgetEnforcer
                 continue;
             }
 
-            $this->dispatchExceeded($budgetable, $budget, $type, $current, $limit, false);
+            $this->dispatchExceeded($budgetable, $budget, $type, $current, $limit, wasBlocked: false);
         }
     }
 
@@ -435,7 +435,7 @@ class BudgetEnforcer
             $exception->limitType,
             $exception->current,
             $exception->limit,
-            true
+            wasBlocked: true
         );
 
         throw $exception;
@@ -581,7 +581,7 @@ class BudgetEnforcer
      */
     protected function usesDailyStats(): bool
     {
-        return app(RollupSchema::class)->isReadable();
+        return resolve(RollupSchema::class)->isReadable();
     }
 
     /**
@@ -657,7 +657,7 @@ class BudgetEnforcer
 
         $key = implode(':', ['spectra', 'budget', Value::string($budget->getKey()), $limitType, $level, $limit, $periodKey]);
 
-        return Cache::add($key, true, $expiresAt);
+        return Cache::add($key, value: true, ttl: $expiresAt);
     }
 
     /**

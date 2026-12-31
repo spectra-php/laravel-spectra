@@ -81,7 +81,7 @@ class SpanStack
      */
     public function startUnit(string $key, SpanKind $kind, string $name, ?CarbonInterface $startedAt = null): void
     {
-        if (! config('spectra.tracking.root_spans', true)) {
+        if (! config('spectra.tracking.root_spans', default: true)) {
             return;
         }
 
@@ -144,7 +144,7 @@ class SpanStack
             return;
         }
 
-        $name = config('spectra.tracking.capture_origin', true) ? "artisan {$command}" : 'Artisan command';
+        $name = config('spectra.tracking.capture_origin', default: true) ? "artisan {$command}" : 'Artisan command';
 
         $this->startUnit(self::COMMAND_UNIT, SpanKind::Command, $name);
         $this->commandName = $command;
@@ -411,7 +411,7 @@ class SpanStack
             return array_key_last($this->units);
         }
 
-        if (app()->runningInConsole() || ! app()->has('request') || ! config('spectra.tracking.root_spans', true)) {
+        if (app()->runningInConsole() || ! app()->has('request') || ! config('spectra.tracking.root_spans', default: true)) {
             return null;
         }
 
@@ -429,7 +429,7 @@ class SpanStack
         $startedAt = is_numeric($serverTime) ? (float) $serverTime : null;
 
         // Octane workers serve many requests per process; trust only a recent start.
-        if ($startedAt !== null && microtime(true) - $startedAt < 3600) {
+        if ($startedAt !== null && microtime(as_float: true) - $startedAt < 3600) {
             return Date::createFromTimestamp($startedAt, date_default_timezone_get());
         }
 
@@ -439,7 +439,7 @@ class SpanStack
     /** Get where the current work came from, unless the app turned origins off. */
     protected function origin(): ?string
     {
-        return config('spectra.tracking.capture_origin', true) ? app(TraceOrigin::class)->current() : null;
+        return config('spectra.tracking.capture_origin', default: true) ? resolve(TraceOrigin::class)->current() : null;
     }
 
     /**
@@ -480,9 +480,9 @@ class SpanStack
             'started_at' => $startedAt,
             'ended_at' => $endedAt,
             'duration_ms' => max(0, (int) round($startedAt->diffInMilliseconds($endedAt))),
-            'status' => ($error === null ? SpanStatus::Ok : SpanStatus::Error)->value,
-            'error_type' => $error === null ? null : $error::class,
-            'error_message' => $error === null ? null : Str::substr($error->getMessage(), 0, 10_000),
+            'status' => ($error instanceof Throwable ? SpanStatus::Error : SpanStatus::Ok)->value,
+            'error_type' => $error instanceof Throwable ? $error::class : null,
+            'error_message' => $error instanceof Throwable ? Str::substr($error->getMessage(), 0, 10_000) : null,
             'attributes' => $attributes === [] ? null : $attributes,
         ];
     }

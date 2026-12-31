@@ -108,7 +108,7 @@ class ResponsesHandler implements ExtractsModelFromResponse, Handler, HasFinishR
      */
     public function shouldSkipResponse(array $responseData): bool
     {
-        return in_array($responseData['status'] ?? null, ['queued', 'in_progress'], true);
+        return in_array($responseData['status'] ?? null, ['queued', 'in_progress'], strict: true);
     }
 
     /**

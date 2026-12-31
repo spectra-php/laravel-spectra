@@ -6,9 +6,12 @@ namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spectra\Database\Factories\SpectraDatasetFactory;
 use Spectra\Support\Value;
 
 /**
@@ -24,8 +27,12 @@ use Spectra\Support\Value;
  * @property-read int|null $examples_count
  */
 #[Guarded(['id'])]
+#[UseFactory(factoryClass: SpectraDatasetFactory::class)]
 class SpectraDataset extends Model
 {
+    /** @use HasFactory<SpectraDatasetFactory> */
+    use HasFactory;
+
     use HasUuids;
 
     /**

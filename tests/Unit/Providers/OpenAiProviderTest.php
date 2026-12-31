@@ -16,7 +16,7 @@ use Spectra\Providers\OpenAI\OpenAiUsage;
  * background polling routes, service tiers, usage normalisation, and the
  * image and transcription branches the feature tests don't reach.
  */
-it('extracts content from multiple choices', function () {
+it('extracts content from multiple choices', function (): void {
     $response = [
         'object' => 'chat.completion',
         'model' => 'gpt-4o',
@@ -33,7 +33,7 @@ it('extracts content from multiple choices', function () {
     expect($content)->toBe("Response 1\nResponse 2\nResponse 3");
 });
 
-it('extracts image urls from dall-e response', function () {
+it('extracts image urls from dall-e response', function (): void {
     $response = $this->loadMockResponse('openai/image_generation.json');
 
     $content = (new ImageHandler)->extractResponse($response);
@@ -42,7 +42,7 @@ it('extracts image urls from dall-e response', function () {
         ->and($content)->toContain('example-image-2.png');
 });
 
-it('extracts base64 indicator from dall-e response', function () {
+it('extracts base64 indicator from dall-e response', function (): void {
     $response = [
         'created' => 1700000000,
         'data' => [
@@ -55,7 +55,7 @@ it('extracts base64 indicator from dall-e response', function () {
     expect($content)->toBe('[base64 image data]');
 });
 
-it('skips invalid base64 images during media storage', function () {
+it('skips invalid base64 images during media storage', function (): void {
     $handler = new ImageHandler;
 
     $stored = $handler->storeMedia('req_invalid_b64', [
@@ -67,7 +67,7 @@ it('skips invalid base64 images during media storage', function () {
     expect($stored)->toBe([]);
 });
 
-it('uses response content type when storing image urls', function () {
+it('uses response content type when storing image urls', function (): void {
     Http::fake([
         'https://example.com/image' => Http::response('fake-image-binary', 200, [
             'Content-Type' => 'image/webp',
@@ -84,7 +84,7 @@ it('uses response content type when storing image urls', function () {
         ->and($stored[0])->toEndWith('.webp');
 });
 
-it('extracts no tokens from dall-e response', function () {
+it('extracts no tokens from dall-e response', function (): void {
     $response = $this->loadMockResponse('openai/image_generation.json');
 
     $metrics = (new ImageHandler)->extractMetrics(['prompt' => 'A cat'], $response);
@@ -92,14 +92,14 @@ it('extracts no tokens from dall-e response', function () {
     expect($metrics->tokens)->toBeNull();
 });
 
-it('returns empty metrics for unknown endpoint', function () {
+it('returns empty metrics for unknown endpoint', function (): void {
     $metrics = $this->openAiProvider()->extractMetrics([], '/v1/unknown');
 
     expect($metrics->tokens)->toBeNull()
         ->and($metrics->image)->toBeNull();
 });
 
-it('extracts duration from verbose transcription response', function () {
+it('extracts duration from verbose transcription response', function (): void {
     $response = $this->loadMockResponse('openai/transcription_verbose.json');
 
     $metrics = (new TranscriptionHandler)->extractMetrics(['model' => 'whisper-1'], $response);
@@ -107,7 +107,7 @@ it('extracts duration from verbose transcription response', function () {
     expect($metrics->audio->durationSeconds)->toBe(3.45);
 });
 
-it('extracts usage tokens from gpt-4o-transcribe response', function () {
+it('extracts usage tokens from gpt-4o-transcribe response', function (): void {
     $response = [
         'text' => 'Hello world',
         'usage' => [
@@ -122,7 +122,7 @@ it('extracts usage tokens from gpt-4o-transcribe response', function () {
         ->and($metrics->tokens->completionTokens)->toBe(50);
 });
 
-it('resolves responses image handler for responses endpoint with image generation response', function () {
+it('resolves responses image handler for responses endpoint with image generation response', function (): void {
     $response = $this->loadMockResponse('openai/responses_image_generation.json');
 
     $handler = $this->openAiProvider()->resolveHandler('/v1/responses', $response);
@@ -130,7 +130,7 @@ it('resolves responses image handler for responses endpoint with image generatio
     expect($handler)->toBeInstanceOf(ResponsesImageHandler::class);
 });
 
-it('resolves text handler for responses endpoint with text-only response data', function () {
+it('resolves text handler for responses endpoint with text-only response data', function (): void {
     $response = $this->loadMockResponse('openai/response.json');
 
     $handler = $this->openAiProvider()->resolveHandler('/v1/responses', $response);
@@ -138,7 +138,7 @@ it('resolves text handler for responses endpoint with text-only response data', 
     expect($handler)->toBeInstanceOf(TextHandler::class);
 });
 
-it('extracts both token and image metrics from a Responses image call', function () {
+it('extracts both token and image metrics from a Responses image call', function (): void {
     $response = $this->loadMockResponse('openai/responses_image_generation.json');
 
     $metrics = (new ResponsesImageHandler)->extractMetrics([], $response);
@@ -148,7 +148,7 @@ it('extracts both token and image metrics from a Responses image call', function
         ->and($metrics->image->count)->toBe(1);
 });
 
-it('extracts the text content of a Responses image call', function () {
+it('extracts the text content of a Responses image call', function (): void {
     $response = $this->loadMockResponse('openai/responses_image_generation.json');
 
     $content = (new ResponsesImageHandler)->extractResponse($response);
@@ -157,7 +157,7 @@ it('extracts the text content of a Responses image call', function () {
         ->and($content)->toContain('Here is the image you requested.');
 });
 
-it('maps openai service tiers to pricing tiers', function (?string $serviceTier, ?string $expected) {
+it('maps openai service tiers to pricing tiers', function (?string $serviceTier, ?string $expected): void {
     expect(OpenAI::pricingTierFor($serviceTier))->toBe($expected);
 })->with([
     'scale bills at standard rates' => ['scale', 'standard'],
@@ -169,7 +169,7 @@ it('maps openai service tiers to pricing tiers', function (?string $serviceTier,
     'missing' => [null, null],
 ]);
 
-it('reads the hd image tier from the request quality', function () {
+it('reads the hd image tier from the request quality', function (): void {
     $provider = $this->openAiProvider();
 
     expect($provider->extractPricingTierFromRequest(['model' => 'dall-e-3', 'quality' => 'hd']))->toBe('hd')
@@ -177,7 +177,7 @@ it('reads the hd image tier from the request quality', function () {
         ->and($provider->extractPricingTierFromRequest(['service_tier' => 'fast']))->toBe('priority');
 });
 
-it('counts audio and image input as uncached tokens', function () {
+it('counts audio and image input as uncached tokens', function (): void {
     $tokens = OpenAiUsage::fromResponses([
         'input_tokens' => 1000,
         'input_tokens_details' => [
@@ -199,7 +199,7 @@ it('counts audio and image input as uncached tokens', function () {
         ->and($tokens->audioOutputTokens)->toBe(40);
 });
 
-it('routes background polls and cancels to the background handler', function () {
+it('routes background polls and cancels to the background handler', function (): void {
     $provider = $this->openAiProvider();
 
     expect($provider->resolveHandler('/v1/responses/resp_abc123'))->toBeInstanceOf(BackgroundResponseHandler::class)
@@ -209,7 +209,7 @@ it('routes background polls and cancels to the background handler', function () 
         ->and($provider->resolveHandler('/v1/responses/resp_abc123/input_items'))->toBeNull();
 });
 
-it('records only finished background responses', function () {
+it('records only finished background responses', function (): void {
     $handler = new BackgroundResponseHandler;
 
     expect($handler->shouldSkipResponse(['object' => 'response', 'background' => true, 'status' => 'in_progress']))->toBeTrue()
@@ -220,14 +220,14 @@ it('records only finished background responses', function () {
         ->and($handler->shouldSkipResponse(['object' => 'response.input_tokens', 'input_tokens' => 11]))->toBeTrue();
 });
 
-it('never claims a response by shape for background polling', function () {
+it('never claims a response by shape for background polling', function (): void {
     $response = $this->loadMockResponse('openai/response.json');
 
     expect($this->openAiProvider()->resolveHandler('', $response))->toBeInstanceOf(TextHandler::class)
         ->and($this->openAiProvider()->resolveHandler('', $response))->not->toBeInstanceOf(BackgroundResponseHandler::class);
 });
 
-it('measures a background response from its own timestamps', function (array $timestamps, ?int $latency) {
+it('measures a background response from its own timestamps', function (array $timestamps, ?int $latency): void {
     expect((new BackgroundResponseHandler)->extractProviderLatency($timestamps))->toBe($latency);
 })->with([
     'Unix seconds' => [['created_at' => 1_770_410_000, 'completed_at' => 1_770_410_063], 63_000],

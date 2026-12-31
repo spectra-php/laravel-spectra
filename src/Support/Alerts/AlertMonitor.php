@@ -38,7 +38,7 @@ class AlertMonitor
         $rules = (array) config('spectra.alerts.rules', []);
 
         return collect($rules)
-            ->map(fn (array $rule) => AlertRule::fromConfig($rule))
+            ->map(fn (array $rule): AlertRule => AlertRule::fromConfig($rule))
             ->values()
             ->all();
     }
@@ -51,7 +51,7 @@ class AlertMonitor
     public function check(CarbonInterface $now): array
     {
         return collect($this->rules())
-            ->map(fn (AlertRule $rule) => $this->checkRule($rule, $now))
+            ->map(fn (AlertRule $rule): AlertStatus => $this->checkRule($rule, $now))
             ->all();
     }
 
@@ -86,24 +86,24 @@ class AlertMonitor
             $isDue = ! $isFiring || $notifiedAt === null || $notifiedAt->copy()->addMinutes($cooldown)->lessThanOrEqualTo($now);
 
             if ($isDue) {
-                AlertTriggered::dispatch($rule, $value);
+                event(new AlertTriggered($rule, $value));
                 $this->notifier->send($rule, $value, resolved: false);
                 $notifiedAt = $now;
             }
 
-            $this->store($rule, true, $isFiring ? $since : $now, $notifiedAt);
+            $this->store($rule, firing: true, since: $isFiring ? $since : $now, notifiedAt: $notifiedAt);
 
-            return new AlertStatus($rule, $value, true, $isFiring ? $since : $now, $notifiedAt);
+            return new AlertStatus($rule, $value, firing: true, since: $isFiring ? $since : $now, notifiedAt: $notifiedAt);
         }
 
         if ($isFiring) {
-            AlertResolved::dispatch($rule, $value);
+            event(new AlertResolved($rule, $value));
             $this->notifier->send($rule, $value, resolved: true);
         }
 
-        $this->store($rule, false, null, null);
+        $this->store($rule, firing: false, since: null, notifiedAt: null);
 
-        return new AlertStatus($rule, $value, false, null, null);
+        return new AlertStatus($rule, $value, firing: false, since: null, notifiedAt: null);
     }
 
     /**

@@ -30,7 +30,7 @@ readonly class RequestByProvider extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): RequestByProvider => new self(
             provider: $item->provider,
             count: Value::int($item->count),
         ));

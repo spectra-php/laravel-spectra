@@ -61,7 +61,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
     public function extractMetrics(array $requestData, array $responseData): Metrics
     {
         $imageCount = collect($this->firstCandidateParts($responseData))
-            ->filter(fn (array $part) => $this->isInlinePart($part, 'image/'))
+            ->filter(fn (array $part): bool => $this->isInlinePart($part, 'image/'))
             ->count() + count($this->generatedImages($responseData));
 
         $usage = GeminiUsage::metadata($responseData);
@@ -152,7 +152,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
         $index = 0;
 
@@ -177,7 +177,7 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
             $imageBytes = data_get($image, 'image.imageBytes');
 
             if (is_string($imageBytes) && filled($imageBytes)) {
-                $content = base64_decode($imageBytes, true);
+                $content = base64_decode($imageBytes, strict: true);
 
                 if ($content === false) {
                     continue;
@@ -209,6 +209,6 @@ class ImageHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
             return [];
         }
 
-        return collect($images)->filter(fn (mixed $image) => is_array($image) && isset($image['image']))->values()->all();
+        return collect($images)->filter(fn (mixed $image): bool => is_array($image) && isset($image['image']))->values()->all();
     }
 }

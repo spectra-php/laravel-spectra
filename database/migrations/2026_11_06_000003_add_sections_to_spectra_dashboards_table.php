@@ -28,9 +28,9 @@ return new class extends Migration
             return;
         }
 
-        $schema->table('spectra_dashboards', function (Blueprint $table) {
+        $schema->table('spectra_dashboards', function (Blueprint $table): void {
             $table->json('sections')->nullable();
-            $table->boolean('show_messages')->default(false);
+            $table->boolean('show_messages')->default(value: false);
         });
     }
 
@@ -39,7 +39,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection($this->getConnection())->table('spectra_dashboards', function (Blueprint $table) {
+        Schema::connection($this->getConnection())->table('spectra_dashboards', function (Blueprint $table): void {
             $table->dropColumn(['sections', 'show_messages']);
         });
     }

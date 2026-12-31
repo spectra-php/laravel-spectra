@@ -66,7 +66,7 @@ class RecentGroups
     public function sample(Builder $calls, string $column, int $callsInRange): array
     {
         $values = $calls->clone()->reorder()->latest()->limit(self::SAMPLE_CALLS)->pluck($column);
-        $ids = $values->map(fn (mixed $id) => Value::string($id))->unique()->values()->all();
+        $ids = $values->map(fn (mixed $id): string => Value::string($id))->unique()->values()->all();
 
         if ($values->count() < self::SAMPLE_CALLS) {
             return ['ids' => $ids, 'estimate' => count($ids)];
@@ -84,7 +84,7 @@ class RecentGroups
     protected function latestIds(Builder $calls, string $column, int $limit): Collection
     {
         return $calls->clone()->reorder()->latest()->limit($limit)->pluck($column)
-            ->map(fn (mixed $id) => Value::string($id))
+            ->map(fn (mixed $id): string => Value::string($id))
             ->unique()
             ->values();
     }

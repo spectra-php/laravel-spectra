@@ -135,7 +135,7 @@ class TrackableBudgets
      */
     public function activeKeys(Collection $rows): array
     {
-        $rows = $rows->filter(fn (SpectraRequest $row) => filled($row->trackable_type) && filled($row->trackable_id));
+        $rows = $rows->filter(fn (SpectraRequest $row): bool => filled($row->trackable_type) && filled($row->trackable_id));
 
         if ($rows->isEmpty()) {
             return [];
@@ -144,11 +144,11 @@ class TrackableBudgets
         $keys = SpectraBudget::query()
             ->active()
             ->whereIn('budgetable_type', $rows->pluck('trackable_type')->unique()->values()->all())
-            ->whereIn('budgetable_id', $rows->pluck('trackable_id')->map(fn ($id) => Value::string($id))->unique()->values()->all())
+            ->whereIn('budgetable_id', $rows->pluck('trackable_id')->map(fn ($id): string => Value::string($id))->unique()->values()->all())
             ->get(['budgetable_type', 'budgetable_id'])
-            ->map(fn (SpectraBudget $budget) => "{$budget->budgetable_type}:{$budget->budgetable_id}")
+            ->map(fn (SpectraBudget $budget): string => "{$budget->budgetable_type}:{$budget->budgetable_id}")
             ->all();
 
-        return array_fill_keys($keys, true);
+        return array_fill_keys($keys, value: true);
     }
 }

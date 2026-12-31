@@ -60,9 +60,9 @@ class GetModelPerformance
                     ->limit(self::SAMPLE)
                     ->get(['latency_ms', 'time_to_first_token_ms', 'is_streaming']);
 
-                $latency = $this->percentiles->ofValues($calls->pluck('latency_ms')->filter(fn (mixed $value) => $value !== null)->map(fn (mixed $value): float => Value::float($value))->values()->all());
+                $latency = $this->percentiles->ofValues($calls->pluck('latency_ms')->filter(fn (mixed $value): bool => $value !== null)->map(fn (mixed $value): float => Value::float($value))->values()->all());
                 $timeToFirstToken = $this->percentiles->ofValues(
-                    $calls->filter(fn (object $call) => (bool) $call->is_streaming && $call->time_to_first_token_ms !== null)->pluck('time_to_first_token_ms')->map(fn (mixed $value): float => Value::float($value))->values()->all(),
+                    $calls->filter(fn (object $call): bool => (bool) $call->is_streaming && $call->time_to_first_token_ms !== null)->pluck('time_to_first_token_ms')->map(fn (mixed $value): float => Value::float($value))->values()->all(),
                     [50],
                 );
 

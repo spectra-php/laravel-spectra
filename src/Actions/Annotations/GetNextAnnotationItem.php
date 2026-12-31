@@ -65,7 +65,7 @@ class GetNextAnnotationItem
             request_id: $item->request_id,
             origin: $calls->first()?->origin,
             queued_at: $item->created_at?->toIso8601String(),
-            calls: $calls->map(fn (SpectraRequest $call) => [
+            calls: $calls->map(fn (SpectraRequest $call): array => [
                 'id' => $call->id,
                 'provider' => $call->provider,
                 'model' => $call->model,

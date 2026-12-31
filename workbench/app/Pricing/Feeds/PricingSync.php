@@ -80,7 +80,7 @@ class PricingSync
         }
 
         foreach ($result->changes as $change) {
-            if (! in_array($change->model, $result->newModels, true)) {
+            if (! in_array($change->model, $result->newModels, strict: true)) {
                 $baseline[self::priceKey($provider, $change->model, $change->tier, $change->aboveInputTokens, $change->field)] = $change->new;
             }
         }
@@ -186,7 +186,7 @@ class PricingSync
             return [];
         }
 
-        if ($modelsDev === null) {
+        if (! $modelsDev instanceof ModelsDevPrices) {
             $this->warnings[] = "models.dev couldn't be loaded to confirm new models, so none were added.";
 
             return [];
@@ -311,7 +311,7 @@ class PricingSync
      */
     protected function standardPrice(array $rows): array
     {
-        $standard = Arr::first($rows, fn (array $row) => $row['tier'] === 'standard' && ($row['above_input_tokens'] ?? null) === null);
+        $standard = Arr::first($rows, fn (array $row): bool => $row['tier'] === 'standard' && ($row['above_input_tokens'] ?? null) === null);
 
         if (isset($standard['price_per_unit'])) {
             return [(float) $standard['price_per_unit'], (float) $standard['price_per_unit']];

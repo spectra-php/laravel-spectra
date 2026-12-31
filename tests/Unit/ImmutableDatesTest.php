@@ -18,15 +18,15 @@ use Spectra\Support\StatsAggregator;
  * Everything the package type-hints must then accept CarbonImmutable, which
  * is not an Illuminate\Support\Carbon.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     Date::use(CarbonImmutable::class);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     Date::useDefault();
 });
 
-it('builds immutable date ranges for every period', function () {
+it('builds immutable date ranges for every period', function (): void {
     foreach (['today', 'week', 'month', 'year'] as $period) {
         $range = DateRange::fromRequest(new Request(['period' => $period]));
 
@@ -48,7 +48,7 @@ it('builds immutable date ranges for every period', function () {
         ->and($all->end)->toBeNull();
 });
 
-it('serves the dashboard endpoints without a type error', function () {
+it('serves the dashboard endpoints without a type error', function (): void {
     SpectraRequest::factory()->create([
         'provider' => 'openai',
         'model' => 'gpt-4o',
@@ -64,13 +64,13 @@ it('serves the dashboard endpoints without a type error', function () {
     $request = new Request(['period' => 'month']);
 
     foreach ([StatsController::class, CostsController::class, RequestsController::class] as $controller) {
-        $response = app()->call([app($controller), '__invoke'], ['request' => $request]);
+        $response = app()->call([resolve($controller), '__invoke'], ['request' => $request]);
 
         expect($response->toArray())->toBeArray()->not->toBeEmpty();
     }
 });
 
-it('exports span timestamps instead of silently zeroing them', function () {
+it('exports span timestamps instead of silently zeroing them', function (): void {
     $model = SpectraRequest::factory()->create([
         'created_at' => now(),
         'completed_at' => now()->addMilliseconds(1500),
@@ -93,9 +93,9 @@ it('exports span timestamps instead of silently zeroing them', function () {
         ->and($span['endTimeUnixNano'])->not->toBe('0');
 });
 
-it('rebuilds the daily stats of a date and of yesterday', function () {
+it('rebuilds the daily stats of a date and of yesterday', function (): void {
     SpectraRequest::factory()->create(['created_at' => now()->subDay()]);
 
-    expect(app(StatsAggregator::class)->rebuildForDate(now()->subDay()))->toBe(1)
-        ->and(app(StatsAggregator::class)->rebuildYesterday())->toBe(1);
+    expect(resolve(StatsAggregator::class)->rebuildForDate(now()->subDay()))->toBe(1)
+        ->and(resolve(StatsAggregator::class)->rebuildYesterday())->toBe(1);
 });

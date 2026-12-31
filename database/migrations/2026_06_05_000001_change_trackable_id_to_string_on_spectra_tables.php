@@ -24,7 +24,7 @@ return new class extends Migration
                 continue;
             }
 
-            $schema->table($tableName, function (Blueprint $table) {
+            $schema->table($tableName, function (Blueprint $table): void {
                 $table->string('trackable_id')->nullable()->change();
             });
         }
@@ -43,11 +43,11 @@ return new class extends Migration
     {
         $schema = Schema::connection($this->getConnection());
 
-        $schema->table('spectra_requests', function (Blueprint $table) {
+        $schema->table('spectra_requests', function (Blueprint $table): void {
             $table->uuid('trackable_id')->nullable()->change();
         });
 
-        $schema->table('spectra_daily_stats', function (Blueprint $table) {
+        $schema->table('spectra_daily_stats', function (Blueprint $table): void {
             $table->uuid('trackable_id')->nullable()->change();
         });
     }

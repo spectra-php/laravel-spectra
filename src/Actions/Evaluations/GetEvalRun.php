@@ -32,17 +32,17 @@ class GetEvalRun
     public function __invoke(SpectraEvalRun $run, ?SpectraEvalRun $baseline = null): array
     {
         $results = collect($this->getResults($run));
-        $baselineResults = $baseline !== null ? collect($this->getResults($baseline))->keyBy('example_id') : collect();
+        $baselineResults = $baseline instanceof SpectraEvalRun ? collect($this->getResults($baseline))->keyBy('example_id') : collect();
 
         return [
             'run' => GetEvaluations::run($run) + ['total_cost_in_cents' => $this->getTotalCost($run)],
-            'baseline' => $baseline !== null ? GetEvaluations::run($baseline) + ['total_cost_in_cents' => $this->getTotalCost($baseline)] : null,
-            'results' => $results->map(fn (array $result) => $result + [
+            'baseline' => $baseline instanceof SpectraEvalRun ? GetEvaluations::run($baseline) + ['total_cost_in_cents' => $this->getTotalCost($baseline)] : null,
+            'results' => $results->map(fn (array $result): array => $result + [
                 'baseline' => $result['example_id'] !== null ? $baselineResults->get(Value::string($result['example_id'])) : null,
             ])->values()->all(),
             'runs' => SpectraEvalRun::query()->where('evaluation', $run->evaluation)->whereKeyNot($run->id)
                 ->latest('started_at')->limit(20)->get()
-                ->map(fn (SpectraEvalRun $other) => GetEvaluations::run($other))->all(),
+                ->map(fn (SpectraEvalRun $other): array => GetEvaluations::run($other))->all(),
         ];
     }
 
@@ -64,7 +64,7 @@ class GetEvalRun
             ->get()
             ->keyBy('trace_id');
 
-        return $results->map(fn (SpectraEvalResult $result) => [
+        return $results->map(fn (SpectraEvalResult $result): array => [
             'id' => $result->id,
             'example_id' => $result->example_id,
             'trace_id' => $result->trace_id,
@@ -88,7 +88,7 @@ class GetEvalRun
         // columns have different types, which a subquery can't compare.
         return $run->results()->whereNotNull('trace_id')->distinct()->pluck('trace_id')
             ->chunk(self::TRACES_PER_QUERY)
-            ->sum(fn (Collection $traceIds) => (float) SpectraRequest::query()->whereIn('trace_id', $traceIds->all())->successful()->sum('total_cost_in_cents'));
+            ->sum(fn (Collection $traceIds): float => (float) SpectraRequest::query()->whereIn('trace_id', $traceIds->all())->successful()->sum('total_cost_in_cents'));
     }
 
     /**
@@ -96,6 +96,6 @@ class GetEvalRun
      */
     private function readCost(?stdClass $row): float
     {
-        return $row !== null && is_numeric($row->cost) ? (float) $row->cost : 0.0;
+        return $row instanceof stdClass && is_numeric($row->cost) ? (float) $row->cost : 0.0;
     }
 }

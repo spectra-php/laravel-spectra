@@ -67,7 +67,7 @@ class ResolveVideo
             default => 'video/mp4',
         };
 
-        return response()->streamDownload(function () use ($stream) {
+        return response()->streamDownload(function () use ($stream): void {
             fpassthru($stream);
             fclose($stream);
         }, "{$requestId}.{$extension}", ['Content-Type' => $mimeType, 'Content-Length' => $disk->size($path)]);

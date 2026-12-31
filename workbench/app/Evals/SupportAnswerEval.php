@@ -37,7 +37,7 @@ class SupportAnswerEval extends Evaluation
         $good = $this->promptVersion === 'v3' ? mt_rand(1, 100) <= 85 : mt_rand(1, 100) <= 60;
         $answer = $good ? (string) $example->expected : 'Please contact our support team about your order.';
 
-        return Spectra::withPrompt('support-answer', $this->promptVersion, fn () => Spectra::track('openai', 'gpt-5.4-mini', fn () => $this->answer($answer), [
+        return Spectra::withPrompt('support-answer', $this->promptVersion, fn () => Spectra::track('openai', 'gpt-5.4-mini', fn (): array => $this->answer($answer), [
             'endpoint' => '/v1/chat/completions',
             'request_data' => ['model' => 'gpt-5.4-mini', 'messages' => [['role' => 'user', 'content' => $input['question']]]],
         ]))
@@ -73,7 +73,7 @@ class SupportAnswerEval extends Evaluation
     {
         return [
             'mentions_refund' => new Contains('refund'),
-            'answers_question' => fn (string $output, string $expected) => Str::lower($output) === Str::lower($expected),
+            'answers_question' => fn (string $output, string $expected): bool => Str::lower($output) === Str::lower($expected),
             'words' => fn (string $output) => Str::wordCount($output),
         ];
     }

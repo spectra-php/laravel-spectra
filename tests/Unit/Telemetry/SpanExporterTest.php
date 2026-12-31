@@ -8,7 +8,7 @@ use Spectra\Integrations\OpenTelemetry\SpanExporter;
  * The span exporter wraps spans in an OTLP batch envelope carrying the
  * service's resource attributes.
  */
-it('wraps spans in an OTLP batch envelope with the service resource attributes', function () {
+it('wraps spans in an OTLP batch envelope with the service resource attributes', function (): void {
     $exporter = new SpanExporter('my-app', '2.0.0', ['deployment.region' => 'us-east-1']);
 
     $batch = $exporter->exportBatch([

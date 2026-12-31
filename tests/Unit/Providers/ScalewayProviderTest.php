@@ -9,7 +9,7 @@ use Spectra\Providers\Scaleway\Handlers\TranscriptionHandler;
  * The Scaleway provider: transcription duration, and cached and reasoning
  * tokens from chat and Responses usage.
  */
-it('extracts duration from scaleway transcription response', function () {
+it('extracts duration from scaleway transcription response', function (): void {
     $response = $this->loadMockResponse('scaleway/transcription.json');
 
     $metrics = (new TranscriptionHandler)->extractMetrics([], $response);
@@ -17,7 +17,7 @@ it('extracts duration from scaleway transcription response', function () {
     expect($metrics->audio->durationSeconds)->toBe(4.2);
 });
 
-it('reads cached and reasoning tokens from chat and responses usage', function () {
+it('reads cached and reasoning tokens from chat and responses usage', function (): void {
     $handler = new ChatHandler;
 
     $chat = $handler->tokensFromUsage(['prompt_tokens' => 100, 'completion_tokens' => 20, 'prompt_tokens_details' => ['cached_tokens' => 40]]);

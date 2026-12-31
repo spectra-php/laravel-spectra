@@ -17,7 +17,7 @@ use Workbench\App\Pricing\ModelsDevDrift;
  * spectra:pricing-drift (workbench, maintainers only) compares the catalog
  * with models.dev and reports what differs, minus what the baseline accepts.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->app->instance(PricingLookup::class, new PricingLookup([new ProviderPricing('openai', [
         'gpt-x' => ['capabilities' => ['text'], 'tiers' => [
             ['tier' => 'standard', 'input_price' => 100, 'output_price' => 400, 'cached_input_price' => 10],
@@ -55,14 +55,14 @@ beforeEach(function () {
     $this->app->make(Kernel::class)->registerCommand($this->app->make(PricingDriftCommand::class));
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::delete($this->source);
     File::delete($this->baseline);
 });
 
-it('reports differing prices and missing models, as Spectra bills them', function () {
-    $findings = Arr::map(app(ModelsDevDrift::class)->compare($this->catalog),
-        fn (DriftFinding $f) => [$f->kind, $f->model, $f->field, $f->spectra, $f->modelsDev]);
+it('reports differing prices and missing models, as Spectra bills them', function (): void {
+    $findings = Arr::map(resolve(ModelsDevDrift::class)->compare($this->catalog),
+        fn (DriftFinding $f): array => [$f->kind, $f->model, $f->field, $f->spectra, $f->modelsDev]);
 
     expect($findings)->toBe([
         ['price', 'gpt-x', 'output', 400.0, 450.0],
@@ -73,7 +73,7 @@ it('reports differing prices and missing models, as Spectra bills them', functio
     ]);
 });
 
-it('fails with new findings and passes once they are in the baseline', function () {
+it('fails with new findings and passes once they are in the baseline', function (): void {
     $options = ['--source' => $this->source, '--baseline' => $this->baseline];
 
     $this->artisan('spectra:pricing-drift', $options)
@@ -82,7 +82,7 @@ it('fails with new findings and passes once they are in the baseline', function 
 
     $this->artisan('spectra:pricing-drift', [...$options, '--update-baseline' => true])->assertSuccessful();
 
-    expect(json_decode(File::get($this->baseline), true, 512, JSON_THROW_ON_ERROR))->toBe([
+    expect(json_decode(File::get($this->baseline), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR))->toBe([
         'openai|gpt-new|model' => null,
         'openai|gpt-x|cached_input above 200000' => 30.0,
         'openai|gpt-x|input above 200000' => 300.0,
@@ -94,7 +94,7 @@ it('fails with new findings and passes once they are in the baseline', function 
         ->assertSuccessful();
 });
 
-it('reports a baselined price again when models.dev changes it', function () {
+it('reports a baselined price again when models.dev changes it', function (): void {
     File::put($this->baseline, json_encode(['openai|gpt-x|output' => 450.0, 'openai|gone|model' => null], JSON_THROW_ON_ERROR));
     $this->catalog['openai']['models']['gpt-x']['cost']['output'] = 5;
     File::put($this->source, json_encode($this->catalog, JSON_THROW_ON_ERROR));
@@ -105,7 +105,7 @@ it('reports a baselined price again when models.dev changes it', function () {
         ->assertFailed();
 });
 
-it('writes the findings to a markdown report', function () {
+it('writes the findings to a markdown report', function (): void {
     $markdown = tempnam(sys_get_temp_dir(), 'drift-report');
 
     $this->artisan('spectra:pricing-drift', ['--source' => $this->source, '--baseline' => $this->baseline, '--markdown' => $markdown])->assertFailed();
@@ -117,7 +117,7 @@ it('writes the findings to a markdown report', function () {
     File::delete($markdown);
 });
 
-it('downloads models.dev when no source is given', function () {
+it('downloads models.dev when no source is given', function (): void {
     Http::fake([PricingDriftCommand::SOURCE => Http::response($this->catalog)]);
 
     $this->artisan('spectra:pricing-drift', ['--baseline' => $this->baseline])
@@ -125,7 +125,7 @@ it('downloads models.dev when no source is given', function () {
         ->assertFailed();
 });
 
-it('fails when models.dev cannot be loaded', function () {
+it('fails when models.dev cannot be loaded', function (): void {
     Http::fake([PricingDriftCommand::SOURCE => Http::response('', 503)]);
 
     $this->artisan('spectra:pricing-drift', ['--baseline' => $this->baseline])

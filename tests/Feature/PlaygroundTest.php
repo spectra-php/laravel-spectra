@@ -19,11 +19,11 @@ use Illuminate\Testing\TestResponse;
 use Spectra\Models\SpectraRequest;
 use Spectra\Support\Tracking\RecordingSwitch;
 
-beforeEach(function () {
-    Gate::define('viewSpectra', fn ($user = null) => true);
-    Gate::define('manageSpectra', fn ($user = null) => true);
+beforeEach(function (): void {
+    Gate::define('viewSpectra', fn ($user = null): true => true);
+    Gate::define('manageSpectra', fn ($user = null): true => true);
 
-    config()->set('spectra.dashboard.playground.enabled', true);
+    config()->set('spectra.dashboard.playground.enabled', value: true);
     config()->set('spectra.api_keys', ['openai' => 'sk-test-openai', 'anthropic' => 'sk-test-anthropic', 'google' => 'test-google']);
 });
 
@@ -42,6 +42,9 @@ function storedChatCall(array $attributes = []): SpectraRequest
     ]);
 }
 
+/**
+ * @param  array<string, mixed>  $input
+ */
 function playgroundRun(SpectraRequest $call, array $input = []): TestResponse
 {
     $input = ['model' => $call->request['model'] ?? 'gpt-4o', 'body' => $call->request, ...$input];
@@ -52,9 +55,9 @@ function playgroundRun(SpectraRequest $call, array $input = []): TestResponse
     ]);
 }
 
-describe('access', function () {
-    it('refuses to open or run a call while the option is off', function () {
-        config()->set('spectra.dashboard.playground.enabled', false);
+describe('access', function (): void {
+    it('refuses to open or run a call while the option is off', function (): void {
+        config()->set('spectra.dashboard.playground.enabled', value: false);
         Http::fake();
         $call = storedChatCall();
 
@@ -64,8 +67,8 @@ describe('access', function () {
         Http::assertNothingSent();
     });
 
-    it('refuses to open or run a call without the manageSpectra gate', function () {
-        Gate::define('manageSpectra', fn ($user = null) => false);
+    it('refuses to open or run a call without the manageSpectra gate', function (): void {
+        Gate::define('manageSpectra', fn ($user = null): false => false);
         Http::fake();
         $call = storedChatCall();
 
@@ -75,8 +78,8 @@ describe('access', function () {
         Http::assertNothingSent();
     });
 
-    it('tells a viewer the playground is off without listing any calls', function () {
-        config()->set('spectra.dashboard.playground.enabled', false);
+    it('tells a viewer the playground is off without listing any calls', function (): void {
+        config()->set('spectra.dashboard.playground.enabled', value: false);
         storedChatCall();
 
         $this->getJson('/spectra/api/playground')
@@ -84,7 +87,7 @@ describe('access', function () {
             ->assertJson(['enabled' => false, 'allowed' => false, 'groups' => []]);
     });
 
-    it('links every call page to the playground, which says why it can not run a call', function () {
+    it('links every call page to the playground, which says why it can not run a call', function (): void {
         $call = SpectraRequest::factory()->create(['model_type' => 'image', 'endpoint' => '/v1/images/generations', 'request' => null]);
 
         $this->getJson("/spectra/api/requests/{$call->id}")->assertJson(['can_open_in_playground' => true]);
@@ -94,19 +97,19 @@ describe('access', function () {
             ->assertJsonPath('unavailable_reason', fn (string $reason) => Str::contains($reason, 'chat endpoint'));
     });
 
-    it('offers the playground on a call page only when the user may run it', function () {
+    it('offers the playground on a call page only when the user may run it', function (): void {
         $call = storedChatCall();
 
         $this->getJson("/spectra/api/requests/{$call->id}")->assertJson(['can_open_in_playground' => true]);
 
-        Gate::define('manageSpectra', fn ($user = null) => false);
+        Gate::define('manageSpectra', fn ($user = null): false => false);
 
         $this->getJson("/spectra/api/requests/{$call->id}")->assertJson(['can_open_in_playground' => false]);
     });
 });
 
-describe('opening a call', function () {
-    it('lists one row per stored call or new request, with its run count and latest run, and leaves out the app\'s calls', function () {
+describe('opening a call', function (): void {
+    it("lists one row per stored call or new request, with its run count and latest run, and leaves out the app's calls", function (): void {
         Http::fake(['*' => fn () => Http::response(['id' => 'chatcmpl-'.Str::uuid(), 'model' => 'gpt-4o', 'choices' => [['message' => ['role' => 'assistant', 'content' => 'On its way.'], 'finish_reason' => 'stop']], 'usage' => ['prompt_tokens' => 5, 'completion_tokens' => 2]])]);
         $original = storedChatCall();
         storedChatCall();
@@ -130,7 +133,7 @@ describe('opening a call', function () {
             ->and($groups[1]['latest']['id'])->toBe($latestOfOriginal);
     });
 
-    it('opens a group\'s latest run once its original was pruned', function () {
+    it("opens a group's latest run once its original was pruned", function (): void {
         Http::fake(['*' => Http::response($this->loadMockResponse('openai/chat_completion_cache_writes.json'))]);
         $original = storedChatCall();
         $run = playgroundRun($original)->assertOk()->json('request_id');
@@ -139,7 +142,7 @@ describe('opening a call', function () {
         expect($this->getJson('/spectra/api/playground')->assertOk()->json('groups.0.open_id'))->toBe($run);
     });
 
-    it('lists a call\'s runs on its request page without their responses, and none on a run\'s own page', function () {
+    it("lists a call's runs on its request page without their responses, and none on a run's own page", function (): void {
         Http::fake(['*' => fn () => Http::response(['id' => 'chatcmpl-'.Str::uuid(), 'model' => 'gpt-4o', 'choices' => [['message' => ['role' => 'assistant', 'content' => 'On its way.'], 'finish_reason' => 'stop']], 'usage' => ['prompt_tokens' => 5, 'completion_tokens' => 2]])]);
         $original = storedChatCall();
         $first = playgroundRun($original)->assertOk()->json('request_id');
@@ -155,7 +158,7 @@ describe('opening a call', function () {
             ->and($this->getJson("/spectra/api/requests/{$first}")->json('playground_runs'))->toBe([]);
     });
 
-    it('opens a call with its body, reply and the provider\'s models', function () {
+    it("opens a call with its body, reply and the provider's models", function (): void {
         $call = storedChatCall();
 
         $response = $this->getJson("/spectra/api/playground/{$call->id}")->assertOk();
@@ -169,13 +172,13 @@ describe('opening a call', function () {
             ->and($response->json('unavailable_reason'))->toBeNull();
     });
 
-    it('brings back a call\'s saved runs newest first, with failures, and not another call\'s', function () {
+    it("brings back a call's saved runs newest first, with failures, and not another call's", function (): void {
         $call = storedChatCall();
         $reply = fn (string $text): array => ['id' => "chatcmpl-{$text}", 'model' => 'gpt-4o-mini', 'choices' => [['message' => ['role' => 'assistant', 'content' => $text], 'finish_reason' => 'stop']], 'usage' => ['prompt_tokens' => 5, 'completion_tokens' => 2]];
         Http::fake(['*' => Http::sequence()
             ->push($reply('First run'))
             ->push(['error' => ['message' => 'Unknown model', 'type' => 'invalid_request_error']], 400)
-            ->push($reply('Another call\'s run'))]);
+            ->push($reply("Another call's run"))]);
         $first = playgroundRun($call, ['model' => 'gpt-4o-mini'])->assertOk()->json();
         $failed = playgroundRun($call, ['model' => 'gpt-nope'])->assertOk()->json();
         playgroundRun(storedChatCall())->assertOk();
@@ -194,7 +197,7 @@ describe('opening a call', function () {
             ->and($opened->json('runs.1.total_cost_in_cents'))->toEqualWithDelta($first['total_cost_in_cents'], 0.000001);
     });
 
-    it('brings back only a call\'s latest 20 runs and counts them all', function () {
+    it("brings back only a call's latest 20 runs and counts them all", function (): void {
         $call = storedChatCall();
         $runs = SpectraRequest::factory()->count(21)->create(['metadata' => ['playground_source' => $call->id]]);
         $runs->each(fn (SpectraRequest $run) => $run->attachTags(['playground']));
@@ -205,7 +208,7 @@ describe('opening a call', function () {
             ->and($opened->json('run_count'))->toBe(21);
     });
 
-    it('opens a run with its original and the other runs', function () {
+    it('opens a run with its original and the other runs', function (): void {
         Http::fake(['*' => fn () => Http::response(['id' => 'chatcmpl-'.Str::uuid(), 'model' => 'gpt-4o', 'choices' => [['message' => ['role' => 'assistant', 'content' => 'On its way.'], 'finish_reason' => 'stop']], 'usage' => ['prompt_tokens' => 5, 'completion_tokens' => 2]])]);
         $original = storedChatCall();
         $first = playgroundRun($original)->assertOk()->json('request_id');
@@ -220,7 +223,7 @@ describe('opening a call', function () {
             ->and($opened->json('runs.0.number'))->toBe(2);
     });
 
-    it('points a run sent from a run\'s page at the same original', function () {
+    it("points a run sent from a run's page at the same original", function (): void {
         Http::fake(['*' => fn () => Http::response(['id' => 'chatcmpl-'.Str::uuid(), 'model' => 'gpt-4o', 'choices' => [['message' => ['role' => 'assistant', 'content' => 'On its way.'], 'finish_reason' => 'stop']], 'usage' => ['prompt_tokens' => 5, 'completion_tokens' => 2]])]);
         $original = storedChatCall();
         $first = playgroundRun($original)->assertOk()->json('request_id');
@@ -232,7 +235,7 @@ describe('opening a call', function () {
             ->and($this->getJson("/spectra/api/playground/{$original->id}")->json('run_count'))->toBe(3);
     });
 
-    it('opens a run whose original was pruned, with nothing to compare with', function () {
+    it('opens a run whose original was pruned, with nothing to compare with', function (): void {
         Http::fake(['*' => Http::response($this->loadMockResponse('openai/chat_completion_cache_writes.json'))]);
         $original = storedChatCall();
         $run = playgroundRun($original)->assertOk()->json('request_id');
@@ -244,7 +247,7 @@ describe('opening a call', function () {
             ->and($opened->json('run.request_id'))->toBe($run);
     });
 
-    it('opens a call that failed before it got a model type', function () {
+    it('opens a call that failed before it got a model type', function (): void {
         $call = storedChatCall(['model_type' => null, 'status_code' => 429, 'error_message' => 'Rate limit reached', 'response' => null]);
 
         $opened = $this->getJson("/spectra/api/playground/{$call->id}")->assertOk();
@@ -254,7 +257,7 @@ describe('opening a call', function () {
             ->and($this->getJson("/spectra/api/requests/{$call->id}")->json('can_open_in_playground'))->toBeTrue();
     });
 
-    it('reads a gemini model from the endpoint, since its body names none', function () {
+    it('reads a gemini model from the endpoint, since its body names none', function (): void {
         $call = storedChatCall([
             'provider' => 'google',
             'endpoint' => '/v1beta/models/gemini-2.5-flash:generateContent',
@@ -264,7 +267,7 @@ describe('opening a call', function () {
         $this->getJson("/spectra/api/playground/{$call->id}")->assertJson(['model' => 'gemini-2.5-flash']);
     });
 
-    it('says what a stored body has lost', function (array $attributes, array $config, string $expected) {
+    it('says what a stored body has lost', function (array $attributes, array $config, string $expected): void {
         config()->set($config);
         $call = storedChatCall($attributes);
 
@@ -274,20 +277,20 @@ describe('opening a call', function () {
     })->with([
         'redacted text' => [['request' => ['messages' => [['role' => 'user', 'content' => 'Mail [REDACTED:email]']]]], [], 'Redaction masked'],
         'inline files' => [['request' => ['messages' => [['role' => 'user', 'content' => [['type' => 'image_url', 'image_url' => ['url' => '[stripped]']]]]]]], [], 'inline files'],
-        'system prompts off' => [[], ['spectra.storage.store_system_prompts' => false], 'System prompts aren\'t stored'],
-        'tool calls without tools' => [['has_tool_calls' => true], [], 'Tool definitions aren\'t stored'],
+        'system prompts off' => [[], ['spectra.storage.store_system_prompts' => false], "System prompts aren't stored"],
+        'tool calls without tools' => [['has_tool_calls' => true], [], "Tool definitions aren't stored"],
         'a streamed call' => [['is_streaming' => true], [], 'was streamed'],
         'an app that also uses azure' => [[], ['spectra.endpoint_urls.azure' => 'https://acme.openai.azure.com'], 'Azure OpenAI'],
     ]);
 
-    it('says where a run will go', function () {
+    it('says where a run will go', function (): void {
         config()->set('spectra.endpoint_urls.openai', 'http://llm-proxy.test:8080/v1');
         $call = storedChatCall();
 
         $this->getJson("/spectra/api/playground/{$call->id}")->assertJson(['base_url' => 'http://llm-proxy.test:8080']);
     });
 
-    it('explains why a call cannot run', function (array $attributes, array $config, string $expected) {
+    it('explains why a call cannot run', function (array $attributes, array $config, string $expected): void {
         config()->set($config);
         $call = storedChatCall($attributes);
 
@@ -296,43 +299,43 @@ describe('opening a call', function () {
         'not a chat endpoint' => [['endpoint' => '/v1/embeddings'], [], 'chat endpoint'],
         'not a text call' => [['model_type' => 'image', 'endpoint' => '/v1/images/generations'], [], 'chat endpoint'],
         'a custom provider' => [['provider' => 'acme'], [], 'chat endpoint'],
-        'no stored body' => [['request' => null], [], 'wasn\'t stored'],
+        'no stored body' => [['request' => null], [], "wasn't stored"],
         'no api key' => [[], ['spectra.api_keys' => []], 'No API key'],
     ]);
 });
 
-describe('running a call', function () {
-    it('sends each provider its own host and key header', function (array $attributes, string $url, string $header, string $value) {
+describe('running a call', function (): void {
+    it('sends each provider its own host and key header', function (array $attributes, string $url, string $header, string $value): void {
         Http::fake(['*' => Http::response(['id' => 'x'])]);
         $call = storedChatCall($attributes);
 
         playgroundRun($call, ['model' => 'some-model'])->assertOk();
 
-        Http::assertSent(fn (Request $request) => $request->url() === $url && $request->hasHeader($header, $value));
+        Http::assertSent(fn (Request $request): bool => $request->url() === $url && $request->hasHeader($header, $value));
     })->with([
         'openai' => [[], 'https://api.openai.com/v1/chat/completions', 'Authorization', 'Bearer sk-test-openai'],
         'anthropic' => [['provider' => 'anthropic', 'endpoint' => '/v1/messages'], 'https://api.anthropic.com/v1/messages', 'x-api-key', 'sk-test-anthropic'],
         'google' => [['provider' => 'google', 'endpoint' => '/v1beta/models/gemini-2.5-flash:generateContent'], 'https://generativelanguage.googleapis.com/v1beta/models/some-model:generateContent', 'x-goog-api-key', 'test-google'],
     ]);
 
-    it('uses only the scheme and host of a configured base url', function () {
+    it('uses only the scheme and host of a configured base url', function (): void {
         Http::fake(['*' => Http::response(['id' => 'x'])]);
         config()->set('spectra.endpoint_urls.openai', 'http://llm-proxy.test:8080/v1');
 
         playgroundRun(storedChatCall())->assertOk();
 
-        Http::assertSent(fn (Request $request) => $request->url() === 'http://llm-proxy.test:8080/v1/chat/completions');
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://llm-proxy.test:8080/v1/chat/completions');
     });
 
-    it('sends a call to its stored endpoint whatever the input says', function () {
+    it('sends a call to its stored endpoint whatever the input says', function (): void {
         Http::fake(['*' => Http::response(['id' => 'x'])]);
 
         playgroundRun(storedChatCall(), ['endpoint' => '/v1/files', 'provider' => 'anthropic', 'url' => 'https://evil.test'])->assertOk();
 
-        Http::assertSent(fn (Request $request) => $request->url() === 'https://api.openai.com/v1/chat/completions');
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.openai.com/v1/chat/completions');
     });
 
-    it('sends the edited model and body with streaming turned off', function () {
+    it('sends the edited model and body with streaming turned off', function (): void {
         Http::fake(['*' => Http::response(['id' => 'x'])]);
         $call = storedChatCall();
 
@@ -341,34 +344,34 @@ describe('running a call', function () {
             'body' => ['model' => 'gpt-4o', 'stream' => true, 'stream_options' => ['include_usage' => true], 'messages' => [['role' => 'user', 'content' => 'Edited']]],
         ])->assertOk();
 
-        Http::assertSent(fn (Request $request) => $request['model'] === 'gpt-4o-mini'
+        Http::assertSent(fn (Request $request): bool => $request['model'] === 'gpt-4o-mini'
             && $request['messages'][0]['content'] === 'Edited'
             && ! isset($request['stream'])
             && ! isset($request['stream_options']));
     });
 
-    it('asks ollama not to stream, since it streams by default, and sends no key', function () {
+    it('asks ollama not to stream, since it streams by default, and sends no key', function (): void {
         Http::fake(['*' => Http::response(['model' => 'llama3'])]);
         $call = storedChatCall(['provider' => 'ollama', 'endpoint' => '/api/chat']);
 
         playgroundRun($call, ['model' => 'llama3'])->assertOk();
 
-        Http::assertSent(fn (Request $request) => $request->url() === 'http://localhost:11434/api/chat'
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'http://localhost:11434/api/chat'
             && $request['stream'] === false
             && ! $request->hasHeader('Authorization'));
     });
 
-    it('calls gemini without streaming and leaves the model out of the body', function () {
+    it('calls gemini without streaming and leaves the model out of the body', function (): void {
         Http::fake(['*' => Http::response($this->loadMockResponse('google/response.json'))]);
         $call = storedChatCall(['provider' => 'google', 'endpoint' => '/v1beta/models/gemini-2.5-flash:streamGenerateContent']);
 
         playgroundRun($call, ['model' => 'gemini-2.5-pro'])->assertOk();
 
-        Http::assertSent(fn (Request $request) => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent'
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent'
             && ! isset($request['model']));
     });
 
-    it('cannot leave the gemini models path through the model name', function () {
+    it('cannot leave the gemini models path through the model name', function (): void {
         Http::fake(['*' => Http::response(['id' => 'x'])]);
         $call = storedChatCall(['provider' => 'google', 'endpoint' => '/v1beta/models/gemini-2.5-flash:generateContent']);
 
@@ -377,7 +380,7 @@ describe('running a call', function () {
         Http::assertSent(fn (Request $request) => Str::startsWith($request->url(), 'https://generativelanguage.googleapis.com/v1beta/models/..%2F..%2Fv1%2Ffiles%3Fx%3D:generateContent'));
     });
 
-    it('sends empty json objects as objects, though the database gave back lists', function () {
+    it('sends empty json objects as objects, though the database gave back lists', function (): void {
         Http::fake(['*' => Http::response(['id' => 'x'])]);
         $call = storedChatCall();
 
@@ -396,7 +399,7 @@ describe('running a call', function () {
         });
     });
 
-    it('records a run as a priced call tagged playground that points at its source', function () {
+    it('records a run as a priced call tagged playground that points at its source', function (): void {
         Http::fake(['*' => Http::response($this->loadMockResponse('openai/chat_completion_cache_writes.json'))]);
         $source = storedChatCall();
 
@@ -414,7 +417,7 @@ describe('running a call', function () {
             ->and($run->metadata)->toEqual(['playground_source' => $source->id]);
     });
 
-    it('answers with the reply text read by the provider\'s handler', function () {
+    it("answers with the reply text read by the provider's handler", function (): void {
         Http::fake(['*' => Http::response($this->loadMockResponse('claude/message.json'))]);
         $call = storedChatCall(['provider' => 'anthropic', 'endpoint' => '/v1/messages']);
 
@@ -423,7 +426,7 @@ describe('running a call', function () {
         expect($result->json('reply'))->toStartWith('Here are some effective search strategies');
     });
 
-    it('says when the model asked for a tool instead of replying', function () {
+    it('says when the model asked for a tool instead of replying', function (): void {
         Http::fake(['*' => Http::response($this->loadMockResponse('openai/completion_tool_calls.json'))]);
 
         $result = playgroundRun(storedChatCall())->assertOk();
@@ -434,7 +437,7 @@ describe('running a call', function () {
             ->and($result->json('response.choices.0.message.tool_calls.0.function.name'))->toBe('get_weather');
     });
 
-    it('answers a provider error as a failed result and records it', function () {
+    it('answers a provider error as a failed result and records it', function (): void {
         Http::fake(['*' => Http::response(['error' => ['message' => 'Unknown model', 'type' => 'invalid_request_error']], 400)]);
 
         $result = playgroundRun(storedChatCall())->assertOk();
@@ -445,8 +448,8 @@ describe('running a call', function () {
             ->and(SpectraRequest::query()->findOrFail($result->json('request_id'))->status_code)->toBe(400);
     });
 
-    it('answers an unreachable provider as a failed result', function () {
-        Http::fake(fn () => throw new ConnectionException('Connection refused'));
+    it('answers an unreachable provider as a failed result', function (): void {
+        Http::fake(fn (): never => throw new ConnectionException('Connection refused'));
 
         $result = playgroundRun(storedChatCall())->assertOk();
 
@@ -455,7 +458,7 @@ describe('running a call', function () {
             ->and($result->json('error_message'))->toContain('Connection refused');
     });
 
-    it('still answers while recording is paused, with no row to link to', function () {
+    it('still answers while recording is paused, with no row to link to', function (): void {
         Http::fake(['*' => Http::response($this->loadMockResponse('openai/chat_completion_cache_writes.json'))]);
         RecordingSwitch::pause();
         $call = storedChatCall();
@@ -470,7 +473,7 @@ describe('running a call', function () {
             ->and(SpectraRequest::query()->count())->toBe(1);
     });
 
-    it('refuses a call that cannot run and sends nothing', function () {
+    it('refuses a call that cannot run and sends nothing', function (): void {
         Http::fake();
         config()->set('spectra.api_keys', []);
 
@@ -479,7 +482,7 @@ describe('running a call', function () {
         Http::assertNothingSent();
     });
 
-    it('rejects a body that is not a json object', function (string $body) {
+    it('rejects a body that is not a json object', function (string $body): void {
         Http::fake();
 
         playgroundRun(storedChatCall(), ['body' => $body])->assertJsonValidationErrors('body');
@@ -491,16 +494,19 @@ describe('running a call', function () {
         'a string' => ['"text"'],
     ]);
 
-    it('sends the prompt text byte for byte, spaces included', function () {
+    it('sends the prompt text byte for byte, spaces included', function (): void {
         Http::fake(['*' => Http::response(['id' => 'x'])]);
 
         playgroundRun(storedChatCall(), ['body' => ['messages' => [['role' => 'user', 'content' => "  Keep my spaces\n\n"], ['role' => 'assistant', 'content' => '']]]])->assertOk();
 
-        Http::assertSent(fn (Request $request) => $request['messages'][0]['content'] === "  Keep my spaces\n\n" && $request['messages'][1]['content'] === '');
+        Http::assertSent(fn (Request $request): bool => $request['messages'][0]['content'] === "  Keep my spaces\n\n" && $request['messages'][1]['content'] === '');
     });
 });
 
-describe('a new prompt', function () {
+describe('a new prompt', function (): void {
+    /**
+     * @param  array<string, mixed>  $input
+     */
     function runNewPrompt(array $input = []): TestResponse
     {
         $input = ['provider' => 'openai', 'model' => 'gpt-4o', 'body' => ['messages' => [['role' => 'user', 'content' => 'Hello']]], ...$input];
@@ -511,7 +517,7 @@ describe('a new prompt', function () {
         ]);
     }
 
-    it('opens a new request\'s run with the other runs of its session and no original', function () {
+    it("opens a new request's run with the other runs of its session and no original", function (): void {
         Http::fake(['*' => fn () => Http::response(['id' => 'chatcmpl-'.Str::uuid(), 'model' => 'gpt-4o', 'choices' => [['message' => ['role' => 'assistant', 'content' => 'Baghdad'], 'finish_reason' => 'stop']], 'usage' => ['prompt_tokens' => 5, 'completion_tokens' => 2]])]);
         $session = (string) $this->getJson('/spectra/api/playground/new')->assertOk()->json('session');
         $other = (string) $this->getJson('/spectra/api/playground/new')->assertOk()->json('session');
@@ -530,15 +536,15 @@ describe('a new prompt', function () {
             ->and(Arr::pluck($opened->json('runs'), 'request_id'))->toBe([$second, $first]);
     });
 
-    it('refuses to open or run while the option is off or without the gate', function () {
+    it('refuses to open or run while the option is off or without the gate', function (): void {
         Http::fake();
-        config()->set('spectra.dashboard.playground.enabled', false);
+        config()->set('spectra.dashboard.playground.enabled', value: false);
 
         $this->getJson('/spectra/api/playground/new')->assertForbidden();
         runNewPrompt()->assertForbidden();
 
-        config()->set('spectra.dashboard.playground.enabled', true);
-        Gate::define('manageSpectra', fn ($user = null) => false);
+        config()->set('spectra.dashboard.playground.enabled', value: true);
+        Gate::define('manageSpectra', fn ($user = null): false => false);
 
         $this->getJson('/spectra/api/playground/new')->assertForbidden();
         runNewPrompt()->assertForbidden();
@@ -546,7 +552,7 @@ describe('a new prompt', function () {
         Http::assertNothingSent();
     });
 
-    it('starts from the provider asked for, with its endpoint and models', function () {
+    it('starts from the provider asked for, with its endpoint and models', function (): void {
         $response = $this->getJson('/spectra/api/playground/new?provider=anthropic')->assertOk();
 
         expect($response->json('call'))->toBeNull()
@@ -557,7 +563,7 @@ describe('a new prompt', function () {
             ->and($response->json('base_url'))->toBe('https://api.anthropic.com');
     });
 
-    it('starts from the provider and model the app used last, when it has a key', function () {
+    it('starts from the provider and model the app used last, when it has a key', function (): void {
         storedChatCall(['provider' => 'google', 'endpoint' => '/v1beta/models/gemini-2.5-flash:generateContent', 'snapshot' => 'gemini-2.5-flash', 'created_at' => now()->subHour()]);
         storedChatCall(['provider' => 'groq', 'endpoint' => '/openai/v1/chat/completions', 'snapshot' => 'llama-x', 'created_at' => now()]);
 
@@ -569,17 +575,17 @@ describe('a new prompt', function () {
             ->and(collect($response->json('providers'))->firstWhere('slug', 'google')['has_key'])->toBeTrue();
     });
 
-    it('starts from a provider with a key when the app has no calls yet', function () {
+    it('starts from a provider with a key when the app has no calls yet', function (): void {
         config()->set('spectra.api_keys', ['mistral' => 'test-mistral']);
 
         $this->getJson('/spectra/api/playground/new')->assertJson(['provider' => 'mistral', 'model' => '', 'unavailable_reason' => null]);
     });
 
-    it('says when the provider has no key', function () {
+    it('says when the provider has no key', function (): void {
         $this->getJson('/spectra/api/playground/new?provider=groq')->assertJsonPath('unavailable_reason', fn (string $reason) => Str::contains($reason, 'No API key'));
     });
 
-    it('rejects a provider that has no chat api to send to', function () {
+    it('rejects a provider that has no chat api to send to', function (): void {
         Http::fake();
 
         $this->getJson('/spectra/api/playground/new?provider=elevenlabs')->assertJsonValidationErrors('provider');
@@ -588,23 +594,23 @@ describe('a new prompt', function () {
         Http::assertNothingSent();
     });
 
-    it('sends a new prompt to the provider\'s chat endpoint whatever the input says', function () {
+    it("sends a new prompt to the provider's chat endpoint whatever the input says", function (): void {
         Http::fake(['*' => Http::response(['id' => 'x'])]);
 
         runNewPrompt(['provider' => 'openai', 'endpoint' => '/v1/files', 'url' => 'https://evil.test'])->assertOk();
 
-        Http::assertSent(fn (Request $request) => $request->url() === 'https://api.openai.com/v1/chat/completions');
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://api.openai.com/v1/chat/completions');
     });
 
-    it('puts the model in the gemini endpoint', function () {
+    it('puts the model in the gemini endpoint', function (): void {
         Http::fake(['*' => Http::response($this->loadMockResponse('google/response.json'))]);
 
         runNewPrompt(['provider' => 'google', 'model' => 'gemini-2.5-pro', 'body' => ['contents' => [['role' => 'user', 'parts' => [['text' => 'Hello']]]]]])->assertOk();
 
-        Http::assertSent(fn (Request $request) => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent');
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent');
     });
 
-    it('records a new prompt as a priced call tagged playground with no source', function () {
+    it('records a new prompt as a priced call tagged playground with no source', function (): void {
         Http::fake(['*' => Http::response($this->loadMockResponse('openai/chat_completion_cache_writes.json'))]);
 
         $result = runNewPrompt()->assertOk();
@@ -617,7 +623,7 @@ describe('a new prompt', function () {
             ->and($run->metadata)->toBeNull();
     });
 
-    it('refuses a new prompt to a provider with no key and sends nothing', function () {
+    it('refuses a new prompt to a provider with no key and sends nothing', function (): void {
         Http::fake();
 
         runNewPrompt(['provider' => 'groq'])->assertUnprocessable();
@@ -625,7 +631,7 @@ describe('a new prompt', function () {
         Http::assertNothingSent();
     });
 
-    it('rejects a body that is not a json object', function () {
+    it('rejects a body that is not a json object', function (): void {
         Http::fake();
 
         runNewPrompt(['body' => '[1, 2]'])->assertJsonValidationErrors('body');

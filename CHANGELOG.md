@@ -9,6 +9,7 @@ Spectra 5.0 reads its prices from GitHub once a day, so you bill with a new pric
 #### Added
 
 - Pricing: the latest reviewed catalog is read from `costs.catalog.url` (`SPECTRA_PRICING_URL`), by default the one in Spectra's repository, and kept in your cache for 24 hours (in a store that outlives a request: nothing is downloaded with the `array` or `null` store). It is downloaded after a response is sent, so no web request waits for it. Set `SPECTRA_PRICING_URL_TTL=0` to ask the URL each time the prices are loaded, or `SPECTRA_PRICING_URL=` to turn the download off. When GitHub is down, Spectra bills with the last copy, or with the catalog bundled with the package
+- Testing: every Spectra model has a factory, such as `SpectraScore::factory()` and `SpectraBudget::factory()`. Only `SpectraRequest` had one
 - `spectra:pricing-fetch` downloads the latest prices now
 - Dashboard: the Prices card on the Maintenance screen shows how current the prices are, when they were last checked, and why the last download failed
 
@@ -21,6 +22,9 @@ Spectra 5.0 reads its prices from GitHub once a day, so you bill with a new pric
 - Models: the accessors of `SpectraTag`, `SpectraDailyStat` and `SpectraBudget` are `Attribute` methods (`slug()` in place of `getSlugAttribute()`), as `SpectraRequest`'s already were. Reading `$tag->slug` or setting `$budget->daily_limit` works as before
 - Models: the `id` of a Spectra model is guarded, so `SpectraRequest::create(['id' => ...])` no longer sets it. Every other column is mass-assignable as before. Use `forceFill()` to set an id yourself
 - Code: the package passes PHPStan at level 10, the strictest, with no ignored errors (it was level 8)
+- Code: every Rector rule set for a Laravel package is on, with no rule skipped. Closures declare their return types, and boolean and null arguments are passed by name
+- Models: `provider()` and `model()` on `SpectraRequest` and `SpectraDailyStat` are methods of their query builder (`ProviderModelBuilder`) in place of `scopeProvider()` and `scopeModel()`. Calling them works as before
+- Integrations: a `request_transformer` or `span_builder` class of the wrong type throws an `InvalidArgumentException` that names the setting. It was a `TypeError`
 - Tracking: a field of the wrong type in a provider's response (a list where text belongs) is read as missing. Before, it was reported to your exception handler as a `TypeError`. The request is recorded with its cost either way
 - Config: `config/spectra.php` went from about 1,400 lines to under 600. Every setting has a short comment, and the full explanation is in the [configuration reference](https://spectraphp.com/configuration). Only the pricing keys moved; every other key and every env variable is the same
 - Config: the pricing settings are one block, `costs.catalog`: `url`, `ttl`, `timeout`, `store`, `index_cache` and `path`. `costs.pricing_path` is `costs.catalog.path`, `costs.cache.store` is `costs.catalog.store`, and `costs.cache.enabled` is `costs.catalog.index_cache`. The env variables keep their names (`SPECTRA_PRICING_PATH`, `SPECTRA_PRICING_CACHE_STORE`, `SPECTRA_PRICING_CACHE`)

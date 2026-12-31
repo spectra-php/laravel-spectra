@@ -11,7 +11,7 @@ use Spectra\Models\SpectraRequest;
  * handler is picked by the response shape, and an embeddings request tracked
  * through the HTTP client, each with its model, tokens and cost.
  */
-it('records a tracked mistral chat response with its model, tokens and cost', function () {
+it('records a tracked mistral chat response with its model, tokens and cost', function (): void {
     $response = $this->loadMockResponse('mistral/chat.json');
 
     Spectra::track('mistral', 'mistral-large-latest', fn () => $response);
@@ -27,7 +27,7 @@ it('records a tracked mistral chat response with its model, tokens and cost', fu
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.0049, 1e-9);
 });
 
-it('records a mistral embeddings request through the HTTP client with its prompt tokens and cost', function () {
+it('records a mistral embeddings request through the HTTP client with its prompt tokens and cost', function (): void {
     Http::fake(['api.mistral.ai/v1/embeddings' => Http::response($this->loadMockResponse('mistral/embeddings.json'))]);
 
     Http::post('https://api.mistral.ai/v1/embeddings', [

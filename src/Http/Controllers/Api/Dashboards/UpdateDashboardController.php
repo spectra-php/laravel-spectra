@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Http\Controllers\Api\Dashboards;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -56,7 +57,7 @@ class UpdateDashboardController extends BaseApiController
         // Viewers are matched on the morph class, which isn't the class name on an app with a morph map.
         $input['trackable_type'] = (new $class)->getMorphClass();
 
-        if ($trackables->find($input['trackable_type'], Value::string($input['trackable_id'])) === null) {
+        if (! $trackables->find($input['trackable_type'], Value::string($input['trackable_id'])) instanceof Model) {
             throw ValidationException::withMessages(['trackable_id' => 'No trackable of this type has this id.']);
         }
 

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\HasBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -23,6 +24,7 @@ use Illuminate\Support\Str;
 use Spectra\Database\Factories\SpectraRequestFactory;
 use Spectra\Support\Casts\PreciseDateTime;
 use Spectra\Support\ProviderRegistry;
+use Spectra\Support\Query\ProviderModelBuilder;
 use Spectra\Support\Tracking\PayloadStore;
 use Spectra\Support\Value;
 
@@ -150,15 +152,21 @@ use Spectra\Support\Value;
  */
 #[Appends(['provider_display_name', 'total_tokens', 'formatted_created_at', 'created_at_human'])]
 #[Guarded(['id'])]
-#[UseFactory(SpectraRequestFactory::class)]
+#[UseFactory(factoryClass: SpectraRequestFactory::class)]
 #[Hidden(['request', 'response'])]
 #[WithoutTimestamps]
 class SpectraRequest extends Model
 {
+    /** @use HasBuilder<ProviderModelBuilder<static>> */
+    use HasBuilder;
+
     /** @use HasFactory<SpectraRequestFactory> */
     use HasFactory;
 
     use HasUuids;
+
+    /** The query builder with the provider() and model() filters; a property, because a subclass doesn't inherit #[UseEloquentBuilder] on Laravel 13.5. */
+    protected static string $builder = ProviderModelBuilder::class;
 
     /** SQL condition that holds for a successful request (see the class docblock). */
     public const SUCCESSFUL_SQL = '(status_code BETWEEN 200 AND 299 AND error_type IS NULL)';
@@ -229,7 +237,7 @@ class SpectraRequest extends Model
      */
     public function getAttribute($key): mixed
     {
-        if (in_array($key, PayloadStore::ATTRIBUTES, true) && $this->exists && ! $this->payloadLoaded && blank($this->attributes[$key] ?? null) && app(PayloadStore::class)->isAvailable()) {
+        if (in_array($key, PayloadStore::ATTRIBUTES, strict: true) && $this->exists && ! $this->payloadLoaded && blank($this->attributes[$key] ?? null) && resolve(PayloadStore::class)->isAvailable()) {
             $this->setPayload(SpectraRequestPayload::query()->whereKey($this->getKey())->first());
         }
 
@@ -243,7 +251,7 @@ class SpectraRequest extends Model
      */
     public function attributesToArray(): array
     {
-        if ($this->exists && ! $this->payloadLoaded && array_diff(PayloadStore::ATTRIBUTES, $this->getHidden()) !== [] && app(PayloadStore::class)->isAvailable()) {
+        if ($this->exists && ! $this->payloadLoaded && array_diff(PayloadStore::ATTRIBUTES, $this->getHidden()) !== [] && resolve(PayloadStore::class)->isAvailable()) {
             $this->setPayload(SpectraRequestPayload::query()->whereKey($this->getKey())->first());
         }
 
@@ -267,7 +275,7 @@ class SpectraRequest extends Model
         $this->payloadLoaded = true;
 
         foreach (PayloadStore::ATTRIBUTES as $attribute) {
-            if ($payload !== null && filled($payload->{$attribute}) && blank($this->attributes[$attribute] ?? null)) {
+            if ($payload instanceof SpectraRequestPayload && filled($payload->{$attribute}) && blank($this->attributes[$attribute] ?? null)) {
                 $this->attributes[$attribute] = $payload->{$attribute};
                 $this->syncOriginalAttribute($attribute);
             }
@@ -321,7 +329,7 @@ class SpectraRequest extends Model
     #[Scope]
     protected function withAnyTags(Builder $query, array $tags): Builder
     {
-        return $query->whereHas('tags', function ($tagQuery) use ($tags) {
+        return $query->whereHas('tags', function (\Illuminate\Contracts\Database\Query\Builder $tagQuery) use ($tags): void {
             $tagQuery->whereIn('name', $tags);
         });
     }
@@ -350,34 +358,6 @@ class SpectraRequest extends Model
     }
 
     /**
-     * Scope the query to one provider's requests.
-     *
-     * Kept as a scopeX() method: a #[Scope] method named after a column
-     * (`provider`) would be read as a relation when that column isn't loaded.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeProvider(Builder $query, string $provider): Builder
-    {
-        return $query->where('provider', $provider);
-    }
-
-    /**
-     * Scope the query to one model's requests.
-     *
-     * Kept as a scopeX() method: a #[Scope] method named after a column
-     * (`model`) would be read as a relation when that column isn't loaded.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeModel(Builder $query, string $model): Builder
-    {
-        return $query->where('model', $model);
-    }
-
-    /**
      * Scope the query to successful requests: a 2xx status code and no recorded error.
      *
      * @param  Builder<static>  $query
@@ -399,7 +379,7 @@ class SpectraRequest extends Model
     #[Scope]
     protected function failed(Builder $query): Builder
     {
-        return $query->where(function (Builder $outcomeQuery) {
+        return $query->where(function (Builder $outcomeQuery): void {
             $outcomeQuery->whereNotBetween('status_code', [200, 299])
                 ->orWhereNull('status_code')
                 ->orWhereNotNull('error_type');
@@ -435,8 +415,8 @@ class SpectraRequest extends Model
         }
 
         return rescue(
-            fn () => Str::lower($this->getConnection()->getSchemaBuilder()->getColumnType($this->getTable(), 'trace_id')) === 'uuid',
-            false,
+            fn (): bool => Str::lower($this->getConnection()->getSchemaBuilder()->getColumnType($this->getTable(), 'trace_id')) === 'uuid',
+            rescue: false,
             report: false,
         );
     }
@@ -474,7 +454,7 @@ class SpectraRequest extends Model
     #[Scope]
     protected function withToolCalls(Builder $query): Builder
     {
-        return $query->where('has_tool_calls', true);
+        return $query->where('has_tool_calls', '=', value: true);
     }
 
     /**
@@ -514,7 +494,7 @@ class SpectraRequest extends Model
      */
     protected function responseText(): Attribute
     {
-        return Attribute::get(fn () => Value::stringOrNull($this->response['response'] ?? null));
+        return Attribute::get(fn (): ?string => Value::stringOrNull($this->response['response'] ?? null));
     }
 
     /**
@@ -524,7 +504,7 @@ class SpectraRequest extends Model
      */
     protected function totalTokens(): Attribute
     {
-        return Attribute::get(fn () => $this->prompt_tokens + $this->completion_tokens);
+        return Attribute::get(fn (): int => $this->prompt_tokens + $this->completion_tokens);
     }
 
     /**
@@ -569,7 +549,7 @@ class SpectraRequest extends Model
         return Attribute::get(function () {
             $provider = $this->attributes['provider'] ?? null;
 
-            return filled($provider) ? app(ProviderRegistry::class)->displayName(Value::string($provider)) : null;
+            return filled($provider) ? resolve(ProviderRegistry::class)->displayName(Value::string($provider)) : null;
         });
     }
 
@@ -580,7 +560,7 @@ class SpectraRequest extends Model
      */
     protected function totalCostInDollars(): Attribute
     {
-        return Attribute::get(fn () => $this->total_cost_in_cents / 100);
+        return Attribute::get(fn (): float => $this->total_cost_in_cents / 100);
     }
 
     /**

@@ -18,8 +18,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * failures are grouped as they are saved.
  */
 #[AsCommand(name: 'spectra:group-errors')]
-#[Description('Group failed calls saved before the error fingerprint migration')]
-#[Signature('spectra:group-errors')]
+#[Description(description: 'Group failed calls saved before the error fingerprint migration')]
+#[Signature(signature: 'spectra:group-errors')]
 class GroupErrorsCommand extends Command
 {
     /**

@@ -40,7 +40,7 @@ class GetDashboardStats
             ->groupBy('day')
             ->orderBy('day')
             ->get()
-            ->map(fn (stdClass $row) => Value::int($row->requests))
+            ->map(fn (stdClass $row): int => Value::int($row->requests))
             ->all();
 
         $byType = $scope->calls($dateRange)->toBase()
@@ -61,14 +61,14 @@ class GetDashboardStats
             avg_latency: Value::float($totals->latency ?? 0),
             total_cost: $showCosts ? Value::float($totals->cost) : null,
             request_trend: $trend,
-            latency_by_model_type: $byType->map(fn (stdClass $row) => [
+            latency_by_model_type: $byType->map(fn (stdClass $row): array => [
                 'model_type' => Value::string($row->model_type ?? 'unknown'),
                 'label' => ModelType::labelFor(Value::stringOrNull($row->model_type)),
                 'count' => Value::int($row->requests),
                 'avg_latency' => Value::float($row->latency ?? 0),
             ])->values()->all(),
             cost_by_model_type: $showCosts
-                ? $byType->mapWithKeys(fn (stdClass $row) => [Value::string($row->model_type ?? 'unknown') => Value::float($row->cost)])->all()
+                ? $byType->mapWithKeys(fn (stdClass $row): array => [Value::string($row->model_type ?? 'unknown') => Value::float($row->cost)])->all()
                 : null,
         );
     }

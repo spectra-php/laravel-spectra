@@ -16,6 +16,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Spectra\Actions\Trackables\GetTrackableDetails;
 use Spectra\Data\Responses\TrackableBudgetResponse;
+use Spectra\Models\SpectraBudget;
 use Spectra\Support\Budget\TrackableBudgets;
 use Spectra\Support\Value;
 
@@ -23,8 +24,8 @@ use Spectra\Support\Value;
  * One trackable (usually a user or a team): its usage, cost, models,
  * latest calls and budget, as the dashboard's trackable page shows them.
  */
-#[Name('get-trackable')]
-#[Description('Get one user\'s (or other trackable\'s) AI usage in a period: calls, tokens, cost per day, models and providers used, latest calls, and their budget with what has been used against each limit.')]
+#[Name(value: 'get-trackable')]
+#[Description(value: "Get one user's (or other trackable's) AI usage in a period: calls, tokens, cost per day, models and providers used, latest calls, and their budget with what has been used against each limit.")]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetTrackableTool extends SpectraTool
@@ -38,7 +39,7 @@ class GetTrackableTool extends SpectraTool
     {
         return [
             'trackable_type' => $schema->string()->description('The trackable\'s morph class, such as App\\Models\\User.')->required(),
-            'trackable_id' => $schema->string()->description('The trackable\'s id.')->required(),
+            'trackable_id' => $schema->string()->description("The trackable's id.")->required(),
             ...$this->periodSchema($schema),
         ];
     }
@@ -68,7 +69,7 @@ class GetTrackableTool extends SpectraTool
             'latest_requests' => $details->requests->toArray(),
             // Whether the dashboard user may change the budget is the dashboard's question, not the agent's.
             'budget' => Arr::except(
-                TrackableBudgetResponse::fromBudget($budget, $budget === null ? new Collection : $budgets->limits($budget), false)->toArray(),
+                TrackableBudgetResponse::fromBudget($budget, $budget instanceof SpectraBudget ? $budgets->limits($budget) : new Collection, canManage: false)->toArray(),
                 'can_manage',
             ),
             'note' => 'Costs are in cents of the currency above: total_cost and each cost by date, model and provider cover successful calls only.',

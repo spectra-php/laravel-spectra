@@ -20,7 +20,7 @@ use Spectra\Support\Value;
  * review` with `scores` by name and an optional `comment`), or skip it
  * (`action: skip`). Needs the annotateSpectra gate.
  */
-#[Authorize('annotateSpectra')]
+#[Authorize(ability: 'annotateSpectra')]
 class ReviewAnnotationItemController extends BaseApiController
 {
     /**
@@ -44,8 +44,8 @@ class ReviewAnnotationItemController extends BaseApiController
             $finished = $input['action'] === 'skip'
                 ? $queues->skip($item, $reviewer)
                 : $queues->review($item, Value::map($input['scores'] ?? []), Value::stringOrNull($input['comment'] ?? null), $reviewer);
-        } catch (InvalidArgumentException $e) {
-            throw ValidationException::withMessages(['scores' => $e->getMessage()]);
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            throw ValidationException::withMessages(['scores' => $invalidArgumentException->getMessage()]);
         }
 
         // Another reviewer finished it between the check above and now.

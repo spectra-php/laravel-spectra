@@ -120,7 +120,7 @@ class VideoHandler implements ExtractsModelFromResponse, Handler, HasMedia, Skip
             $response = Http::withoutAITracking()->timeout(self::MEDIA_DOWNLOAD_TIMEOUT_SECONDS)->get($url);
 
             return $response->successful()
-                ? app(MediaPersister::class)->store($requestId, 0, $response->body(), 'mp4')
+                ? resolve(MediaPersister::class)->store($requestId, 0, $response->body(), 'mp4')
                 : null;
         });
 

@@ -12,7 +12,7 @@ use Spectra\Models\SpectraRequest;
  * tracked through the HTTP client, with their tokens and no cost, since local
  * models are free.
  */
-it('records a tracked ollama chat response with its tokens at zero cost', function () {
+it('records a tracked ollama chat response with its tokens at zero cost', function (): void {
     $response = $this->loadMockResponse('ollama/chat.json');
 
     Spectra::track('ollama', 'llama3.2', fn () => $response);
@@ -28,7 +28,7 @@ it('records a tracked ollama chat response with its tokens at zero cost', functi
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-12);
 });
 
-it('records an ollama embed request through the HTTP client with its prompt tokens at zero cost', function () {
+it('records an ollama embed request through the HTTP client with its prompt tokens at zero cost', function (): void {
     Http::fake(['localhost:11434/api/embed' => Http::response($this->loadMockResponse('ollama/embed.json'))]);
 
     Http::post('http://localhost:11434/api/embed', ['model' => 'nomic-embed-text', 'input' => 'Why is the sky blue?']);
@@ -43,7 +43,7 @@ it('records an ollama embed request through the HTTP client with its prompt toke
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-12);
 });
 
-it('records a legacy ollama embeddings request through the HTTP client at zero cost', function () {
+it('records a legacy ollama embeddings request through the HTTP client at zero cost', function (): void {
     Http::fake(['localhost:11434/api/embeddings' => Http::response($this->loadMockResponse('ollama/embeddings.json'))]);
 
     Http::post('http://localhost:11434/api/embeddings', ['model' => 'nomic-embed-text', 'prompt' => 'Why is the sky blue?']);

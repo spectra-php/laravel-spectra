@@ -7,9 +7,12 @@ namespace Spectra\Models;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spectra\Database\Factories\SpectraRequestPayloadFactory;
 use Spectra\Support\Value;
 
 /**
@@ -26,8 +29,12 @@ use Spectra\Support\Value;
 #[Unguarded]
 #[WithoutIncrementing]
 #[WithoutTimestamps]
+#[UseFactory(factoryClass: SpectraRequestPayloadFactory::class)]
 class SpectraRequestPayload extends Model
 {
+    /** @use HasFactory<SpectraRequestPayloadFactory> */
+    use HasFactory;
+
     /**
      * Get the attributes that should be cast.
      */

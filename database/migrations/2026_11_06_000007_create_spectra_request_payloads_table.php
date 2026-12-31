@@ -31,7 +31,7 @@ return new class extends Migration
             return;
         }
 
-        $schema->create('spectra_request_payloads', function (Blueprint $table) {
+        $schema->create('spectra_request_payloads', function (Blueprint $table): void {
             $table->uuid('request_id')->primary();
             $table->longText('request')->nullable();
             $table->longText('response')->nullable();

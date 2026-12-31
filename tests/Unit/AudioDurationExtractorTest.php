@@ -9,7 +9,7 @@ use Spectra\Support\AudioDurationExtractor;
  * dependency, so always installed here) and returns null for data it can't
  * measure.
  */
-it('extracts the duration of a one-second wav', function () {
+it('extracts the duration of a one-second wav', function (): void {
     $result = (new AudioDurationExtractor)->extract($this->generateSilentWav());
 
     expect($result)->not->toBeNull()
@@ -17,7 +17,7 @@ it('extracts the duration of a one-second wav', function () {
         ->and($result)->toBeLessThan(1.1);
 });
 
-it('returns null for empty audio data', function () {
+it('returns null for empty audio data', function (): void {
     $result = (new AudioDurationExtractor)->extract('');
 
     expect($result)->toBeNull();

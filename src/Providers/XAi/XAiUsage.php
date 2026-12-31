@@ -27,7 +27,7 @@ final class XAiUsage
      * attached to the message); `file_search_calls` counts collections search.
      * X Search is billed per fetched post and profile, not per call.
      */
-    protected const array TOOL_KEYS = [
+    private const array TOOL_KEYS = [
         'web_search_calls' => 'web_search_call',
         'x_search_calls' => 'x_search_call',
         'x_posts_fetched' => 'x_search_post',

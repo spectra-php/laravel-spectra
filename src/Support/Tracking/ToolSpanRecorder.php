@@ -80,7 +80,7 @@ class ToolSpanRecorder
      */
     public function callFinished(RequestContext $context): void
     {
-        if (! config('spectra.tracking.tool_spans', false) || blank($context->traceId)) {
+        if (! config('spectra.tracking.tool_spans', default: false) || blank($context->traceId)) {
             return;
         }
 
@@ -105,7 +105,7 @@ class ToolSpanRecorder
     public function toolWrapped(string $traceId, string $name, ?string $id): void
     {
         // Only read when the calls record their tools themselves.
-        if (! config('spectra.tracking.tool_spans', false)) {
+        if (! config('spectra.tracking.tool_spans', default: false)) {
             return;
         }
 
@@ -133,7 +133,7 @@ class ToolSpanRecorder
             $attributes['gen_ai.tool.call.id'] = $id;
         }
 
-        if (! config('spectra.storage.store_prompts', true) || ! $this->sampler->keeps($traceId, $failed)) {
+        if (! config('spectra.storage.store_prompts', default: true) || ! $this->sampler->keeps($traceId, $failed)) {
             return $attributes;
         }
 
@@ -197,7 +197,7 @@ class ToolSpanRecorder
         }
 
         $wrapped = $this->wrapped[$traceId] ?? [];
-        $position = array_search($name, $wrapped, true);
+        $position = array_search($name, $wrapped, strict: true);
 
         if ($position === false) {
             return false;

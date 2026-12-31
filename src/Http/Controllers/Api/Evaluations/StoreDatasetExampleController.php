@@ -16,7 +16,7 @@ use Spectra\Models\SpectraDataset;
  * with its `input` and an optional `expected`, each any JSON value. Needs the
  * annotateSpectra gate.
  */
-#[Authorize('annotateSpectra')]
+#[Authorize(ability: 'annotateSpectra')]
 class StoreDatasetExampleController extends BaseApiController
 {
     /**

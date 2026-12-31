@@ -7,16 +7,21 @@ namespace Spectra\Models;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\HasBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
 use RuntimeException;
+use Spectra\Database\Factories\SpectraDailyStatFactory;
 use Spectra\Support\Query\DailyStatUpsert;
+use Spectra\Support\Query\ProviderModelBuilder;
 use Spectra\Support\Query\RollupSchema;
 use Spectra\Support\Value;
 
@@ -73,9 +78,19 @@ use Spectra\Support\Value;
  * @property-read mixed $total_completion_tokens
  */
 #[Guarded(['id'])]
+#[UseFactory(factoryClass: SpectraDailyStatFactory::class)]
 class SpectraDailyStat extends Model
 {
+    /** @use HasBuilder<ProviderModelBuilder<static>> */
+    use HasBuilder;
+
+    /** @use HasFactory<SpectraDailyStatFactory> */
+    use HasFactory;
+
     use HasUuids;
+
+    /** The query builder with the provider() and model() filters; a property, because a subclass doesn't inherit #[UseEloquentBuilder] on Laravel 13.5. */
+    protected static string $builder = ProviderModelBuilder::class;
 
     /**
      * Get the attributes that should be cast.
@@ -172,34 +187,6 @@ class SpectraDailyStat extends Model
         return $query
             ->whereDate('date', '>=', Date::parse($start)->format('Y-m-d'))
             ->whereDate('date', '<=', Date::parse($end)->format('Y-m-d'));
-    }
-
-    /**
-     * Scope the query to one provider's stats.
-     *
-     * Kept as a scopeX() method: a #[Scope] method named after a column
-     * (`provider`) would be read as a relation when that column isn't loaded.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeProvider(Builder $query, string $provider): Builder
-    {
-        return $query->where('provider', $provider);
-    }
-
-    /**
-     * Scope the query to one model's stats.
-     *
-     * Kept as a scopeX() method: a #[Scope] method named after a column
-     * (`model`) would be read as a relation when that column isn't loaded.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeModel(Builder $query, string $model): Builder
-    {
-        return $query->where('model', $model);
     }
 
     /**
@@ -319,8 +306,8 @@ class SpectraDailyStat extends Model
         // Rounded to the column's precision first: a retried or repeated write
         // has nothing to add, and float noise must not lock the row for that.
         $increments = Arr::where(
-            Arr::map($increments, fn (int|float $value) => is_float($value) ? round($value, 6) : $value),
-            fn (int|float $value) => $value != 0,
+            Arr::map($increments, fn (int|float $value): float|int => is_float($value) ? round($value, 6) : $value),
+            fn (int|float $value): bool => $value != 0,
         );
 
         if ($increments === [] && $latencyMs === null) {
@@ -330,8 +317,8 @@ class SpectraDailyStat extends Model
         $trackableIdString = $trackableId !== null ? (string) $trackableId : null;
         $latencyMs = $latencyMs !== null ? max(0, $latencyMs) : null;
 
-        $hasKey = app(RollupSchema::class)->hasStatKey();
-        $upsert = app(DailyStatUpsert::class);
+        $hasKey = resolve(RollupSchema::class)->hasStatKey();
+        $upsert = resolve(DailyStatUpsert::class);
 
         if (! $hasKey) {
             unset($increments['latency_samples']);
@@ -423,7 +410,7 @@ class SpectraDailyStat extends Model
         }
 
         // A tracked call has a row of its own and is in the global row: read one or the other.
-        $trackable ? $query->forTrackable($trackable) : $query->global();
+        $trackable instanceof Model ? $query->forTrackable($trackable) : $query->global();
 
         if ($modelType !== null) {
             $query->modelType($modelType);
@@ -510,9 +497,9 @@ class SpectraDailyStat extends Model
         }
 
         // A tracked call has a row of its own and is in the global row: read one or the other.
-        $trackable ? $query->forTrackable($trackable) : $query->global();
+        $trackable instanceof Model ? $query->forTrackable($trackable) : $query->global();
 
-        return $query->get()->map(fn (self $row) => [
+        return $query->get()->map(fn (self $row): array => [
             'date' => $row->date->format('Y-m-d'),
             'requests' => Value::int($row->requests),
             'successful' => Value::int($row->successful),
@@ -543,9 +530,9 @@ class SpectraDailyStat extends Model
             ->orderByDesc('requests');
 
         // A tracked call has a row of its own and is in the global row: read one or the other.
-        $trackable ? $query->forTrackable($trackable) : $query->global();
+        $trackable instanceof Model ? $query->forTrackable($trackable) : $query->global();
 
-        return $query->get()->map(fn (self $row) => [
+        return $query->get()->map(fn (self $row): array => [
             'provider' => $row->provider,
             'requests' => Value::int($row->requests),
             'tokens' => Value::int($row->tokens),
@@ -579,9 +566,9 @@ class SpectraDailyStat extends Model
         }
 
         // A tracked call has a row of its own and is in the global row: read one or the other.
-        $trackable ? $query->forTrackable($trackable) : $query->global();
+        $trackable instanceof Model ? $query->forTrackable($trackable) : $query->global();
 
-        return $query->get()->map(fn (self $row) => [
+        return $query->get()->map(fn (self $row): array => [
             'provider' => $row->provider,
             'model' => $row->model,
             'requests' => Value::int($row->requests),

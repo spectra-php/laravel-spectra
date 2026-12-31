@@ -36,7 +36,7 @@ readonly class CostByUser extends DataTransferObject
      */
     public static function fromCollection(Collection $items, array $metadata = []): Collection
     {
-        return $items->map(function (SpectraRequest $item) use ($metadata) {
+        return $items->map(function (SpectraRequest $item) use ($metadata): CostByUser {
             $trackableMetadata = $metadata["{$item->trackable_type}:{$item->trackable_id}"] ?? [];
 
             return new self(

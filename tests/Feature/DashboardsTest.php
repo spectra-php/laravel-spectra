@@ -11,6 +11,7 @@ use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\Unguarded;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\QueryExecuted;
@@ -39,16 +40,18 @@ use Workbench\App\Models\User;
 #[Table(name: 'users')]
 class DashboardTeam extends Model
 {
+    use HasFactory;
+
     public function getMorphClass(): string
     {
         return 'team';
     }
 }
 
-beforeEach(function () {
-    config()->set('spectra.dashboards.enabled', true);
+beforeEach(function (): void {
+    config()->set('spectra.dashboards.enabled', value: true);
 
-    Route::get('/login', fn () => 'login')->name('login');
+    Route::get('/login', fn (): string => 'login')->name('login');
 });
 
 function dashboardViewer(string $name = 'Viewer'): User
@@ -94,8 +97,8 @@ function dashboardWidgetData(TestResponse $response, string $type): mixed
     return collect($response->json('widgets'))->firstWhere('type', $type)['data'] ?? null;
 }
 
-describe('who gets in', function () {
-    it('shows the trackable its own dashboard', function () {
+describe('who gets in', function (): void {
+    it('shows the trackable its own dashboard', function (): void {
         $user = dashboardViewer();
         dashboardCall($user);
 
@@ -103,10 +106,11 @@ describe('who gets in', function () {
         $response = dashboardData(dashboardFor($user));
 
         $response->assertOk();
+
         expect(dashboardWidgetData($response, 'stats')['total_requests'])->toBe(1);
     });
 
-    it('shows the trackable its dashboard on the domain Spectra\'s own dashboard is served on', function () {
+    it("shows the trackable its dashboard on the domain Spectra's own dashboard is served on", function (): void {
         // Laravel 13 tries a route with a domain first, so the admin page's catch-all must leave these paths alone.
         config()->set('spectra.dashboard.domain', 'spectra.example.test');
         app()->register(SpectraServiceProvider::class, force: true);
@@ -120,7 +124,7 @@ describe('who gets in', function () {
         expect(dashboardWidgetData($this->getJson("http://spectra.example.test/spectra/dashboards/{$dashboard->id}/data"), 'stats')['total_requests'])->toBe(1);
     });
 
-    it('refuses a logged-in user the dashboard is not for', function () {
+    it('refuses a logged-in user the dashboard is not for', function (): void {
         $owner = dashboardViewer();
         $other = dashboardViewer();
 
@@ -129,23 +133,23 @@ describe('who gets in', function () {
         dashboardData(dashboardFor($owner))->assertForbidden();
     });
 
-    it('sends a guest to the login page', function () {
+    it('sends a guest to the login page', function (): void {
         $dashboard = dashboardFor(dashboardViewer());
 
         $this->get("/spectra/dashboards/{$dashboard->id}")->assertRedirect('/login');
     });
 
-    it('answers a guest\'s data request with a 401', function () {
+    it("answers a guest's data request with a 401", function (): void {
         dashboardData(dashboardFor(dashboardViewer()))->assertUnauthorized();
     });
 
-    it('still refuses a guest when the app removes auth from the middleware', function () {
+    it('still refuses a guest when the app removes auth from the middleware', function (): void {
         $this->withoutMiddleware(Authenticate::class);
 
         dashboardData(dashboardFor(dashboardViewer()))->assertForbidden();
     });
 
-    it('does not open the dashboard API to a viewer', function () {
+    it('does not open the dashboard API to a viewer', function (): void {
         $user = dashboardViewer();
         dashboardFor($user);
 
@@ -155,8 +159,8 @@ describe('who gets in', function () {
         $this->getJson('/spectra/api/requests')->assertForbidden();
     });
 
-    it('answers 404 when shared dashboards are off', function () {
-        config()->set('spectra.dashboards.enabled', false);
+    it('answers 404 when shared dashboards are off', function (): void {
+        config()->set('spectra.dashboards.enabled', value: false);
         $user = dashboardViewer();
 
         $this->actingAs($user);
@@ -164,7 +168,7 @@ describe('who gets in', function () {
         dashboardData(dashboardFor($user))->assertNotFound();
     });
 
-    it('answers 404 for a paused dashboard', function () {
+    it('answers 404 for a paused dashboard', function (): void {
         $user = dashboardViewer();
 
         $this->actingAs($user);
@@ -172,13 +176,13 @@ describe('who gets in', function () {
         dashboardData(dashboardFor($user, ['is_active' => false]))->assertNotFound();
     });
 
-    it('leaves an id that is not a uuid to the dashboard, which refuses a viewer', function () {
+    it('leaves an id that is not a uuid to the dashboard, which refuses a viewer', function (): void {
         $this->actingAs(dashboardViewer());
 
         $this->getJson('/spectra/dashboards/not-a-uuid/data')->assertForbidden();
     });
 
-    it('opens the page for the trackable, with none of the admin bundle or its version', function () {
+    it('opens the page for the trackable, with none of the admin bundle or its version', function (): void {
         $user = dashboardViewer();
         $dashboard = dashboardFor($user, ['name' => 'Acme usage']);
 
@@ -191,7 +195,7 @@ describe('who gets in', function () {
             ->csrfToken->toBeNull();
     });
 
-    it('refuses the page to a logged-in user it is not for', function () {
+    it('refuses the page to a logged-in user it is not for', function (): void {
         $dashboard = dashboardFor(dashboardViewer());
 
         $this->actingAs(dashboardViewer());
@@ -200,8 +204,8 @@ describe('who gets in', function () {
     });
 });
 
-describe('whose data', function () {
-    it('ignores a type and id in the query string', function () {
+describe('whose data', function (): void {
+    it('ignores a type and id in the query string', function (): void {
         $viewer = dashboardViewer();
         $victim = dashboardViewer();
         dashboardCall($victim);
@@ -212,7 +216,7 @@ describe('whose data', function () {
         expect(dashboardWidgetData($response, 'stats')['total_requests'])->toBe(0);
     });
 
-    it('does not mix a user and a team with the same id', function () {
+    it('does not mix a user and a team with the same id', function (): void {
         $user = dashboardViewer();
         dashboardCall($user);
         dashboardCall($user, ['trackable_type' => 'team']);
@@ -223,7 +227,7 @@ describe('whose data', function () {
         expect(dashboardWidgetData($response, 'stats')['total_requests'])->toBe(1);
     });
 
-    it('refuses a user on a dashboard for another type with the same id', function () {
+    it('refuses a user on a dashboard for another type with the same id', function (): void {
         $user = dashboardViewer();
         $team = (new DashboardTeam)->forceFill(['id' => $user->id]);
 
@@ -232,7 +236,7 @@ describe('whose data', function () {
         dashboardData(dashboardFor($team))->assertForbidden();
     });
 
-    it('matches a viewer through a morph map', function () {
+    it('matches a viewer through a morph map', function (): void {
         Relation::morphMap(['member' => User::class]);
         $user = dashboardViewer();
         dashboardCall($user);
@@ -242,14 +246,14 @@ describe('whose data', function () {
 
         expect(dashboardWidgetData($response, 'stats')['total_requests'])->toBe(1);
 
-    })->after(fn () => Relation::$morphMap = []);
+    })->after(fn (): array => Relation::$morphMap = []);
 
-    it('lets an app resolve a team for its members', function () {
+    it('lets an app resolve a team for its members', function (): void {
         $user = dashboardViewer();
         $team = (new DashboardTeam)->forceFill(['id' => 900, 'name' => 'Acme']);
         dashboardCall($team);
 
-        $this->app->bind(DashboardTrackableResolver::class, fn () => new readonly class($team) implements DashboardTrackableResolver
+        $this->app->bind(DashboardTrackableResolver::class, fn (): DashboardTrackableResolver => new readonly class($team) implements DashboardTrackableResolver
         {
             public function __construct(private Model $team) {}
 
@@ -266,12 +270,12 @@ describe('whose data', function () {
             ->and($response->json('trackable_name'))->toBe('Acme');
     });
 
-    it('refuses a resolver that answers with a trackable the dashboard is not for', function () {
+    it('refuses a resolver that answers with a trackable the dashboard is not for', function (): void {
         $user = dashboardViewer();
         $intended = (new DashboardTeam)->forceFill(['id' => 900]);
         $wrong = (new DashboardTeam)->forceFill(['id' => 901]);
 
-        $this->app->bind(DashboardTrackableResolver::class, fn () => new readonly class($wrong) implements DashboardTrackableResolver
+        $this->app->bind(DashboardTrackableResolver::class, fn (): DashboardTrackableResolver => new readonly class($wrong) implements DashboardTrackableResolver
         {
             public function __construct(private Model $wrong) {}
 
@@ -287,15 +291,15 @@ describe('whose data', function () {
     });
 });
 
-describe('what a response may contain', function () {
+describe('what a response may contain', function (): void {
     function everyWidget(): array
     {
         return collect(['stats', 'cost_trend', 'requests_trend', 'usage_by_model', 'usage_by_provider', 'recent_requests', 'budget', 'performance', 'scores'])
-            ->map(fn (string $type) => ['type' => $type, 'size' => 'full'])
+            ->map(fn (string $type): array => ['type' => $type, 'size' => 'full'])
             ->all();
     }
 
-    it('never sends a call\'s prompt, response, metadata or ids', function () {
+    it("never sends a call's prompt, response, metadata or ids", function (): void {
         $user = dashboardViewer();
         $call = dashboardCall($user, [
             'request' => ['messages' => [['role' => 'system', 'content' => 'TOP-SECRET-PROMPT']]],
@@ -311,7 +315,7 @@ describe('what a response may contain', function () {
             ->and($body)->not->toContain($call->id);
     });
 
-    it('sends no cost value when the dashboard hides costs', function () {
+    it('sends no cost value when the dashboard hides costs', function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['total_cost_in_cents' => 987.65]);
         SpectraBudget::query()->create([
@@ -333,7 +337,7 @@ describe('what a response may contain', function () {
             ->and(collect(dashboardWidgetData($response, 'budget'))->pluck('metric')->all())->toBe(['tokens']);
     });
 
-    it('sends costs when the dashboard shows them', function () {
+    it('sends costs when the dashboard shows them', function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['total_cost_in_cents' => 987.65]);
 
@@ -344,7 +348,7 @@ describe('what a response may contain', function () {
             ->and(dashboardWidgetData($response, 'cost_trend')[0]['cost'])->toEqualWithDelta(987.65, 0.001);
     });
 
-    it('sends the requests per day for the requests card', function () {
+    it('sends the requests per day for the requests card', function (): void {
         // Mid-year, so both days fall inside "this year" on every day the suite runs.
         $this->travelTo('2026-06-15 12:00:00');
         $user = dashboardViewer();
@@ -358,7 +362,7 @@ describe('what a response may contain', function () {
         expect(dashboardWidgetData($response, 'stats')['request_trend'])->toBe([2, 1]);
     });
 
-    it('shows performance from the trackable\'s own calls only', function () {
+    it("shows performance from the trackable's own calls only", function (): void {
         $user = dashboardViewer();
         $other = dashboardViewer();
         dashboardCall($user, ['latency_ms' => 100]);
@@ -377,7 +381,7 @@ describe('what a response may contain', function () {
             ->and($rows[0]['latency_p99'])->toBe(100);
     });
 
-    it('shows scores on the trackable\'s own calls, traces and conversations only', function () {
+    it("shows scores on the trackable's own calls, traces and conversations only", function (): void {
         $user = dashboardViewer();
         $other = dashboardViewer();
         $call = dashboardCall($user, ['trace_id' => 'trace-mine', 'conversation_id' => 'chat-mine']);
@@ -397,7 +401,7 @@ describe('what a response may contain', function () {
             ->and($response->getContent())->not->toContain('TOP-SECRET');
     });
 
-    it('leaves out the score of a trace or conversation someone else is part of', function () {
+    it('leaves out the score of a trace or conversation someone else is part of', function (): void {
         $user = dashboardViewer();
         $other = dashboardViewer();
         foreach ([$user, $other] as $person) {
@@ -412,7 +416,7 @@ describe('what a response may contain', function () {
         expect(dashboardWidgetData($response, 'scores'))->toBe([]);
     });
 
-    it('breaks the trackable\'s requests down by provider and by model type', function () {
+    it("breaks the trackable's requests down by provider and by model type", function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['model_type' => 'text']);
         dashboardCall($user, ['model_type' => 'text']);
@@ -427,7 +431,7 @@ describe('what a response may contain', function () {
             ->and(collect($breakdown['model_types'])->pluck('count', 'model_type')->all())->toEqual(['image' => 1, 'text' => 2]);
     });
 
-    it('lists only the latest ten calls, as the Overview does', function () {
+    it('lists only the latest ten calls, as the Overview does', function (): void {
         $user = dashboardViewer();
         foreach (range(1, 12) as $index) {
             dashboardCall($user);
@@ -439,7 +443,7 @@ describe('what a response may contain', function () {
         expect(dashboardWidgetData($response, 'recent_requests'))->toHaveCount(10);
     });
 
-    it('lists only the five most used models, as the Overview does', function () {
+    it('lists only the five most used models, as the Overview does', function (): void {
         $user = dashboardViewer();
         foreach (range(1, 12) as $index) {
             dashboardCall($user, ['model' => 'model-'.($index % 7)]);
@@ -451,7 +455,7 @@ describe('what a response may contain', function () {
         expect(dashboardWidgetData($response, 'usage_by_model'))->toHaveCount(5);
     });
 
-    it('queries only the widgets on the dashboard, in the saved order', function () {
+    it('queries only the widgets on the dashboard, in the saved order', function (): void {
         $user = dashboardViewer();
         dashboardCall($user);
 
@@ -465,7 +469,7 @@ describe('what a response may contain', function () {
             ->and($response->json('widgets.0.size'))->toBe('half');
     });
 
-    it('keeps the headline cards full width, whatever was saved', function () {
+    it('keeps the headline cards full width, whatever was saved', function (): void {
         $user = dashboardViewer();
 
         $this->actingAs($user);
@@ -475,17 +479,18 @@ describe('what a response may contain', function () {
             ->and($response->json('widgets.1.size'))->toBe('half');
     });
 
-    it('skips a widget type it does not know', function () {
+    it('skips a widget type it does not know', function (): void {
         $user = dashboardViewer();
 
         $this->actingAs($user);
         $response = dashboardData(dashboardFor($user, ['widgets' => [['type' => 'removed_widget', 'size' => 'full']]]));
 
         $response->assertOk();
+
         expect($response->json('widgets'))->toBe([]);
     });
 
-    it('marks a 2xx call with an error as failed in the recent requests', function () {
+    it('marks a 2xx call with an error as failed in the recent requests', function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['status_code' => 200, 'error_type' => 'stream_interrupted']);
 
@@ -496,8 +501,8 @@ describe('what a response may contain', function () {
     });
 });
 
-describe('the period', function () {
-    it('starts on the dashboard\'s default period', function () {
+describe('the period', function (): void {
+    it("starts on the dashboard's default period", function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['created_at' => now()->subDays(40)]);
         $dashboard = dashboardFor($user, ['default_period' => 'today']);
@@ -509,7 +514,7 @@ describe('the period', function () {
             ->and(dashboardWidgetData($default, 'stats')['total_requests'])->toBe(0);
     });
 
-    it('switches to the preset in the query string', function () {
+    it('switches to the preset in the query string', function (): void {
         $user = dashboardViewer();
         $dashboard = dashboardFor($user, ['default_period' => 'today']);
 
@@ -519,7 +524,7 @@ describe('the period', function () {
         expect($year->json('period'))->toBe('year');
     });
 
-    it('rejects all time', function () {
+    it('rejects all time', function (): void {
         $user = dashboardViewer();
 
         $this->actingAs($user);
@@ -527,7 +532,7 @@ describe('the period', function () {
         dashboardData(dashboardFor($user), '?period=all')->assertUnprocessable();
     });
 
-    it('ignores custom dates', function () {
+    it('ignores custom dates', function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['created_at' => now()->subYears(3)]);
 
@@ -538,7 +543,7 @@ describe('the period', function () {
     });
 });
 
-describe('designing them', function () {
+describe('designing them', function (): void {
     function dashboardInput(array $input = []): array
     {
         return [
@@ -552,23 +557,23 @@ describe('designing them', function () {
         ];
     }
 
-    beforeEach(function () {
-        Gate::define('viewSpectra', fn ($user = null) => true);
-        Gate::define('manageSpectra', fn ($user = null) => true);
+    beforeEach(function (): void {
+        Gate::define('viewSpectra', fn ($user = null): true => true);
+        Gate::define('manageSpectra', fn ($user = null): true => true);
     });
 
-    it('saves a dashboard under the id it answers with', function () {
+    it('saves a dashboard under the id it answers with', function (): void {
         $id = $this->postJson('/spectra/api/dashboards', dashboardInput())->assertCreated()->json('id');
 
         expect(SpectraDashboard::query()->sole()->id)->toBe($id);
     });
 
-    it('names the trackables of a long list in one query', function () {
+    it('names the trackables of a long list in one query', function (): void {
         foreach (['Ada', 'Grace', 'Edsger'] as $name) {
             dashboardFor(dashboardViewer($name));
         }
         $userQueries = 0;
-        DB::listen(function (QueryExecuted $query) use (&$userQueries) {
+        DB::listen(function (QueryExecuted $query) use (&$userQueries): void {
             $userQueries += Str::isMatch('/from ["`]users/', $query->sql) ? 1 : 0;
         });
 
@@ -578,7 +583,7 @@ describe('designing them', function () {
             ->and($userQueries)->toBe(1);
     });
 
-    it('lists a dashboard with its URL', function () {
+    it('lists a dashboard with its URL', function (): void {
         $dashboard = dashboardFor(dashboardViewer());
 
         $listed = $this->getJson('/spectra/api/dashboards')->assertOk();
@@ -587,7 +592,7 @@ describe('designing them', function () {
             ->and($listed->json('dashboards.0.url'))->toEndWith("/spectra/dashboards/{$dashboard->id}");
     });
 
-    it('renames a dashboard', function () {
+    it('renames a dashboard', function (): void {
         $dashboard = dashboardFor(dashboardViewer());
 
         $this->putJson("/spectra/api/dashboards/{$dashboard->id}", dashboardInput(['name' => 'Renamed']))->assertOk();
@@ -595,7 +600,7 @@ describe('designing them', function () {
         expect($dashboard->refresh()->name)->toBe('Renamed');
     });
 
-    it('deletes a dashboard', function () {
+    it('deletes a dashboard', function (): void {
         $dashboard = dashboardFor(dashboardViewer());
 
         $this->deleteJson("/spectra/api/dashboards/{$dashboard->id}")->assertOk();
@@ -603,8 +608,8 @@ describe('designing them', function () {
         expect(SpectraDashboard::query()->count())->toBe(0);
     });
 
-    it('refuses someone with only viewSpectra', function () {
-        Gate::define('manageSpectra', fn ($user = null) => false);
+    it('refuses someone with only viewSpectra', function (): void {
+        Gate::define('manageSpectra', fn ($user = null): false => false);
         $dashboard = dashboardFor(dashboardViewer());
 
         $listed = $this->getJson('/spectra/api/dashboards')->assertOk();
@@ -616,7 +621,7 @@ describe('designing them', function () {
         $this->getJson("/spectra/api/dashboards/{$dashboard->id}/preview")->assertForbidden();
     });
 
-    it('says when the migration has not run, instead of failing', function () {
+    it('says when the migration has not run, instead of failing', function (): void {
         Schema::drop('spectra_dashboards');
 
         $listed = $this->getJson('/spectra/api/dashboards')->assertOk();
@@ -624,19 +629,19 @@ describe('designing them', function () {
         expect($listed->json('migrated'))->toBeFalse()->and($listed->json('dashboards'))->toBe([]);
     });
 
-    it('refuses writes when shared dashboards are off', function () {
-        config()->set('spectra.dashboards.enabled', false);
+    it('refuses writes when shared dashboards are off', function (): void {
+        config()->set('spectra.dashboards.enabled', value: false);
 
         $this->postJson('/spectra/api/dashboards', dashboardInput())->assertForbidden();
     });
 
-    it('rejects a type that is not an Eloquent model', function () {
+    it('rejects a type that is not an Eloquent model', function (): void {
         $this->postJson('/spectra/api/dashboards', dashboardInput(['trackable_type' => 'stdClass']))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('trackable_type');
     });
 
-    it('saves a class name as the morph alias, so its trackable can open the page', function () {
+    it('saves a class name as the morph alias, so its trackable can open the page', function (): void {
         Relation::morphMap(['member' => User::class]);
         $user = dashboardViewer();
 
@@ -646,24 +651,24 @@ describe('designing them', function () {
 
         expect(SpectraDashboard::query()->findOrFail($id)->trackable_type)->toBe('member');
         $this->actingAs($user)->get("/spectra/dashboards/{$id}")->assertOk();
-    })->after(fn () => Relation::$morphMap = []);
+    })->after(fn (): array => Relation::$morphMap = []);
 
-    it('repairs a class name saved earlier when the dashboard is changed', function () {
+    it('repairs a class name saved earlier when the dashboard is changed', function (): void {
         Relation::morphMap(['member' => User::class]);
         $dashboard = dashboardFor(dashboardViewer(), ['trackable_type' => User::class]);
 
         $this->putJson("/spectra/api/dashboards/{$dashboard->id}", dashboardInput(['trackable_type' => User::class]))->assertOk();
 
         expect($dashboard->refresh()->trackable_type)->toBe('member');
-    })->after(fn () => Relation::$morphMap = []);
+    })->after(fn (): array => Relation::$morphMap = []);
 
-    it('rejects an id with no trackable behind it', function () {
+    it('rejects an id with no trackable behind it', function (): void {
         $this->postJson('/spectra/api/dashboards', dashboardInput(['trackable_id' => '99999']))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('trackable_id');
     });
 
-    it('rejects an unknown widget, a repeated widget and an unknown size', function (array $widgets) {
+    it('rejects an unknown widget, a repeated widget and an unknown size', function (array $widgets): void {
         $this->postJson('/spectra/api/dashboards', dashboardInput(['widgets' => $widgets]))->assertUnprocessable();
     })->with([
         'unknown widget' => [[['type' => 'raw_prompts', 'size' => 'full']]],
@@ -671,7 +676,7 @@ describe('designing them', function () {
         'unknown size' => [[['type' => 'stats', 'size' => 'huge']]],
     ]);
 
-    it('previews what the dashboard\'s trackable would see', function () {
+    it("previews what the dashboard's trackable would see", function (): void {
         $user = dashboardViewer();
         dashboardCall($user);
         dashboardCall(dashboardViewer());
@@ -681,15 +686,15 @@ describe('designing them', function () {
         expect(dashboardWidgetData($response, 'stats')['total_requests'])->toBe(1);
     });
 
-    it('requires a trackable id', function () {
+    it('requires a trackable id', function (): void {
         $this->postJson('/spectra/api/dashboards', dashboardInput(['trackable_id' => null]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('trackable_id');
     });
 });
 
-describe('from code', function () {
-    it('creates a dashboard for a model, and gives its URL', function () {
+describe('from code', function (): void {
+    it('creates a dashboard for a model, and gives its URL', function (): void {
         $user = dashboardViewer();
 
         $dashboard = Spectra::dashboard()->create('Usage', $user, widgets: ['stats', ['type' => DashboardWidget::RecentRequests, 'size' => 'half']], sections: ['costs']);
@@ -701,7 +706,7 @@ describe('from code', function () {
             ->and($dashboard->url())->toEndWith("/spectra/dashboards/{$dashboard->id}");
     });
 
-    it('creates a dashboard from a type and an id', function () {
+    it('creates a dashboard from a type and an id', function (): void {
         $user = dashboardViewer();
 
         $dashboard = Spectra::dashboard()->create('Usage', User::class, trackableId: $user->id);
@@ -710,22 +715,22 @@ describe('from code', function () {
             ->and($dashboard->trackable_id)->toBe((string) $user->id);
     });
 
-    it('stores the morph alias when given the class', function () {
+    it('stores the morph alias when given the class', function (): void {
         Relation::morphMap(['member' => User::class]);
 
         $dashboard = Spectra::dashboard()->create('Usage', User::class, trackableId: dashboardViewer()->id);
 
         expect($dashboard->trackable_type)->toBe('member');
-    })->after(fn () => Relation::$morphMap = []);
+    })->after(fn (): array => Relation::$morphMap = []);
 
-    it('starts on the default widgets and hides costs', function () {
+    it('starts on the default widgets and hides costs', function (): void {
         $dashboard = Spectra::dashboard()->create('Usage', dashboardViewer());
 
         expect(collect($dashboard->widgets)->pluck('type')->all())->toBe(['stats', 'requests_trend', 'recent_requests'])
             ->and($dashboard->showsCosts())->toBeFalse();
     });
 
-    it('changes the same dashboard when created again, keeping its URL', function () {
+    it('changes the same dashboard when created again, keeping its URL', function (): void {
         $user = dashboardViewer();
 
         $first = Spectra::dashboard()->create('Usage', $user);
@@ -736,7 +741,7 @@ describe('from code', function () {
             ->and($second->fresh()->default_period)->toBe('week');
     });
 
-    it('keeps dashboards apart by name and by trackable', function () {
+    it('keeps dashboards apart by name and by trackable', function (): void {
         $user = dashboardViewer();
         Spectra::dashboard()->create('Usage', $user);
         Spectra::dashboard()->create('Usage', dashboardViewer());
@@ -745,7 +750,7 @@ describe('from code', function () {
         expect(SpectraDashboard::query()->count())->toBe(3);
     });
 
-    it('rejects wrong arguments', function (Closure $call, string $message) {
+    it('rejects wrong arguments', function (Closure $call, string $message): void {
         expect(fn () => $call(dashboardViewer()))->toThrow(InvalidArgumentException::class, $message);
     })->with([
         'empty name' => [fn (User $user) => Spectra::dashboard()->create(' ', $user), 'needs a name'],
@@ -760,7 +765,7 @@ describe('from code', function () {
         'unknown period' => [fn (User $user) => Spectra::dashboard()->create('Usage', $user, period: 'all'), 'period'],
     ]);
 
-    it('deletes a dashboard by model and by id', function () {
+    it('deletes a dashboard by model and by id', function (): void {
         $first = Spectra::dashboard()->create('First', dashboardViewer());
         $second = Spectra::dashboard()->create('Second', dashboardViewer());
 
@@ -769,11 +774,11 @@ describe('from code', function () {
             ->and(SpectraDashboard::query()->count())->toBe(0);
     });
 
-    it('answers false when there is nothing to delete', function (string $id) {
+    it('answers false when there is nothing to delete', function (string $id): void {
         expect(Spectra::dashboard()->delete($id))->toBeFalse();
     })->with(['unknown uuid' => '01a1b04c-d820-7140-bea1-3e85e8d94cfb', 'not a uuid' => 'not-a-uuid']);
 
-    it('lists every dashboard, newest first', function () {
+    it('lists every dashboard, newest first', function (): void {
         $older = Spectra::dashboard()->create('Older', dashboardViewer());
         $older->forceFill(['created_at' => now()->subDay()])->save();
         Spectra::dashboard()->create('Newer', dashboardViewer());
@@ -781,7 +786,7 @@ describe('from code', function () {
         expect(Spectra::dashboard()->list()->pluck('name')->all())->toBe(['Newer', 'Older']);
     });
 
-    it('lists the dashboards of one trackable', function () {
+    it('lists the dashboards of one trackable', function (): void {
         $user = dashboardViewer();
         Spectra::dashboard()->create('Theirs', $user);
         Spectra::dashboard()->create('Someone else', dashboardViewer());
@@ -792,7 +797,7 @@ describe('from code', function () {
         expect($byModel)->toBe(['Theirs'])->and($byId)->toBe($byModel);
     });
 
-    it('lists every dashboard for a type', function () {
+    it('lists every dashboard for a type', function (): void {
         Spectra::dashboard()->create('First', dashboardViewer());
         Spectra::dashboard()->create('Second', dashboardViewer());
         SpectraDashboard::query()->create(['name' => 'Teams', 'trackable_type' => 'team', 'trackable_id' => '1', 'widgets' => []]);
@@ -800,7 +805,7 @@ describe('from code', function () {
         expect(Spectra::dashboard()->list(User::class))->toHaveCount(2);
     });
 
-    it('keeps dashboards in memory on the fake', function () {
+    it('keeps dashboards in memory on the fake', function (): void {
         $fake = Spectra::fake();
 
         $dashboard = Spectra::dashboard()->create('Usage', dashboardViewer());
@@ -813,14 +818,14 @@ describe('from code', function () {
         $fake->assertDashboardDeleted($dashboard->id);
     });
 
-    it('checks arguments on the fake too', function () {
+    it('checks arguments on the fake too', function (): void {
         Spectra::fake();
 
         expect(fn () => Spectra::dashboard()->create('Usage', dashboardViewer(), widgets: ['raw_prompts']))->toThrow(InvalidArgumentException::class);
     });
 });
 
-describe('the pages in the header', function () {
+describe('the pages in the header', function (): void {
     function dashboardWithSections(Model|string $target, array $attributes = []): SpectraDashboard
     {
         return dashboardFor($target, ['sections' => ['requests', 'traces', 'conversations', 'errors', 'costs'], ...$attributes]);
@@ -831,7 +836,7 @@ describe('the pages in the header', function () {
         return test()->getJson("/spectra/dashboards/{$dashboard->id}/data/{$path}");
     }
 
-    it('answers 404 for a page the admin did not turn on', function (string $path) {
+    it('answers 404 for a page the admin did not turn on', function (string $path): void {
         $user = dashboardViewer();
 
         $this->actingAs($user);
@@ -840,7 +845,7 @@ describe('the pages in the header', function () {
         $this->get('/spectra/dashboards/'.dashboardFor($user, ['name' => 'Page'])->id.'/'.explode('/', $path)[0])->assertNotFound();
     })->with(['requests', 'traces', 'conversations', 'errors', 'costs']);
 
-    it('refuses every page to a logged-in user it is not for', function (string $path) {
+    it('refuses every page to a logged-in user it is not for', function (string $path): void {
         $dashboard = dashboardWithSections(dashboardViewer());
 
         $this->actingAs(dashboardViewer());
@@ -848,11 +853,11 @@ describe('the pages in the header', function () {
         dashboardSection($dashboard, $path)->assertForbidden();
     })->with(['requests', 'traces', 'conversations', 'errors', 'costs', 'traces/some-trace', 'conversations/some-chat', 'requests/01a1b04c-d820-7140-bea1-3e85e8d94cfb']);
 
-    it('answers a guest with a 401 on every page', function (string $path) {
+    it('answers a guest with a 401 on every page', function (string $path): void {
         dashboardSection(dashboardWithSections(dashboardViewer()), $path)->assertUnauthorized();
     })->with(['requests', 'traces', 'conversations', 'errors', 'costs']);
 
-    it('opens a page directly, for a reload', function () {
+    it('opens a page directly, for a reload', function (): void {
         $user = dashboardViewer();
         $dashboard = dashboardWithSections($user);
 
@@ -861,7 +866,7 @@ describe('the pages in the header', function () {
         $this->get("/spectra/dashboards/{$dashboard->id}/traces/some-trace")->assertOk()->assertSee('window.SpectraViewer', false);
     });
 
-    it('lists only the viewer\'s calls, with no id or text when messages are off', function () {
+    it("lists only the viewer's calls, with no id or text when messages are off", function (): void {
         $user = dashboardViewer();
         $mine = dashboardCall($user, ['request' => ['messages' => [['role' => 'user', 'content' => 'TOP-SECRET']]]]);
         dashboardCall(dashboardViewer());
@@ -874,7 +879,7 @@ describe('the pages in the header', function () {
             ->and($response->getContent())->not->toContain('TOP-SECRET')->not->toContain($mine->id);
     });
 
-    it('never opens a call when messages are off', function () {
+    it('never opens a call when messages are off', function (): void {
         $user = dashboardViewer();
         $call = dashboardCall($user);
 
@@ -883,7 +888,7 @@ describe('the pages in the header', function () {
         dashboardSection(dashboardWithSections($user), "requests/{$call->id}")->assertNotFound();
     });
 
-    it('opens the viewer\'s call with only the user\'s message and the reply', function () {
+    it("opens the viewer's call with only the user's message and the reply", function (): void {
         $user = dashboardViewer();
         $call = dashboardCall($user, [
             'request' => ['messages' => [['role' => 'system', 'content' => 'TOP-SECRET-SYSTEM'], ['role' => 'user', 'content' => 'Where is my order?']], 'tools' => [['name' => 'TOP-SECRET-TOOL']]],
@@ -897,7 +902,7 @@ describe('the pages in the header', function () {
             ->and($response->getContent())->not->toContain('TOP-SECRET');
     });
 
-    it('never opens another user\'s call, even with messages on', function () {
+    it("never opens another user's call, even with messages on", function (): void {
         $user = dashboardViewer();
         $theirs = dashboardCall(dashboardViewer());
 
@@ -906,7 +911,7 @@ describe('the pages in the header', function () {
         dashboardSection(dashboardWithSections($user, ['show_messages' => true]), "requests/{$theirs->id}")->assertNotFound();
     });
 
-    it('lists a trace only when every call in it is the viewer\'s', function () {
+    it("lists a trace only when every call in it is the viewer's", function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['trace_id' => 'all-mine']);
         dashboardCall($user, ['trace_id' => 'all-mine']);
@@ -930,7 +935,7 @@ describe('the pages in the header', function () {
         dashboardSection($dashboard, 'traces/does-not-exist')->assertNotFound();
     });
 
-    it('sends a trace without origins, route names, tool arguments or results', function () {
+    it('sends a trace without origins, route names, tool arguments or results', function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['trace_id' => 'mine', 'origin' => 'POST /TOP-SECRET-ROUTE', 'endpoint' => '/TOP-SECRET-ENDPOINT']);
         foreach ([['request', 'POST /TOP-SECRET-ROUTE'], ['tool', 'lookup_order']] as $index => [$kind, $name]) {
@@ -948,7 +953,7 @@ describe('the pages in the header', function () {
             ->and(collect($response->json('spans'))->pluck('name')->all())->toContain('Request', 'lookup_order');
     });
 
-    it('sends no cost in traces or conversations when the dashboard hides costs', function () {
+    it('sends no cost in traces or conversations when the dashboard hides costs', function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['trace_id' => 'mine', 'conversation_id' => 'chat', 'total_cost_in_cents' => 987.65]);
 
@@ -960,7 +965,7 @@ describe('the pages in the header', function () {
         }
     });
 
-    it('lists and opens a conversation only when every call in it is the viewer\'s', function () {
+    it("lists and opens a conversation only when every call in it is the viewer's", function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['conversation_id' => 'chat/with-slash', 'conversation_turn' => 1]);
         dashboardCall($user, ['conversation_id' => 'group-chat']);
@@ -974,10 +979,10 @@ describe('the pages in the header', function () {
         dashboardSection($dashboard, 'conversations/group-chat')->assertNotFound();
     });
 
-    it('adds up a whole conversation and trace, also past the calls it lists', function (string $path, string $column, int $limit) {
+    it('adds up a whole conversation and trace, also past the calls it lists', function (string $path, string $column, int $limit): void {
         $user = dashboardViewer();
         $call = dashboardCall($user, [$column => 'long', 'started_at' => now()->subHour(), 'latency_ms' => 1000]);
-        $rows = Collection::times($limit + 2, fn (int $index) => [
+        $rows = Collection::times($limit + 2, fn (int $index): array => [
             ...$call->getAttributes(),
             'id' => (string) Str::uuid7(),
             'started_at' => now()->subHour()->addSeconds($index),
@@ -996,7 +1001,7 @@ describe('the pages in the header', function () {
         'a trace' => ['traces/long', 'trace_id', 500],
     ]);
 
-    it('gives a trace the same duration in the list and on its page', function () {
+    it('gives a trace the same duration in the list and on its page', function (): void {
         $this->freezeSecond();
         $user = dashboardViewer();
         // The request around the calls started two seconds before the first of them.
@@ -1014,7 +1019,7 @@ describe('the pages in the header', function () {
             ->and(dashboardSection($dashboard, 'traces/mine')->assertOk()->json('duration_ms'))->toBe(5000);
     });
 
-    it('does not take a guardrail\'s prompt for the user\'s message', function () {
+    it("does not take a guardrail's prompt for the user's message", function (): void {
         $user = dashboardViewer();
         $turn = ['conversation_id' => 'chat', 'conversation_turn' => 1, 'model_type' => 'text', 'provider' => 'google'];
         dashboardCall($user, [...$turn, 'started_at' => now()->subSeconds(2), 'request' => [
@@ -1031,7 +1036,7 @@ describe('the pages in the header', function () {
         expect($response->json('turns.0.prompt'))->toBe('Where is my order?');
     });
 
-    it('reads the messages of a conversation in one query, however many calls it has', function () {
+    it('reads the messages of a conversation in one query, however many calls it has', function (): void {
         $user = dashboardViewer();
         foreach (range(1, 4) as $turn) {
             $context = Spectra::startRequest('openai', 'gpt-4o', [
@@ -1044,7 +1049,7 @@ describe('the pages in the header', function () {
         $dashboard = dashboardWithSections($user, ['show_messages' => true]);
         $this->actingAs($user);
         $payloadQueries = 0;
-        DB::listen(function (QueryExecuted $query) use (&$payloadQueries) {
+        DB::listen(function (QueryExecuted $query) use (&$payloadQueries): void {
             $payloadQueries += Str::isMatch('/from ["`]spectra_request_payloads/', $query->sql) ? 1 : 0;
         });
 
@@ -1054,7 +1059,7 @@ describe('the pages in the header', function () {
             ->and($payloadQueries)->toBe(1);
     });
 
-    it('keeps a conversation\'s text back unless messages are on', function () {
+    it("keeps a conversation's text back unless messages are on", function (): void {
         $user = dashboardViewer();
         dashboardCall($user, [
             'conversation_id' => 'chat',
@@ -1075,7 +1080,7 @@ describe('the pages in the header', function () {
             ->and($shown->getContent())->not->toContain('TOP-SECRET');
     });
 
-    it('groups only the viewer\'s failures, with the message only when messages are on', function () {
+    it("groups only the viewer's failures, with the message only when messages are on", function (): void {
         $user = dashboardViewer();
         $failure = ['status_code' => 500, 'error_type' => 'server_error', 'error_message' => 'INTERNAL-DETAIL', 'error_fingerprint' => 'abc'];
         dashboardCall($user, $failure);
@@ -1095,7 +1100,7 @@ describe('the pages in the header', function () {
             ->and($shown->json('groups.0.message'))->toBe('INTERNAL-DETAIL');
     });
 
-    it('adds up only the viewer\'s successful spend', function () {
+    it("adds up only the viewer's successful spend", function (): void {
         $user = dashboardViewer();
         dashboardCall($user, ['total_cost_in_cents' => 10.0]);
         dashboardCall($user, ['total_cost_in_cents' => 99.0, 'status_code' => 500]);
@@ -1110,7 +1115,7 @@ describe('the pages in the header', function () {
             ->and($response->getContent())->not->toContain('theirs-only');
     });
 
-    it('rejects all time on every page with a period', function (string $path) {
+    it('rejects all time on every page with a period', function (string $path): void {
         $user = dashboardViewer();
 
         $this->actingAs($user);
@@ -1118,9 +1123,9 @@ describe('the pages in the header', function () {
         test()->getJson('/spectra/dashboards/'.dashboardWithSections($user)->id."/data/{$path}?period=all")->assertUnprocessable();
     })->with(['requests', 'traces', 'conversations', 'errors', 'costs']);
 
-    it('saves the pages and message setting from the form', function () {
-        Gate::define('viewSpectra', fn ($user = null) => true);
-        Gate::define('manageSpectra', fn ($user = null) => true);
+    it('saves the pages and message setting from the form', function (): void {
+        Gate::define('viewSpectra', fn ($user = null): true => true);
+        Gate::define('manageSpectra', fn ($user = null): true => true);
 
         $id = $this->postJson('/spectra/api/dashboards', dashboardInput(['sections' => ['traces', 'errors'], 'show_messages' => true]))->assertCreated()->json('id');
 
@@ -1128,24 +1133,25 @@ describe('the pages in the header', function () {
             ->and(SpectraDashboard::query()->findOrFail($id)->show_messages)->toBeTrue();
     });
 
-    it('saves the pages and message setting from code', function () {
+    it('saves the pages and message setting from code', function (): void {
         $fromCode = Spectra::dashboard()->create('Code', dashboardViewer(), sections: [DashboardSection::Requests, 'costs'], showMessages: true);
 
         expect($fromCode->enabledSections())->toBe(['requests', 'costs'])
             ->and($fromCode->show_messages)->toBeTrue();
     });
 
-    it('rejects an unknown section', function () {
-        Gate::define('viewSpectra', fn ($user = null) => true);
-        Gate::define('manageSpectra', fn ($user = null) => true);
+    it('rejects an unknown section', function (): void {
+        Gate::define('viewSpectra', fn ($user = null): true => true);
+        Gate::define('manageSpectra', fn ($user = null): true => true);
 
         $fromForm = $this->postJson('/spectra/api/dashboards', dashboardInput(['sections' => ['raw_prompts']]));
 
         $fromForm->assertUnprocessable();
+
         expect(fn () => Spectra::dashboard()->create('Code', dashboardViewer(), sections: ['raw_prompts']))->toThrow(InvalidArgumentException::class, 'Unknown dashboard section');
     });
 
-    it('moves a dashboard that showed costs to the Costs page, and drops one for a whole type', function () {
+    it('moves a dashboard that showed costs to the Costs page, and drops one for a whole type', function (): void {
         $migration = include __DIR__.'/../../database/migrations/2026_11_06_000004_drop_show_costs_and_require_trackable_id_on_spectra_dashboards_table.php';
         $migration->down();
 

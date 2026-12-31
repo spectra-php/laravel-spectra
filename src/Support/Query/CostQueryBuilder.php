@@ -220,7 +220,7 @@ class CostQueryBuilder
             ->groupBy('provider')
             ->orderByDesc('total_cost')
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'provider' => $item->provider,
                 'request_count' => Value::int($item->request_count),
                 'total_cost_in_cents' => Value::float($item->total_cost),
@@ -245,7 +245,7 @@ class CostQueryBuilder
             ->groupBy('provider', 'model')
             ->orderByDesc('total_cost')
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'provider' => $item->provider,
                 'model' => $item->model,
                 'request_count' => Value::int($item->request_count),
@@ -271,7 +271,7 @@ class CostQueryBuilder
             ->groupBy('date')
             ->orderBy('date')
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'date' => $item->date,
                 'request_count' => Value::int($item->request_count),
                 'total_cost_in_cents' => Value::float($item->total_cost),
@@ -298,7 +298,7 @@ class CostQueryBuilder
             ->groupBy('period')
             ->orderBy('period')
             ->get()
-            ->map(function (SpectraRequest $item) {
+            ->map(function (SpectraRequest $item): array {
                 [$year, $month] = explode('-', Value::string($item->period));
 
                 return [
@@ -347,7 +347,7 @@ class CostQueryBuilder
             ->orderByDesc('total_cost')
             ->limit($limit)
             ->get()
-            ->map(fn (SpectraRequest $item) => [
+            ->map(fn (SpectraRequest $item): array => [
                 'trackable_type' => $item->trackable_type,
                 'trackable_id' => $item->trackable_id,
                 'request_count' => Value::int($item->request_count),

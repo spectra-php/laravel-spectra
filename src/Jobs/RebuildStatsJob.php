@@ -17,7 +17,7 @@ use Throwable;
  * the HTTP request, as started from the dashboard. Pruned days keep their
  * stats. Only one is queued at a time.
  */
-#[UniqueFor(3600)]
+#[UniqueFor(uniqueFor: 3600)]
 class RebuildStatsJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;

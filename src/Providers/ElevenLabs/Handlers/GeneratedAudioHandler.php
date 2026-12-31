@@ -95,6 +95,6 @@ abstract class GeneratedAudioHandler implements ExtractsModelFromRequest, Handle
             return [];
         }
 
-        return [app(MediaPersister::class)->store($requestId, 0, $rawBody, 'mp3')];
+        return [resolve(MediaPersister::class)->store($requestId, 0, $rawBody, 'mp3')];
     }
 }

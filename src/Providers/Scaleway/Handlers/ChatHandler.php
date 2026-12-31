@@ -84,7 +84,8 @@ class ChatHandler extends OpenAiCompatibleChatHandler
             $contents = [];
 
             foreach ($response['choices'] as $choice) {
-                $content = Value::stringOrNull(data_get($choice, 'message.content') ?? data_get($choice, 'text'));
+                $content = data_get($choice, 'message.content');
+                $content = Value::stringOrNull($content ?? data_get($choice, 'text'));
 
                 if (filled($content)) {
                     $contents[] = $content;
@@ -126,7 +127,9 @@ class ChatHandler extends OpenAiCompatibleChatHandler
      */
     public function extractFinishReason(array $response): ?string
     {
-        return Value::stringOrNull(data_get($response, 'choices.0.finish_reason') ?? $response['status'] ?? null);
+        $finishReason = data_get($response, 'choices.0.finish_reason');
+
+        return Value::stringOrNull($finishReason ?? $response['status'] ?? null);
     }
 
     /**
@@ -136,7 +139,7 @@ class ChatHandler extends OpenAiCompatibleChatHandler
      */
     public function matchesResponse(array $data): bool
     {
-        return in_array($data['object'] ?? null, ['chat.completion', 'response'], true);
+        return in_array($data['object'] ?? null, ['chat.completion', 'response'], strict: true);
     }
 
     /**

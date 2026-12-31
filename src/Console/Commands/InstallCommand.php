@@ -21,8 +21,8 @@ use function Laravel\Prompts\confirm;
  * today's date, so publishing twice would copy the old ones again.)
  */
 #[AsCommand(name: 'spectra:install')]
-#[Description('Install all of the Spectra resources (safe to run again after upgrading)')]
-#[Signature('spectra:install')]
+#[Description(description: 'Install all of the Spectra resources (safe to run again after upgrading)')]
+#[Signature(signature: 'spectra:install')]
 class InstallCommand extends Command
 {
     /**
@@ -41,7 +41,7 @@ class InstallCommand extends Command
             ? '  All Spectra migrations are already published.'
             : "  Published {$published} new migration(s).");
 
-        if ($published > 0 && $this->input->isInteractive() && confirm('Would you like to run migrations now?', true)) {
+        if ($published > 0 && $this->input->isInteractive() && confirm('Would you like to run migrations now?', default: true)) {
             $this->comment('Running Migrations...');
             $this->call('migrate');
         } elseif ($published > 0) {
@@ -66,11 +66,11 @@ class InstallCommand extends Command
         File::ensureDirectoryExists($target);
 
         $existing = collect(File::files($target))
-            ->map(fn ($file) => $this->withoutDatePrefix($file->getFilename()))
+            ->map(fn ($file): string => $this->withoutDatePrefix($file->getFilename()))
             ->all();
 
         $sources = collect(File::files(__DIR__.'/../../../database/migrations'))
-            ->filter(fn ($file) => $file->getExtension() === 'php')
+            ->filter(fn ($file): bool => $file->getExtension() === 'php')
             ->sortBy(fn ($file) => $file->getFilename());
 
         $stamp = now();
@@ -79,7 +79,7 @@ class InstallCommand extends Command
         foreach ($sources as $file) {
             $name = $this->withoutDatePrefix($file->getFilename());
 
-            if (in_array($name, $existing, true)) {
+            if (in_array($name, $existing, strict: true)) {
                 continue;
             }
 

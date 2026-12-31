@@ -238,11 +238,11 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
                     ->timeout(self::MEDIA_DOWNLOAD_TIMEOUT_SECONDS)
                     // Google's own host refuses a download without the key; no other host may see it.
                     ->when(parse_url($uri, PHP_URL_HOST) === self::GEMINI_API_HOST, fn (PendingRequest $request) => $request
-                        ->withHeaders(['x-goog-api-key' => (string) app(ApiKeyResolver::class)->resolve('google')]))
+                        ->withHeaders(['x-goog-api-key' => (string) resolve(ApiKeyResolver::class)->resolve('google')]))
                     ->get($uri);
 
                 return $response->successful()
-                    ? app(MediaPersister::class)->store($requestId, $index, $response->body(), 'mp4')
+                    ? resolve(MediaPersister::class)->store($requestId, $index, $response->body(), 'mp4')
                     : null;
             });
 
@@ -290,10 +290,11 @@ class VideoHandler implements ExtractsModelFromRequest, ExtractsModelFromRespons
     protected function videoSamples(array $items, string $uriKey, string $fallbackUriKey, string $mimeTypeKey): array
     {
         return collect($items)
-            ->filter(fn (mixed $item) => is_array($item))
+            ->filter(fn (mixed $item): bool => is_array($item))
             ->values()
-            ->map(function (array $item) use ($uriKey, $fallbackUriKey, $mimeTypeKey) {
-                $uri = Value::stringOrNull(data_get($item, $uriKey) ?? data_get($item, $fallbackUriKey));
+            ->map(function (array $item) use ($uriKey, $fallbackUriKey, $mimeTypeKey): array {
+                $uri = data_get($item, $uriKey);
+                $uri = Value::stringOrNull($uri ?? data_get($item, $fallbackUriKey));
 
                 return [
                     'uri' => filled($uri) ? $uri : null,

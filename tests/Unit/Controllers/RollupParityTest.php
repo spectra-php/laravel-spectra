@@ -55,30 +55,34 @@ function seedParityRequests(): void
         SpectraRequest::factory()->create($row + ['created_at' => now(), 'error_type' => null, 'prompt_tokens' => 0, 'completion_tokens' => 0]);
     }
 
-    app(StatsAggregator::class)->rebuild();
+    resolve(StatsAggregator::class)->rebuild();
 }
 
-/** Call a controller with the daily stats on or off, as plain data. */
+/**
+ * Call a controller with the daily stats on or off, as plain data.
+ *
+ * @return array<string, mixed>
+ */
 function dashboardAnswer(string $controller, array $query, bool $onRollups, array $arguments = []): array
 {
     config(['spectra.dashboard.read_from_rollups' => $onRollups]);
 
-    $response = app()->call([app($controller), '__invoke'], ['request' => new Request($query), ...$arguments]);
+    $response = app()->call([resolve($controller), '__invoke'], ['request' => new Request($query), ...$arguments]);
 
-    return json_decode(json_encode($response->toArray(), JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+    return json_decode(json_encode($response->toArray(), JSON_THROW_ON_ERROR), associative: true, flags: JSON_THROW_ON_ERROR);
 }
 
 /** Round every float, as the sums come back through different arithmetic. */
 function comparable(array $answer): array
 {
-    return Arr::map($answer, fn (mixed $value) => match (true) {
+    return Arr::map($answer, fn (mixed $value): mixed => match (true) {
         is_array($value) => comparable($value),
         is_float($value) => round($value, 3),
         default => $value,
     });
 }
 
-beforeEach(function () {
+beforeEach(function (): void {
     $this->travelTo('2026-07-15 12:00:00');
     seedParityRequests();
 });
@@ -90,52 +94,52 @@ dataset('periods', [
     'all time' => [['period' => 'all']],
 ]);
 
-it('answers the same on the overview', function (array $query) {
-    expect(comparable(dashboardAnswer(StatsController::class, $query, true)))
-        ->toEqual(comparable(dashboardAnswer(StatsController::class, $query, false)));
+it('answers the same on the overview', function (array $query): void {
+    expect(comparable(dashboardAnswer(StatsController::class, $query, onRollups: true)))
+        ->toEqual(comparable(dashboardAnswer(StatsController::class, $query, onRollups: false)));
 })->with('periods');
 
-it('answers the same on the costs screen', function (array $query) {
-    expect(comparable(dashboardAnswer(CostsController::class, $query, true)))
-        ->toEqual(comparable(dashboardAnswer(CostsController::class, $query, false)));
+it('answers the same on the costs screen', function (array $query): void {
+    expect(comparable(dashboardAnswer(CostsController::class, $query, onRollups: true)))
+        ->toEqual(comparable(dashboardAnswer(CostsController::class, $query, onRollups: false)));
 })->with('periods');
 
-it('answers the same on the costs screen for one model', function (array $query) {
+it('answers the same on the costs screen for one model', function (array $query): void {
     $query += ['model' => 'gpt-4o', 'provider' => 'openai'];
 
-    expect(comparable(dashboardAnswer(CostsController::class, $query, true)))
-        ->toEqual(comparable(dashboardAnswer(CostsController::class, $query, false)));
+    expect(comparable(dashboardAnswer(CostsController::class, $query, onRollups: true)))
+        ->toEqual(comparable(dashboardAnswer(CostsController::class, $query, onRollups: false)));
 })->with('periods');
 
-it('answers the same on the performance card', function (array $query) {
-    expect(comparable(dashboardAnswer(PerformanceController::class, $query, true)))
-        ->toEqual(comparable(dashboardAnswer(PerformanceController::class, $query, false)));
+it('answers the same on the performance card', function (array $query): void {
+    expect(comparable(dashboardAnswer(PerformanceController::class, $query, onRollups: true)))
+        ->toEqual(comparable(dashboardAnswer(PerformanceController::class, $query, onRollups: false)));
 })->with('periods');
 
-it('answers the same on the trackables screen', function (array $query) {
-    expect(comparable(dashboardAnswer(TrackablesController::class, $query, true)))
-        ->toEqual(comparable(dashboardAnswer(TrackablesController::class, $query, false)));
+it('answers the same on the trackables screen', function (array $query): void {
+    expect(comparable(dashboardAnswer(TrackablesController::class, $query, onRollups: true)))
+        ->toEqual(comparable(dashboardAnswer(TrackablesController::class, $query, onRollups: false)));
 })->with('periods');
 
-it('answers the same on the errors screen', function (array $query) {
-    expect(comparable(dashboardAnswer(ErrorsController::class, $query, true)))
-        ->toEqual(comparable(dashboardAnswer(ErrorsController::class, $query, false)));
+it('answers the same on the errors screen', function (array $query): void {
+    expect(comparable(dashboardAnswer(ErrorsController::class, $query, onRollups: true)))
+        ->toEqual(comparable(dashboardAnswer(ErrorsController::class, $query, onRollups: false)));
 })->with('periods');
 
-it('answers the same for one trackable', function (array $query) {
+it('answers the same for one trackable', function (array $query): void {
     $user = User::query()->sole();
     $arguments = ['id' => (string) $user->getKey()];
     $query += ['type' => $user->getMorphClass()];
 
-    expect(comparable(dashboardAnswer(ShowTrackableController::class, $query, true, $arguments)))
-        ->toEqual(comparable(dashboardAnswer(ShowTrackableController::class, $query, false, $arguments)));
+    expect(comparable(dashboardAnswer(ShowTrackableController::class, $query, onRollups: true, arguments: $arguments)))
+        ->toEqual(comparable(dashboardAnswer(ShowTrackableController::class, $query, onRollups: false, arguments: $arguments)));
 })->with('periods');
 
-it('counts the same requests under a filter the daily stats hold', function (array $filter, int $expected) {
+it('counts the same requests under a filter the daily stats hold', function (array $filter, int $expected): void {
     $query = ['period' => 'all', ...$filter];
 
-    expect(dashboardAnswer(RequestsController::class, $query, true)['total'])->toBe($expected)
-        ->and(dashboardAnswer(RequestsController::class, $query, false)['total'])->toBe($expected);
+    expect(dashboardAnswer(RequestsController::class, $query, onRollups: true)['total'])->toBe($expected)
+        ->and(dashboardAnswer(RequestsController::class, $query, onRollups: false)['total'])->toBe($expected);
 })->with([
     'nothing' => [[], 11],
     'a provider' => [['provider' => 'anthropic'], 2],
@@ -145,36 +149,36 @@ it('counts the same requests under a filter the daily stats hold', function (arr
     'a model name' => [['model' => 'gpt'], 5],
 ]);
 
-it('reads the daily stats for whole days', function (array $query) {
+it('reads the daily stats for whole days', function (array $query): void {
     config(['spectra.dashboard.read_from_rollups' => true]);
 
-    expect(app(RollupSchema::class)->covers(DateRange::fromRequest(new Request($query))))->toBeTrue();
+    expect(resolve(RollupSchema::class)->covers(DateRange::fromRequest(new Request($query))))->toBeTrue();
 })->with('periods');
 
-it('reads the requests when a period starts or ends mid-day', function () {
-    $range = new DateRange(now()->subHours(2), null);
+it('reads the requests when a period starts or ends mid-day', function (): void {
+    $range = new DateRange(now()->subHours(2), end: null);
 
-    expect(app(RollupSchema::class)->covers($range))->toBeFalse();
+    expect(resolve(RollupSchema::class)->covers($range))->toBeFalse();
 });
 
-it('reads the requests until the key migration has run', function () {
-    Schema::table('spectra_daily_stats', function ($table) {
+it('reads the requests until the key migration has run', function (): void {
+    Schema::table('spectra_daily_stats', function ($table): void {
         $table->dropUnique('spectra_daily_stats_stat_key_unique');
         $table->dropColumn(['stat_key', 'latency_samples']);
     });
     app()->forgetInstance(RollupSchema::class);
     config(['spectra.dashboard.read_from_rollups' => true]);
 
-    $stats = app()->call([app(StatsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
+    $stats = app()->call([resolve(StatsController::class), '__invoke'], ['request' => new Request(['period' => 'all'])])->toArray();
 
     expect($stats['total_requests'])->toBe(11);
 });
 
-it('adds up the same numbers calling the rebuild as saving each call', function () {
+it('adds up the same numbers calling the rebuild as saving each call', function (): void {
     SpectraDailyStat::query()->delete();
-    $aggregator = app(StatsAggregator::class);
+    $aggregator = resolve(StatsAggregator::class);
     SpectraRequest::query()->get()->each(fn (SpectraRequest $request) => $aggregator->recordRequest($request));
-    $key = fn (SpectraDailyStat $stat) => implode('|', [$stat->date->format('Y-m-d'), $stat->provider, $stat->model, $stat->model_type, $stat->trackable_type, $stat->trackable_id]);
+    $key = fn (SpectraDailyStat $stat): string => implode('|', [$stat->date->format('Y-m-d'), $stat->provider, $stat->model, $stat->model_type, $stat->trackable_type, $stat->trackable_id]);
     $columns = fn (SpectraDailyStat $stat) => Arr::except($stat->attributesToArray(), ['id', 'date', 'created_at', 'updated_at', 'avg_latency_ms']);
     $saved = SpectraDailyStat::query()->get()->keyBy($key)->map($columns)->sortKeys()->all();
 

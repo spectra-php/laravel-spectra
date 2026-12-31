@@ -12,11 +12,11 @@ use Spectra\Models\SpectraRequest;
 function cohereSse(array ...$events): string
 {
     return collect($events)
-        ->map(fn (array $event) => 'event: '.$event['type']."\n".'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n")
+        ->map(fn (array $event): string => 'event: '.$event['type']."\n".'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n")
         ->implode('');
 }
 
-it('bills a v2 chat on its billed tokens, with cached tokens at the input rate', function () {
+it('bills a v2 chat on its billed tokens, with cached tokens at the input rate', function (): void {
     Http::fake(['api.cohere.com/*' => Http::response($this->loadMockResponse('cohere/chat-v2.json'))]);
 
     Http::post('https://api.cohere.com/v2/chat', ['model' => 'command-r-08-2024', 'messages' => [['role' => 'user', 'content' => 'Tell me about LLMs']]]);
@@ -36,7 +36,7 @@ it('bills a v2 chat on its billed tokens, with cached tokens at the input rate',
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.04308, 1e-9);
 });
 
-it('tracks a streamed v2 chat from its message-end usage', function () {
+it('tracks a streamed v2 chat from its message-end usage', function (): void {
     $sse = cohereSse(
         ['delta' => ['message' => ['role' => 'assistant']], 'id' => '29f14a5a-11de-4cae-9800-25e4747408ea', 'type' => 'message-start'],
         ['delta' => ['message' => ['content' => ['text' => '', 'type' => 'text']]], 'index' => 0, 'type' => 'content-start'],
@@ -66,7 +66,7 @@ it('tracks a streamed v2 chat from its message-end usage', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.00040875, 1e-6);
 });
 
-it('bills embed image tokens on top of text tokens', function () {
+it('bills embed image tokens on top of text tokens', function (): void {
     $body = $this->loadMockResponse('cohere/embed.json');
     $body['meta']['billed_units'] = ['input_tokens' => 10, 'image_tokens' => 1_000];
     Http::fake(['api.cohere.ai/*' => Http::response($body)]);
@@ -81,7 +81,7 @@ it('bills embed image tokens on top of text tokens', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.01212, 1e-12);
 });
 
-it('bills rerank per search unit', function () {
+it('bills rerank per search unit', function (): void {
     $body = $this->loadMockResponse('cohere/rerank.json');
     $body['meta']['billed_units']['search_units'] = 3;
     Http::fake(['api.cohere.com/*' => Http::response($body)]);
@@ -95,7 +95,7 @@ it('bills rerank per search unit', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.75, 1e-12);
 });
 
-it('bills parse per page', function () {
+it('bills parse per page', function (): void {
     Http::fake(['api.cohere.com/*' => Http::response($this->loadMockResponse('cohere/parse.json'))]);
 
     Http::post('https://api.cohere.com/v2/parse', ['model' => 'parse-v5.0', 'document' => ['type' => 'image_url', 'image_url' => 'https://cohere.com/favicon-32x32.png'], 'output_format' => 'markdown']);

@@ -13,6 +13,7 @@ use Spectra\Data\Responses\DashboardResponse;
 use Spectra\Enums\DashboardPeriod;
 use Spectra\Models\SpectraDashboard;
 use Spectra\Support\Dashboards\DashboardAccess;
+use Spectra\Support\Dashboards\DashboardScope;
 use Spectra\Support\Dashboards\DashboardViewer;
 use Spectra\Support\Value;
 
@@ -40,10 +41,10 @@ class DashboardDataController
             'period' => ['nullable', Rule::enum(DashboardPeriod::class)],
         ]);
 
-        $dashboard = SpectraDashboard::query()->where('is_active', true)->findOrFail($id);
+        $dashboard = SpectraDashboard::query()->where('is_active', '=', value: true)->findOrFail($id);
         $scope = $viewer->scope($dashboard, $user);
 
-        abort_if($scope === null, 403);
+        abort_if(! $scope instanceof DashboardScope, 403);
 
         return $buildDashboard($dashboard, $scope->trackable, Value::stringOrNull($input['period'] ?? null) ?? $dashboard->default_period);
     }

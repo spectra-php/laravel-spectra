@@ -30,7 +30,7 @@ class ResolveTrackableMetadata
     public function __invoke(Collection $pageItems): array
     {
         $idsByType = $pageItems
-            ->filter(fn (SpectraRequest $item) => filled($item->trackable_type) && filled($item->trackable_id))
+            ->filter(fn (SpectraRequest $item): bool => filled($item->trackable_type) && filled($item->trackable_id))
             ->groupBy('trackable_type')
             ->map(fn (Collection $items) => $items->pluck('trackable_id')->map(fn (mixed $id): string => Value::string($id))->unique()->values());
 

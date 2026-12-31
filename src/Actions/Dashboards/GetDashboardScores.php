@@ -35,7 +35,7 @@ class GetDashboardScores
      */
     public function __invoke(DashboardScope $scope, DateRange $dateRange): Collection
     {
-        return rescue(fn () => $this->summarize($scope, $dateRange), new Collection, report: false);
+        return rescue(fn (): Collection => $this->summarize($scope, $dateRange), new Collection, report: false);
     }
 
     /**
@@ -72,7 +72,7 @@ class GetDashboardScores
             ->orderByDesc('score_count')
             ->limit(self::LIMIT)
             ->get()
-            ->map(fn (stdClass $row) => new ScoreSummary(
+            ->map(fn (stdClass $row): ScoreSummary => new ScoreSummary(
                 name: Value::string($row->name),
                 type: Value::string($row->type),
                 count: Value::int($row->score_count),
@@ -82,7 +82,7 @@ class GetDashboardScores
                 labels: $row->type === ScoreType::Categorical->value
                     ? $labels->get(Value::string($row->name), new Collection)
                         ->take(self::TOP_LABELS)
-                        ->map(fn (stdClass $label) => ['label' => Value::string($label->label), 'count' => Value::int($label->label_count)])
+                        ->map(fn (stdClass $label): array => ['label' => Value::string($label->label), 'count' => Value::int($label->label_count)])
                         ->values()
                         ->all()
                     : [],

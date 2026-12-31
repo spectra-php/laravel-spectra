@@ -33,7 +33,7 @@ class GetDashboards
         $names = $this->trackableNames($dashboards);
 
         return $dashboards
-            ->map(fn (SpectraDashboard $dashboard) => new DashboardSummary(
+            ->map(fn (SpectraDashboard $dashboard): DashboardSummary => new DashboardSummary(
                 id: $dashboard->id,
                 name: $dashboard->name,
                 trackable_type: $dashboard->trackable_type,

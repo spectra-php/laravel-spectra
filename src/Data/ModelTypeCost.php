@@ -30,7 +30,7 @@ readonly class ModelTypeCost extends DataTransferObject
      */
     public static function fromCollection(Collection $stats): Collection
     {
-        return $stats->map(fn (ModelTypeStat $stat) => new self(
+        return $stats->map(fn (ModelTypeStat $stat): ModelTypeCost => new self(
             model_type: $stat->model_type,
             label: $stat->label,
             count: $stat->count,

@@ -49,7 +49,7 @@ class GetDashboardCosts
                 ->groupBy('day')
                 ->orderBy('day')
                 ->get()
-                ->map(fn (stdClass $row) => ['date' => Date::parse(Value::string($row->day))->toDateString(), 'cost' => Value::float($row->cost)])
+                ->map(fn (stdClass $row): array => ['date' => Date::parse(Value::string($row->day))->toDateString(), 'cost' => Value::float($row->cost)])
                 ->all(),
             by_provider: $scope->calls($dateRange)->toBase()
                 ->select('provider')
@@ -58,7 +58,7 @@ class GetDashboardCosts
                 ->groupBy('provider')
                 ->orderByDesc('cost')
                 ->get()
-                ->map(fn (stdClass $row) => [
+                ->map(fn (stdClass $row): array => [
                     'provider' => $row->provider,
                     'provider_name' => $row->provider === null ? null : $this->providers->displayName(Value::string($row->provider)),
                     'requests' => Value::int($row->requests),
@@ -73,7 +73,7 @@ class GetDashboardCosts
                 ->orderByDesc('cost')
                 ->limit(self::MODELS)
                 ->get()
-                ->map(fn (stdClass $row) => [
+                ->map(fn (stdClass $row): array => [
                     'provider' => $row->provider,
                     'provider_name' => $row->provider === null ? null : $this->providers->displayName(Value::string($row->provider)),
                     'model' => Value::string($row->model),
@@ -87,7 +87,7 @@ class GetDashboardCosts
                 ->groupBy('model_type')
                 ->orderByDesc('cost')
                 ->get()
-                ->map(fn (stdClass $row) => [
+                ->map(fn (stdClass $row): array => [
                     'model_type' => Value::string($row->model_type ?? 'unknown'),
                     'label' => ModelType::labelFor(Value::stringOrNull($row->model_type)),
                     'cost' => Value::float($row->cost),

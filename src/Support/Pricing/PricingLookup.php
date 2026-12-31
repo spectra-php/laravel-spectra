@@ -541,14 +541,14 @@ class PricingLookup
      */
     protected function selectEntry(array $entries, int $promptTokens, string $date): ?array
     {
-        $candidates = Arr::where($entries, fn (array $entry) => ($entry['since'] === null || $entry['since'] <= $date)
+        $candidates = Arr::where($entries, fn (array $entry): bool => ($entry['since'] === null || $entry['since'] <= $date)
             && ($entry['above_input_tokens'] === null || $promptTokens > $entry['above_input_tokens']));
 
         if ($candidates === []) {
             return null;
         }
 
-        usort($candidates, fn (array $a, array $b) => [$b['since'] ?? '', $b['above_input_tokens'] ?? -1]
+        usort($candidates, fn (array $a, array $b): int => [$b['since'] ?? '', $b['above_input_tokens'] ?? -1]
             <=> [$a['since'] ?? '', $a['above_input_tokens'] ?? -1]);
 
         return $candidates[0];

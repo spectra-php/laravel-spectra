@@ -82,7 +82,7 @@ class TextStreaming extends StreamHandler
         $type = $data['type'] ?? null;
 
         if ($type !== null) {
-            if (! in_array($type, self::TERMINAL_EVENTS, true) || ! is_array($data['response'] ?? null)) {
+            if (! in_array($type, self::TERMINAL_EVENTS, strict: true) || ! is_array($data['response'] ?? null)) {
                 return $currentUsage;
             }
 
@@ -123,7 +123,7 @@ class TextStreaming extends StreamHandler
         // Responses API
         $type = $data['type'] ?? null;
 
-        if (in_array($type, self::TERMINAL_EVENTS, true)) {
+        if (in_array($type, self::TERMINAL_EVENTS, strict: true)) {
             $response = Value::map($data['response'] ?? null);
 
             return TextHandler::responseFinishReason($response) ?? Str::after($type, 'response.');

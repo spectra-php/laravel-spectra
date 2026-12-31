@@ -29,7 +29,7 @@ readonly class CostByProvider extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $item) => new self(
+        return $items->map(fn (SpectraRequest $item): CostByProvider => new self(
             provider: $item->provider,
             cost: Value::float($item->cost),
         ));

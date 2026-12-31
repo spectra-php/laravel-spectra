@@ -56,7 +56,7 @@ readonly class AnnotationQueue
                 'type' => $type,
                 'min' => isset($definition['min']) && is_numeric($definition['min']) ? (float) $definition['min'] : null,
                 'max' => isset($definition['max']) && is_numeric($definition['max']) ? (float) $definition['max'] : null,
-                'options' => collect((array) ($definition['options'] ?? []))->map(fn (mixed $option) => Value::string($option))->values()->all(),
+                'options' => collect((array) ($definition['options'] ?? []))->map(fn (mixed $option): string => Value::string($option))->values()->all(),
             ];
         })->values()->all();
 
@@ -126,13 +126,13 @@ readonly class AnnotationQueue
     {
         foreach ($this->filter as $key => $expected) {
             $isMatch = match ($key) {
-                'provider' => in_array($context->provider, (array) $expected, true),
-                'model' => in_array($context->model, (array) $expected, true) || in_array($context->snapshot, (array) $expected, true),
-                'prompt_name' => in_array($context->promptName, (array) $expected, true),
+                'provider' => in_array($context->provider, (array) $expected, strict: true),
+                'model' => in_array($context->model, (array) $expected, strict: true) || in_array($context->snapshot, (array) $expected, strict: true),
+                'prompt_name' => in_array($context->promptName, (array) $expected, strict: true),
                 // A version is stored as text, and a config file may well say `3`.
-                'prompt_version' => collect((array) $expected)->contains(fn (mixed $version) => Value::string($version) === $context->promptVersion),
+                'prompt_version' => collect((array) $expected)->contains(fn (mixed $version): bool => Value::string($version) === $context->promptVersion),
                 'tag' => array_intersect($context->tags, array_map(Value::string(...), (array) $expected)) !== [],
-                'origin' => in_array($context->origin, (array) $expected, true),
+                'origin' => in_array($context->origin, (array) $expected, strict: true),
                 'failed' => $failed === (bool) $expected,
                 default => false,
             };
@@ -179,7 +179,7 @@ readonly class AnnotationQueue
      */
     protected function option(array $score, mixed $value): string
     {
-        throw_unless(is_string($value) && in_array($value, $score['options'], true), InvalidArgumentException::class, "The score [{$score['name']}] takes one of: ".implode(', ', $score['options']).'.');
+        throw_unless(is_string($value) && in_array($value, $score['options'], strict: true), InvalidArgumentException::class, "The score [{$score['name']}] takes one of: ".implode(', ', $score['options']).'.');
 
         return $value;
     }

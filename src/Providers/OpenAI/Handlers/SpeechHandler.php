@@ -82,7 +82,7 @@ class SpeechHandler implements Handler, HasMedia, ReturnsBinaryResponse
             return [];
         }
 
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $format = Value::string(Value::get($responseData, '_request_data', 'response_format'), 'mp3');
 
         return [

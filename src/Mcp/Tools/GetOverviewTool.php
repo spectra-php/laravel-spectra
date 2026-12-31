@@ -21,8 +21,8 @@ use Spectra\Support\Value;
  * The period at a glance, as the dashboard's overview shows it: calls,
  * tokens, cost, latency, the most used models and the models without a price.
  */
-#[Name('get-overview')]
-#[Description('Get a period at a glance: the number of AI calls, tokens, cost and average latency, the most used models, and the models that have no price (their calls are recorded at 0).')]
+#[Name(value: 'get-overview')]
+#[Description(value: 'Get a period at a glance: the number of AI calls, tokens, cost and average latency, the most used models, and the models that have no price (their calls are recorded at 0).')]
 #[IsReadOnly]
 #[IsIdempotent]
 class GetOverviewTool extends SpectraTool

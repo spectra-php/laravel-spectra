@@ -14,7 +14,8 @@ use Spectra\Models\SpectraScore;
  */
 class ScoreRecorded
 {
-    use Dispatchable, SerializesModels;
+    use Dispatchable;
+    use SerializesModels;
 
     /**
      * Create a new score recorded event instance.

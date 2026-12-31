@@ -89,7 +89,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
     public function shouldSkipResponse(array $responseData): bool
     {
         return self::isResponsesApi($responseData)
-            && in_array($responseData['status'] ?? null, self::PENDING_STATUSES, true);
+            && in_array($responseData['status'] ?? null, self::PENDING_STATUSES, strict: true);
     }
 
     /**
@@ -101,8 +101,12 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
     {
         // Chat completions: choices[*].message.content
         $contents = collect(is_array($response['choices'] ?? null) ? $response['choices'] : [])
-            ->map(fn (mixed $choice) => data_get($choice, 'message.content') ?? data_get($choice, 'text'))
-            ->filter(fn (mixed $content) => filled($content));
+            ->map(function (mixed $choice): mixed {
+                $content = data_get($choice, 'message.content');
+
+                return $content ?? data_get($choice, 'text');
+            })
+            ->filter(fn (mixed $content): bool => filled($content));
 
         if ($contents->isNotEmpty()) {
             return $contents->implode("\n");
@@ -111,8 +115,8 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
         // Responses API: output[*].content[*].text
         $texts = collect(is_array($response['output'] ?? null) ? $response['output'] : [])
             ->flatMap(fn (mixed $outputItem) => Arr::wrap(data_get($outputItem, 'content')))
-            ->map(fn (mixed $contentItem) => is_array($contentItem) ? $contentItem['text'] ?? null : null)
-            ->filter(fn (mixed $text) => filled($text));
+            ->map(fn (mixed $contentItem): mixed => is_array($contentItem) ? $contentItem['text'] ?? null : null)
+            ->filter(fn (mixed $text): bool => filled($text));
 
         return $texts->isNotEmpty() ? $texts->implode("\n") : null;
     }
@@ -175,7 +179,7 @@ class TextHandler implements ExtractsModelFromResponse, Handler, HasFinishReason
      */
     public static function isCompletionsApi(array $data): bool
     {
-        return in_array($data['object'] ?? null, ['chat.completion', 'text_completion'], true);
+        return in_array($data['object'] ?? null, ['chat.completion', 'text_completion'], strict: true);
     }
 
     /**

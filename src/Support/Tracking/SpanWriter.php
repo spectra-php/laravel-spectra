@@ -52,14 +52,14 @@ class SpanWriter
      */
     public function record(array $attributes, bool $deferrable = true): void
     {
-        if (! config('spectra.enabled', true) || RecordingSwitch::isPaused()) {
+        if (! config('spectra.enabled', default: true) || RecordingSwitch::isPaused()) {
             return;
         }
 
         rescue(function () use ($attributes, $deferrable): void {
             // Masked before it is queued, so personal data never reaches the queue either.
-            $redactor = app(Redactor::class);
-            $attributes['attributes'] = $redactor->redact(app(RequestDataFilter::class)->withoutBinary($attributes['attributes'] ?? null));
+            $redactor = resolve(Redactor::class);
+            $attributes['attributes'] = $redactor->redact(resolve(RequestDataFilter::class)->withoutBinary($attributes['attributes'] ?? null));
             $attributes['error_message'] = $redactor->redact($redactor->scrubSecrets(Value::stringOrNull($attributes['error_message'] ?? null)));
 
             if (config('spectra.queue.enabled')) {
@@ -87,7 +87,7 @@ class SpanWriter
     {
         $inferred = $this->isInferred($attributes['attributes'] ?? null);
 
-        if (config('spectra.storage.store_requests', true)) {
+        if (config('spectra.storage.store_requests', default: true)) {
             try {
                 // Behind a savepoint inside the app's own transaction, which
                 // PostgreSQL would otherwise refuse to continue after a failure.

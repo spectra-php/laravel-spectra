@@ -17,7 +17,7 @@ use Spectra\Providers\Google\Handlers\VideoHandler;
  * tokens). Several models change price on a known date, so the clock is
  * fixed. A Veo job is recorded by its last poll, and its video stored.
  */
-beforeEach(function () {
+beforeEach(function (): void {
     $this->travelTo('2026-10-15 12:00:00');
 });
 
@@ -34,7 +34,7 @@ function postGemini(string $model, array $body = [], string $action = 'generateC
         ]);
 }
 
-it('bills thinking tokens at the output rate', function () {
+it('bills thinking tokens at the output rate', function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/generate-content-thinking.json'))]);
 
     postGemini('gemini-3.8-flash');
@@ -56,7 +56,7 @@ it('bills thinking tokens at the output rate', function () {
         ->and($row->total_cost_in_cents)->toEqualWithDelta(0.54, 0.000001);
 });
 
-it('prices Gemini 3.8 Flash at the doubled rates from 2027', function () {
+it('prices Gemini 3.8 Flash at the doubled rates from 2027', function (): void {
     $this->travelTo('2027-01-02 09:00:00');
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/generate-content-thinking.json'))]);
 
@@ -66,7 +66,7 @@ it('prices Gemini 3.8 Flash at the doubled rates from 2027', function () {
     expect(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(1.08, 0.000001);
 });
 
-it('adds tool-use prompt tokens to the input', function () {
+it('adds tool-use prompt tokens to the input', function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/generate-content-grounding.json'))]);
 
     postGemini('gemini-2.5-flash', ['tools' => [['google_search' => (object) []]]]);
@@ -79,7 +79,7 @@ it('adds tool-use prompt tokens to the input', function () {
         ->and($row->completion_tokens)->toBe(1000);
 });
 
-it('counts search grounding without pricing it', function () {
+it('counts search grounding without pricing it', function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/generate-content-grounding.json'))]);
 
     postGemini('gemini-2.5-flash', ['tools' => [['google_search' => (object) []]]]);
@@ -94,7 +94,7 @@ it('counts search grounding without pricing it', function () {
         ->and($row->total_cost_in_cents)->toEqualWithDelta(0.391, 0.000001);
 });
 
-it('bills uncached audio input at the audio rate', function () {
+it('bills uncached audio input at the audio rate', function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/generate-content-audio-input.json'))]);
 
     postGemini('gemini-2.5-flash');
@@ -105,7 +105,7 @@ it('bills uncached audio input at the audio rate', function () {
     expect(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(0.4265, 0.000001);
 });
 
-it('uses the flex tier the response reports', function () {
+it('uses the flex tier the response reports', function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/generate-content-flex.json'))]);
 
     postGemini('gemini-3-flash-preview', ['serviceTier' => 'flex']);
@@ -118,7 +118,7 @@ it('uses the flex tier the response reports', function () {
         ->and($row->total_cost_in_cents)->toEqualWithDelta(0.55, 0.000001);
 });
 
-it('bills a priority request that was downgraded at standard prices', function () {
+it('bills a priority request that was downgraded at standard prices', function (): void {
     $response = $this->loadMockResponse('google/generate-content-flex.json');
     $response['usageMetadata']['serviceTier'] = 'standard';
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($response)]);
@@ -130,7 +130,7 @@ it('bills a priority request that was downgraded at standard prices', function (
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(1.1, 0.000001);
 });
 
-it('falls back to the requested tier when the response does not report one', function () {
+it('falls back to the requested tier when the response does not report one', function (): void {
     $response = $this->loadMockResponse('google/generate-content-flex.json');
     unset($response['usageMetadata']['serviceTier']);
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($response)]);
@@ -142,7 +142,7 @@ it('falls back to the requested tier when the response does not report one', fun
         ->and(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(1.98, 0.000001);
 });
 
-it('prices prompts over 200K tokens at the long-context rates', function () {
+it('prices prompts over 200K tokens at the long-context rates', function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/generate-content-long-context.json'))]);
 
     postGemini('gemini-3.1-pro-preview');
@@ -152,8 +152,8 @@ it('prices prompts over 200K tokens at the long-context rates', function () {
     expect(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(101.8, 0.000001);
 });
 
-it('bills image tokens at the image rate and text and thinking at the text rate', function () {
-    config()->set('spectra.storage.media.enabled', false);
+it('bills image tokens at the image rate and text and thinking at the text rate', function (): void {
+    config()->set('spectra.storage.media.enabled', value: false);
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/generate-content-image.json'))]);
 
     postGemini('gemini-3.1-flash-image');
@@ -169,8 +169,8 @@ it('bills image tokens at the image rate and text and thinking at the text rate'
         ->and($row->total_cost_in_cents)->toEqualWithDelta(6.79, 0.000001);
 });
 
-it('treats the candidate tokens of an image response without a breakdown as image tokens', function () {
-    config()->set('spectra.storage.media.enabled', false);
+it('treats the candidate tokens of an image response without a breakdown as image tokens', function (): void {
+    config()->set('spectra.storage.media.enabled', value: false);
     $response = $this->loadMockResponse('google/generate-content-image.json');
     unset($response['usageMetadata']['candidatesTokensDetails'], $response['usageMetadata']['thoughtsTokenCount']);
     $response['modelVersion'] = 'gemini-2.5-flash-image';
@@ -182,8 +182,8 @@ it('treats the candidate tokens of an image response without a breakdown as imag
     expect(SpectraRequest::query()->sole()->total_cost_in_cents)->toEqualWithDelta(3.4506, 0.000001);
 });
 
-it('prices text-to-speech output tokens at the audio rate', function () {
-    config()->set('spectra.storage.media.enabled', false);
+it('prices text-to-speech output tokens at the audio rate', function (): void {
+    config()->set('spectra.storage.media.enabled', value: false);
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/generate-content-tts.json'))]);
 
     postGemini('gemini-3.8-flash-tts');
@@ -202,7 +202,7 @@ it('prices text-to-speech output tokens at the audio rate', function () {
 |--------------------------------------------------------------------------
 */
 
-it('records a server-sent-events stream with thinking and the flex tier', function () {
+it('records a server-sent-events stream with thinking and the flex tier', function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response(geminiStream('thinking-flex.sse'), 200, ['Content-Type' => 'text/event-stream'])]);
 
     $response = postGemini('gemini-3.8-flash', ['serviceTier' => 'flex'], 'streamGenerateContent', '?alt=sse');
@@ -230,7 +230,7 @@ it('records a server-sent-events stream with thinking and the flex tier', functi
         ->and($row->time_to_first_token_ms)->toBe(0);
 });
 
-it('records a streamed JSON array (streamGenerateContent without alt=sse)', function () {
+it('records a streamed JSON array (streamGenerateContent without alt=sse)', function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response(geminiStream('thinking-flex.json'), 200, ['Content-Type' => 'application/json; charset=UTF-8'])]);
 
     postGemini('gemini-3.8-flash', ['serviceTier' => 'flex'], 'streamGenerateContent')->body();
@@ -255,8 +255,8 @@ it('records a streamed JSON array (streamGenerateContent without alt=sse)', func
 |--------------------------------------------------------------------------
 */
 
-it('records a Veo job from the operation poll that finishes it', function () {
-    config()->set('spectra.storage.media.enabled', false);
+it('records a Veo job from the operation poll that finishes it', function (): void {
+    config()->set('spectra.storage.media.enabled', value: false);
     $operation = 'models/veo-3.1-fast-generate-preview/operations/r8fv1yq3x2tk';
 
     Http::fake(['generativelanguage.googleapis.com/*' => Http::sequence()
@@ -288,7 +288,7 @@ it('records a Veo job from the operation poll that finishes it', function () {
         ->and($row->total_cost_in_cents)->toEqualWithDelta(96.0, 0.000001);
 });
 
-it('records a Veo job that ends in an error as failed, with Google\'s message', function () {
+it("records a Veo job that ends in an error as failed, with Google's message", function (): void {
     Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->loadMockResponse('google/veo-operation-failed.json'))]);
 
     Http::get('https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-fast-generate-preview/operations/r8fv1yq3x2tk');
@@ -301,7 +301,7 @@ it('records a Veo job that ends in an error as failed, with Google\'s message', 
         ->and($row->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-9);
 });
 
-it('downloads a Veo video with the Google key and stores it', function () {
+it('downloads a Veo video with the Google key and stores it', function (): void {
     Storage::fake('local');
     config([
         'spectra.storage.media.enabled' => true,
@@ -323,7 +323,7 @@ it('downloads a Veo video with the Google key and stores it', function () {
         ->and(Storage::disk('local')->get($paths[0]))->toBe('fake-mp4-bytes');
 });
 
-it('keeps the Google key from a video host that is not Google\'s API', function () {
+it("keeps the Google key from a video host that is not Google's API", function (): void {
     Storage::fake('local');
     config([
         'spectra.storage.media.enabled' => true,
@@ -332,7 +332,7 @@ it('keeps the Google key from a video host that is not Google\'s API', function 
     ]);
     Http::fake(['cdn.example.test/*' => Http::response('fake-mp4-bytes')]);
 
-    app(VideoHandler::class)->storeMedia('request-1', ['response' => ['videos' => [['uri' => 'https://cdn.example.test/video.mp4']]]]);
+    resolve(VideoHandler::class)->storeMedia('request-1', ['response' => ['videos' => [['uri' => 'https://cdn.example.test/video.mp4']]]]);
 
-    Http::assertSent(fn (Request $request) => $request->url() === 'https://cdn.example.test/video.mp4' && ! $request->hasHeader('x-goog-api-key'));
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://cdn.example.test/video.mp4' && ! $request->hasHeader('x-goog-api-key'));
 });

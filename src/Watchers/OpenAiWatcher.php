@@ -55,7 +55,7 @@ class OpenAiWatcher implements Watcher
      */
     protected function replaceOpenAiClient(): void
     {
-        $resolver = app(ApiKeyResolver::class);
+        $resolver = resolve(ApiKeyResolver::class);
         $apiKey = $resolver->resolve('openai');
 
         if (blank($apiKey)) {

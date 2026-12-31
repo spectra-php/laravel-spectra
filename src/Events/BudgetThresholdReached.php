@@ -17,7 +17,8 @@ use Spectra\Models\SpectraBudget;
  */
 class BudgetThresholdReached
 {
-    use Dispatchable, SerializesModels;
+    use Dispatchable;
+    use SerializesModels;
 
     /**
      * Create a new budget threshold reached event instance.

@@ -16,7 +16,7 @@ use Throwable;
  * Runs a prune started from the dashboard off the HTTP request, so a large
  * table can't hit the request timeout. Only one is queued at a time.
  */
-#[UniqueFor(3600)]
+#[UniqueFor(uniqueFor: 3600)]
 class PruneEntriesJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;

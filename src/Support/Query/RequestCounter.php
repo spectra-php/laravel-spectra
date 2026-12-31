@@ -35,7 +35,7 @@ class RequestCounter
      */
     public function count(Builder $query, Request $request, DateRange $dateRange): RowCount
     {
-        if (! $request->anyFilled(self::CALL_FILTERS) && app(RollupSchema::class)->covers($dateRange)) {
+        if (! $request->anyFilled(self::CALL_FILTERS) && resolve(RollupSchema::class)->covers($dateRange)) {
             return new RowCount(rows: $this->sumDailyStats($request, $dateRange), isExact: true);
         }
 

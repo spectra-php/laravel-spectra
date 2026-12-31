@@ -242,7 +242,7 @@ class TraceContext
     {
         // Only an HTTP request carries the header; the console's stand-in
         // request has none, so commands and queued jobs fall through.
-        if (! config('spectra.tracking.use_traceparent', true) || ! app()->bound('request')) {
+        if (! config('spectra.tracking.use_traceparent', default: true) || ! app()->bound('request')) {
             return null;
         }
 

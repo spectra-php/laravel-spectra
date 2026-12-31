@@ -56,7 +56,7 @@ class GetPlaygroundRuns
                 ->map(fn (SpectraRequest $run, int $index): PlaygroundRunResponse => PlaygroundRunResponse::fromModel(
                     $run,
                     $this->client->modelOf($run),
-                    rescue(fn () => $this->textExtractor->reply($run), report: false),
+                    rescue(fn (): ?string => $this->textExtractor->reply($run), report: false),
                     $count - $index,
                 ))
                 ->all(),

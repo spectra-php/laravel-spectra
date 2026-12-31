@@ -67,7 +67,7 @@ class TrackablesController extends BaseApiController
         $filters = $getAvailableFilters();
 
         // The budget mark is an extra: a failed lookup must not take the list down with it.
-        $budgeted = rescue(fn () => $budgets->activeKeys($pageItems), []);
+        $budgeted = rescue(fn (): array => $budgets->activeKeys($pageItems), []);
 
         return new TrackablesResponse(
             data: $formatTrackablesList($pageItems, $topModels, $metadata, $budgeted),

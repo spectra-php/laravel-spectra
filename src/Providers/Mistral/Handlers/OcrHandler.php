@@ -71,7 +71,7 @@ class OcrHandler implements ExtractsModelFromResponse, Handler, MatchesResponseS
         }
 
         $markdownPages = collect($response['pages'])
-            ->map(fn (mixed $page) => is_array($page) && is_string($page['markdown'] ?? null) ? $page['markdown'] : null)
+            ->map(fn (mixed $page): ?string => is_array($page) && is_string($page['markdown'] ?? null) ? $page['markdown'] : null)
             ->filter()
             ->all();
 

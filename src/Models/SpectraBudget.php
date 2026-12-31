@@ -7,11 +7,14 @@ namespace Spectra\Models;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Spectra\Database\Factories\SpectraBudgetFactory;
 use Spectra\Support\Value;
 
 /**
@@ -48,8 +51,12 @@ use Spectra\Support\Value;
  * @property-read float|null $total_limit_in_dollars
  */
 #[Guarded(['id'])]
+#[UseFactory(factoryClass: SpectraBudgetFactory::class)]
 class SpectraBudget extends Model
 {
+    /** @use HasFactory<SpectraBudgetFactory> */
+    use HasFactory;
+
     use HasUuids;
 
     protected $attributes = [
@@ -112,7 +119,7 @@ class SpectraBudget extends Model
     #[Scope]
     protected function active(Builder $query): Builder
     {
-        return $query->where('is_active', true);
+        return $query->where('is_active', '=', value: true);
     }
 
     /**
@@ -164,7 +171,7 @@ class SpectraBudget extends Model
             return true;
         }
 
-        return in_array($provider, $this->allowed_providers, true);
+        return in_array($provider, $this->allowed_providers, strict: true);
     }
 
     /**
@@ -176,7 +183,7 @@ class SpectraBudget extends Model
             return true;
         }
 
-        return in_array($model, $this->allowed_models, true);
+        return in_array($model, $this->allowed_models, strict: true);
     }
 
     /**

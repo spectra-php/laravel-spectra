@@ -45,14 +45,14 @@ class GetDashboardConversations
         $conversations = $paginated->items();
 
         $models = $scope->calls()
-            ->whereIn('conversation_id', array_map(fn (stdClass $conversation) => Value::string($conversation->conversation_id), $conversations))
+            ->whereIn('conversation_id', array_map(fn (stdClass $conversation): string => Value::string($conversation->conversation_id), $conversations))
             ->select(['conversation_id', 'provider', 'model'])
             ->distinct()
             ->get()
-            ->groupBy(fn (SpectraRequest $call) => (string) $call->conversation_id);
+            ->groupBy(fn (SpectraRequest $call): string => (string) $call->conversation_id);
 
         return new DashboardPageResponse(
-            data: array_map(fn (stdClass $conversation) => [
+            data: array_map(fn (stdClass $conversation): array => [
                 'conversation_id' => Value::string($conversation->conversation_id),
                 'request_count' => Value::int($conversation->requests),
                 'turn_count' => Value::int($conversation->turns),
@@ -62,7 +62,7 @@ class GetDashboardConversations
                 'started_at' => Date::parse(Value::string($conversation->first_started_at))->format(self::ISO_MILLISECONDS),
                 'last_activity_at' => Date::parse(Value::string($conversation->last_started_at))->format(self::ISO_MILLISECONDS),
                 'models' => $models->get(Value::string($conversation->conversation_id), new Collection)
-                    ->map(fn (SpectraRequest $call) => ['provider' => $call->provider, 'model' => $call->model])
+                    ->map(fn (SpectraRequest $call): array => ['provider' => $call->provider, 'model' => $call->model])
                     ->values()
                     ->all(),
             ], $conversations),

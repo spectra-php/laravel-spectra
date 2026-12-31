@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spectra\Actions\Dashboards\Sections;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Schema;
@@ -70,7 +71,7 @@ class GetDashboardErrors
             ->limit(self::LIMIT)
             ->get();
 
-        $trends = $this->trends($failures, $dateRange, $rows->map(fn (stdClass $row) => Value::string($row->error_fingerprint))->all());
+        $trends = $this->trends($failures, $dateRange, $rows->map(fn (stdClass $row): string => Value::string($row->error_fingerprint))->all());
 
         return $rows
             ->map(function (stdClass $row) use ($failures, $trends, $failed, $showMessages): array {
@@ -99,7 +100,7 @@ class GetDashboardErrors
                         ->orderByDesc('failures')
                         ->limit(self::MODELS)
                         ->get()
-                        ->map(fn (stdClass $model) => ['model' => Value::string($model->model), 'count' => Value::int($model->failures)])
+                        ->map(fn (stdClass $model): array => ['model' => Value::string($model->model), 'count' => Value::int($model->failures)])
                         ->all(),
                     'first_seen_at' => Date::parse(Value::string($row->first_seen_at))->toIso8601String(),
                     'last_seen_at' => Date::parse(Value::string($row->last_seen_at))->toIso8601String(),
@@ -122,7 +123,7 @@ class GetDashboardErrors
         $end = ($dateRange->end ?? Date::now())->copy()->startOfDay();
         $start = $end->copy()->subDays(self::TREND_DAYS - 1);
 
-        if ($dateRange->start !== null && $dateRange->start->greaterThan($start)) {
+        if ($dateRange->start instanceof CarbonInterface && $dateRange->start->greaterThan($start)) {
             $start = $dateRange->start->copy()->startOfDay();
         }
 
@@ -134,10 +135,10 @@ class GetDashboardErrors
             ->selectRaw('DATE(created_at) as day, COUNT(*) as failures')
             ->groupBy('error_fingerprint', 'day')
             ->get()
-            ->mapWithKeys(fn (stdClass $row) => [Value::string($row->error_fingerprint).'|'.Date::parse(Value::string($row->day))->toDateString() => Value::int($row->failures)]);
+            ->mapWithKeys(fn (stdClass $row): array => [Value::string($row->error_fingerprint).'|'.Date::parse(Value::string($row->day))->toDateString() => Value::int($row->failures)]);
 
         return collect($fingerprints)
-            ->mapWithKeys(fn (string $fingerprint) => [$fingerprint => $days->map(fn (string $day) => $counts->get("{$fingerprint}|{$day}", 0))->all()])
+            ->mapWithKeys(fn (string $fingerprint): array => [$fingerprint => $days->map(fn (string $day) => $counts->get("{$fingerprint}|{$day}", 0))->all()])
             ->all();
     }
 
@@ -148,7 +149,7 @@ class GetDashboardErrors
     {
         return rescue(
             fn () => Schema::connection((new SpectraRequest)->getConnectionName())->hasColumn('spectra_requests', 'error_fingerprint'),
-            false,
+            rescue: false,
             report: false,
         );
     }

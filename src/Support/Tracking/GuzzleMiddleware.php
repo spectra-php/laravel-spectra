@@ -82,7 +82,7 @@ class GuzzleMiddleware
     ): callable {
         $middleware = new self($provider, $defaultModel, $options, $manual);
 
-        return fn (callable $handler) => fn (RequestInterface $request, array $requestOptions) => $middleware($handler, $request, Value::map($requestOptions));
+        return fn (callable $handler): \Closure => fn (RequestInterface $request, array $requestOptions): PromiseInterface => $middleware($handler, $request, Value::map($requestOptions));
     }
 
     /**
@@ -101,7 +101,7 @@ class GuzzleMiddleware
      */
     public function __invoke(callable $handler, RequestInterface $request, array $options): PromiseInterface
     {
-        $context = $this->safely(fn () => $this->start($request, $options));
+        $context = $this->safely(fn (): ?RequestContext => $this->start($request, $options));
 
         if (! $context instanceof RequestContext) {
             return $handler($request, $options);
@@ -109,19 +109,19 @@ class GuzzleMiddleware
 
         try {
             $promise = $handler($request, $options);
-        } catch (Throwable $exception) {
+        } catch (Throwable $throwable) {
             // Some handlers (and HTTP fakes) throw instead of rejecting.
-            $this->safely(fn () => $this->onException($context, $exception));
+            $this->safely(fn () => $this->onException($context, $throwable));
 
-            throw $exception;
+            throw $throwable;
         }
 
         return $promise->then(
-            fn (ResponseInterface $response) => $this->safely(fn () => $this->onResponse($context, $response)) ?? $response,
-            function (Throwable $exception) use ($context) {
-                $this->safely(fn () => $this->onException($context, $exception));
+            fn (ResponseInterface $response): mixed => $this->safely(fn (): ResponseInterface => $this->onResponse($context, $response)) ?? $response,
+            function (Throwable $throwable) use ($context): void {
+                $this->safely(fn () => $this->onException($context, $throwable));
 
-                throw $exception;
+                throw $throwable;
             }
         );
     }
@@ -133,7 +133,7 @@ class GuzzleMiddleware
      */
     protected function start(RequestInterface $request, array $options): ?RequestContext
     {
-        $manager = app(Spectra::class);
+        $manager = resolve(Spectra::class);
 
         if (! $manager->isEnabled() || ($options[self::OPTION_DISABLED] ?? false)) {
             return null;
@@ -144,7 +144,7 @@ class GuzzleMiddleware
             return null;
         }
 
-        $registry = app(ProviderRegistry::class);
+        $registry = resolve(ProviderRegistry::class);
         $provider = $this->resolveProvider($request, $registry);
 
         if ($provider === null) {
@@ -234,7 +234,7 @@ class GuzzleMiddleware
             $httpStatus = $response->getStatusCode();
         }
 
-        app(Spectra::class)->recordFailure($context, $exception, $httpStatus);
+        resolve(Spectra::class)->recordFailure($context, $exception, $httpStatus);
     }
 
     /**
@@ -260,14 +260,14 @@ class GuzzleMiddleware
 
         return $response->withBody(new TrackedStream(
             $body,
-            function (string $bytes) use (&$buffer) {
+            function (string $bytes) use (&$buffer): void {
                 $buffer .= $bytes;
             },
-            function () use (&$buffer, $record) {
+            function () use (&$buffer, $record): void {
                 $record($buffer);
             },
-            function (Throwable $exception) use ($context) {
-                app(Spectra::class)->recordFailure($context, $exception);
+            function (Throwable $exception) use ($context): void {
+                resolve(Spectra::class)->recordFailure($context, $exception);
             },
         ));
     }
@@ -283,13 +283,13 @@ class GuzzleMiddleware
 
         return $response->withBody(new TrackedStream(
             $response->getBody(),
-            function (string $bytes) use ($parser, $tracker, $context) {
+            function (string $bytes) use ($parser, $tracker, $context): void {
                 // A manual Spectra::stream() wrapped around this response gets
                 // its first chunk from these bytes and claims the context then.
                 // Offering it only while the body is being read keeps an
                 // unread stream from being claimed by an unrelated tracker.
                 if (! $context->streamClaimed) {
-                    app(Spectra::class)->setPendingStreamContext($context);
+                    resolve(Spectra::class)->setPendingStreamContext($context);
                 }
 
                 foreach ($parser->push($bytes) as $event) {
@@ -298,21 +298,21 @@ class GuzzleMiddleware
                     }
                 }
             },
-            function () use ($parser, $tracker, $context) {
+            function () use ($parser, $tracker, $context): void {
                 foreach ($parser->finish() as $event) {
                     if (! $context->streamClaimed) {
                         $tracker->ingest($event);
                     }
                 }
 
-                app(Spectra::class)->clearPendingStreamContext($context);
+                resolve(Spectra::class)->clearPendingStreamContext($context);
 
                 if (! $context->streamClaimed) {
                     $tracker->finish();
                 }
             },
-            function (Throwable $exception) use ($tracker, $context) {
-                app(Spectra::class)->clearPendingStreamContext($context);
+            function (Throwable $exception) use ($tracker, $context): void {
+                resolve(Spectra::class)->clearPendingStreamContext($context);
 
                 // A manual tracker that claimed the context sees the same
                 // exception from its own loop and records it itself.
@@ -328,7 +328,7 @@ class GuzzleMiddleware
      */
     protected function recordBody(RequestContext $context, string $rawBody): void
     {
-        $providerInstance = app(ProviderRegistry::class)->provider($context->provider);
+        $providerInstance = resolve(ProviderRegistry::class)->provider($context->provider);
         $handler = $providerInstance?->resolveHandler($context->endpoint ?? '');
 
         if ($handler instanceof ReturnsBinaryResponse) {
@@ -336,7 +336,7 @@ class GuzzleMiddleware
             $body = [];
         } else {
             try {
-                $decoded = json_decode($rawBody, true, 512, JSON_THROW_ON_ERROR);
+                $decoded = json_decode($rawBody, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
             } catch (JsonException) {
                 $decoded = null;
             }
@@ -349,7 +349,7 @@ class GuzzleMiddleware
         $handler = rescue(fn () => $providerInstance?->resolveHandler($context->endpoint ?? '', $body));
         $jobId = rescue(fn () => $providerInstance?->extractResponseId($body, $context->endpoint ?? ''));
 
-        if ($handler instanceof SkipsResponse && rescue(fn () => $handler->shouldSkipResponse($body), false)) {
+        if ($handler instanceof SkipsResponse && rescue(fn (): bool => $handler->shouldSkipResponse($body), rescue: false)) {
             // An async job was submitted or is still running; the poll that
             // sees it finish is recorded, and may not name the model or carry
             // the request body again.
@@ -364,7 +364,7 @@ class GuzzleMiddleware
             $this->restoreJob($context, $providerInstance, $jobId);
         }
 
-        app(Spectra::class)->recordSuccess($context, $body);
+        resolve(Spectra::class)->recordSuccess($context, $body);
     }
 
     /**
@@ -388,7 +388,7 @@ class GuzzleMiddleware
                 $job['model'] = $model;
             }
 
-            $request = app(RequestDataFilter::class)->withoutInlineFiles($context->requestData);
+            $request = resolve(RequestDataFilter::class)->withoutInlineFiles($context->requestData);
 
             if ($request !== []) {
                 $job['request'] = $request;
@@ -415,7 +415,7 @@ class GuzzleMiddleware
         }
 
         // Without a cache the poll keeps whatever it can see.
-        $job = rescue(fn () => $this->rememberedJob($context->provider, $jobId), [], report: false);
+        $job = rescue(fn (): array => $this->rememberedJob($context->provider, $jobId), [], report: false);
 
         $remembered = $job['model'] ?? null;
 
@@ -483,7 +483,7 @@ class GuzzleMiddleware
      */
     protected function recordHttpError(RequestContext $context, int $status, string $body): void
     {
-        app(Spectra::class)->recordFailure($context, new ProviderErrorException(self::errorMessage($body, $status), $status), $status);
+        resolve(Spectra::class)->recordFailure($context, new ProviderErrorException(self::errorMessage($body, $status), $status), $status);
     }
 
     /**
@@ -491,7 +491,7 @@ class GuzzleMiddleware
      */
     public static function errorMessage(string $body, int $status): string
     {
-        $message = rescue(fn () => self::providerErrorMessage($body));
+        $message = rescue(fn (): ?string => self::providerErrorMessage($body));
 
         if (filled($message)) {
             return $message;
@@ -511,7 +511,7 @@ class GuzzleMiddleware
     protected static function providerErrorMessage(string $body): ?string
     {
         try {
-            $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($body, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return null;
         }
@@ -562,8 +562,8 @@ class GuzzleMiddleware
     {
         try {
             return $callback();
-        } catch (Throwable $e) {
-            report($e);
+        } catch (Throwable $throwable) {
+            report($throwable);
 
             return null;
         }

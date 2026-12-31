@@ -58,7 +58,7 @@ trait HandlesPredictions
     {
         $status = $responseData['status'] ?? null;
 
-        return ! is_string($status) || in_array($status, ['starting', 'processing'], true);
+        return ! is_string($status) || in_array($status, ['starting', 'processing'], strict: true);
     }
 
     /**
@@ -93,7 +93,7 @@ trait HandlesPredictions
     {
         $status = $responseData['status'] ?? null;
 
-        if (! in_array($status, ['failed', 'canceled'], true)) {
+        if (! in_array($status, ['failed', 'canceled'], strict: true)) {
             return null;
         }
 
@@ -157,9 +157,9 @@ trait HandlesPredictions
         }
 
         $model = $this->extractModelFromResponse($data);
-        $catalogType = $model !== null ? app(PricingLookup::class)->getModelType('replicate', $model) : null;
+        $catalogType = $model !== null ? resolve(PricingLookup::class)->getModelType('replicate', $model) : null;
 
-        if (in_array($catalogType, [ModelType::Text->value, ModelType::Image->value, ModelType::Video->value], true)) {
+        if (in_array($catalogType, [ModelType::Text->value, ModelType::Image->value, ModelType::Video->value], strict: true)) {
             return $catalogType;
         }
 
@@ -194,7 +194,7 @@ trait HandlesPredictions
         $output = $data['output'] ?? null;
         $items = is_array($output) ? $output : [$output];
 
-        return collect($items)->filter(fn (mixed $item) => is_string($item) && $this->isUrl($item))->values()->all();
+        return collect($items)->filter(fn (mixed $item): bool => is_string($item) && $this->isUrl($item))->values()->all();
     }
 
     /**

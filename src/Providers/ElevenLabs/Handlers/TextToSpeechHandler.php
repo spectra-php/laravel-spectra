@@ -97,7 +97,7 @@ class TextToSpeechHandler implements ExtractsModelFromRequest, Handler, HasMedia
         }
 
         return [
-            app(MediaPersister::class)->store($requestId, 0, $rawBody, $this->audioExtension($responseData)),
+            resolve(MediaPersister::class)->store($requestId, 0, $rawBody, $this->audioExtension($responseData)),
         ];
     }
 
@@ -113,6 +113,6 @@ class TextToSpeechHandler implements ExtractsModelFromRequest, Handler, HasMedia
         $format = Value::get($responseData, '_request_data', 'output_format');
         $codec = is_string($format) ? Str::before($format, '_') : 'mp3';
 
-        return in_array($codec, ['pcm', 'wav', 'opus', 'ulaw', 'alaw'], true) ? $codec : 'mp3';
+        return in_array($codec, ['pcm', 'wav', 'opus', 'ulaw', 'alaw'], strict: true) ? $codec : 'mp3';
     }
 }

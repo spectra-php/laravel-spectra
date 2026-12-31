@@ -17,7 +17,7 @@ use Spectra\Support\Value;
  * PUT /api/datasets/{id}: change a dataset's `name` and `description`. The runs
  * over it move to the new name. Needs the annotateSpectra gate.
  */
-#[Authorize('annotateSpectra')]
+#[Authorize(ability: 'annotateSpectra')]
 class UpdateDatasetController extends BaseApiController
 {
     /**
@@ -34,7 +34,7 @@ class UpdateDatasetController extends BaseApiController
             'name.unique' => 'A dataset with this name already exists.',
         ]);
 
-        $dataset->getConnection()->transaction(function () use ($dataset, $validated) {
+        $dataset->getConnection()->transaction(function () use ($dataset, $validated): void {
             $dataset->update(['description' => $validated['description'] ?? null]);
 
             Spectra::dataset($dataset->name)->rename(Value::string($validated['name']));

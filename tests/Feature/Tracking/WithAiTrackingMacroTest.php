@@ -15,7 +15,7 @@ use Spectra\Models\SpectraRequest;
  * the macros keep what was set on the pending request before them, and a
  * stream is recorded once its body has been read.
  */
-it('records a request to an unknown host made with withAITracking() under the given provider', function () {
+it('records a request to an unknown host made with withAITracking() under the given provider', function (): void {
     Http::fake(['ai-proxy.example.test/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
 
     Http::withAITracking('openai')->post('https://ai-proxy.example.test/v1/chat/completions', [
@@ -34,7 +34,7 @@ it('records a request to an unknown host made with withAITracking() under the gi
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.0118, 1e-9);
 });
 
-it('stores the tags, metadata and pricing tier given to withAITracking() and bills at that tier', function () {
+it('stores the tags, metadata and pricing tier given to withAITracking() and bills at that tier', function (): void {
     Http::fake(['ai-proxy.example.test/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
 
     Http::withAITracking('openai', 'gpt-4.1', [
@@ -52,7 +52,7 @@ it('stores the tags, metadata and pricing tier given to withAITracking() and bil
         ->and((float) $record->total_cost_in_cents)->toEqualWithDelta(0.0059, 1e-9);
 });
 
-it('records a withAITracking() request to a known host once, through the macro alone', function () {
+it('records a withAITracking() request to a known host once, through the macro alone', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
 
     Http::withAITracking('openai', 'gpt-4.1', ['tags' => ['manual']])
@@ -66,7 +66,7 @@ it('records a withAITracking() request to a known host once, through the macro a
         ->and($records->first()->tags->pluck('name')->all())->toBe(['manual']);
 });
 
-it('records nothing for a known host called with withoutAITracking()', function () {
+it('records nothing for a known host called with withoutAITracking()', function (): void {
     Http::fake(['api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json'))]);
 
     $response = Http::withoutAITracking()
@@ -76,7 +76,7 @@ it('records nothing for a known host called with withoutAITracking()', function 
         ->and(SpectraRequest::query()->count())->toBe(0);
 });
 
-it('keeps the token and headers set before withAITracking() and withoutAITracking() on the request', function () {
+it('keeps the token and headers set before withAITracking() and withoutAITracking() on the request', function (): void {
     Http::fake([
         'ai-proxy.example.test/*' => Http::response($this->loadMockResponse('openai/completion.json')),
         'api.openai.com/*' => Http::response($this->loadMockResponse('openai/completion.json')),
@@ -89,15 +89,15 @@ it('keeps the token and headers set before withAITracking() and withoutAITrackin
 
     $record = SpectraRequest::query()->sole();
 
-    expect(Http::recorded(fn (Request $request) => $request->url() === 'https://ai-proxy.example.test/v1/chat/completions'
+    expect(Http::recorded(fn (Request $request): bool => $request->url() === 'https://ai-proxy.example.test/v1/chat/completions'
         && $request->hasHeader('Authorization', 'Bearer sk-test-proxy-token')))->toHaveCount(1)
-        ->and(Http::recorded(fn (Request $request) => $request->url() === 'https://api.openai.com/v1/chat/completions'
+        ->and(Http::recorded(fn (Request $request): bool => $request->url() === 'https://api.openai.com/v1/chat/completions'
             && $request->hasHeader('X-Request-Id', 'req-42')))->toHaveCount(1)
         ->and($record->provider)->toBe('openai')
         ->and($record->prompt_tokens)->toBe(19);
 });
 
-it('records a stream sent through withAITracking() once its body has been read', function () {
+it('records a stream sent through withAITracking() once its body has been read', function (): void {
     $body = File::get(__DIR__.'/../../responses/openai/chat_stream_with_usage.sse');
     Http::fake(['ai-proxy.example.test/*' => Http::response($body, 200, ['Content-Type' => 'text/event-stream'])]);
 

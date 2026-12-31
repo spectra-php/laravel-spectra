@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spectra\Actions\Traces;
 
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
@@ -52,7 +53,7 @@ class GetTraceDetails
     {
         $totals = RequestAggregateQuery::make()->forTrace($traceId)->callTotals()->first();
 
-        if ($totals === null || $totals->request_count === 0) {
+        if (! $totals instanceof SpectraRequest || $totals->request_count === 0) {
             return null;
         }
 
@@ -77,7 +78,7 @@ class GetTraceDetails
             ->limit($limit)
             ->get();
 
-        $requests = $calls->map(fn (SpectraRequest $call) => [
+        $requests = $calls->map(fn (SpectraRequest $call): array => [
             'id' => $call->id,
             'provider' => $call->provider,
             'provider_display_name' => $call->provider_display_name,
@@ -99,7 +100,7 @@ class GetTraceDetails
             'is_current' => $call->id === $currentRequestId,
         ])->values()->all();
 
-        $spanRows = $spans->map(fn (SpectraSpan $span) => [
+        $spanRows = $spans->map(fn (SpectraSpan $span): array => [
             'span_id' => $span->span_id,
             'parent_span_id' => $span->parent_span_id,
             'name' => $span->name,
@@ -116,7 +117,7 @@ class GetTraceDetails
         return new TraceDetailsResponse(
             trace_id: $traceId,
             parent_span_id: $this->findUpstreamParentSpanId($requests, $spanRows),
-            origin: $calls->first(fn (SpectraRequest $call) => filled($call->origin))?->origin,
+            origin: $calls->first(fn (SpectraRequest $call): bool => filled($call->origin))?->origin,
             request_count: $requestCount,
             failed_count: Value::int($totals->failed_count),
             position: $this->getPosition($traceId, $currentRequestId, $requests),
@@ -176,10 +177,10 @@ class GetTraceDetails
     private function getTags(string $traceId): array
     {
         return SpectraTag::query()
-            ->whereHas('requests', fn ($requests) => $requests->forTrace($traceId))
+            ->whereHas('requests', fn (Builder $requests) => $requests->forTrace($traceId))
             ->orderBy('name')
             ->pluck('name')
-            ->map(fn ($name) => Value::string($name))
+            ->map(fn ($name): string => Value::string($name))
             ->values()
             ->all();
     }
@@ -194,7 +195,7 @@ class GetTraceDetails
     {
         return rescue(
             fn () => SpectraSpan::query()->where('trace_id', $traceId)->oldest('started_at')->limit(self::SPAN_LIMIT)->get(),
-            fn () => new Collection,
+            fn (): Collection => new Collection,
             report: false,
         );
     }
@@ -211,7 +212,7 @@ class GetTraceDetails
         $ownSpanIds = collect([...$spans, ...$requests])->pluck('span_id')->filter()->all();
 
         foreach ([...$spans, ...$requests] as $node) {
-            if (filled($node['parent_span_id']) && ! in_array($node['parent_span_id'], $ownSpanIds, true)) {
+            if (filled($node['parent_span_id']) && ! in_array($node['parent_span_id'], $ownSpanIds, strict: true)) {
                 return Value::stringOrNull($node['parent_span_id']);
             }
         }
@@ -230,8 +231,8 @@ class GetTraceDetails
     {
         $ends = [
             0,
-            ...Arr::map($requests, fn (array $call) => Value::int($call['offset_ms'] ?? 0) + Value::int($call['latency_ms'] ?? 0)),
-            ...Arr::map($spans, fn (array $span) => Value::int($span['offset_ms'] ?? 0) + Value::int($span['duration_ms'])),
+            ...Arr::map($requests, fn (array $call): int => Value::int($call['offset_ms'] ?? 0) + Value::int($call['latency_ms'] ?? 0)),
+            ...Arr::map($spans, fn (array $span): int => Value::int($span['offset_ms'] ?? 0) + Value::int($span['duration_ms'])),
         ];
 
         return max($ends);
@@ -258,7 +259,7 @@ class GetTraceDetails
      */
     private function getOffsetMs(?CarbonInterface $from, ?CarbonInterface $to): ?int
     {
-        if ($from === null || $to === null) {
+        if (! $from instanceof CarbonInterface || ! $to instanceof CarbonInterface) {
             return null;
         }
 

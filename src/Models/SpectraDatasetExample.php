@@ -7,9 +7,12 @@ namespace Spectra\Models;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
 use Illuminate\Database\Eloquent\Attributes\Touches;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spectra\Database\Factories\SpectraDatasetExampleFactory;
 use Spectra\Support\Value;
 
 /**
@@ -26,8 +29,12 @@ use Spectra\Support\Value;
  */
 #[Guarded(['id'])]
 #[Touches(['dataset'])]
+#[UseFactory(factoryClass: SpectraDatasetExampleFactory::class)]
 class SpectraDatasetExample extends Model
 {
+    /** @use HasFactory<SpectraDatasetExampleFactory> */
+    use HasFactory;
+
     use HasUuids;
 
     public const UPDATED_AT = null;

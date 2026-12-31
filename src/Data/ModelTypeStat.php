@@ -35,7 +35,7 @@ readonly class ModelTypeStat extends DataTransferObject
      */
     public static function fromCollection(Collection $items): Collection
     {
-        return $items->map(fn (SpectraRequest $row) => new self(
+        return $items->map(fn (SpectraRequest $row): ModelTypeStat => new self(
             model_type: $row->model_type ?? 'unknown',
             label: ModelType::labelFor($row->model_type),
             count: Value::int($row->count),

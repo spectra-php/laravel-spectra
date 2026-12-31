@@ -17,9 +17,9 @@ use Spectra\Tests\Fixtures\FakeCatalogs;
  * when the catalog can't say better: the provider reported it, the model has
  * no price, or the cost was made from something the row doesn't keep.
  */
-beforeEach(function () {
-    Gate::define('viewSpectra', fn ($user = null) => true);
-    Gate::define('manageSpectra', fn ($user = null) => true);
+beforeEach(function (): void {
+    Gate::define('viewSpectra', fn ($user = null): true => true);
+    Gate::define('manageSpectra', fn ($user = null): true => true);
 
     $openai = FakeCatalogs::openaiSection();
     $openai['models'] += [
@@ -38,7 +38,7 @@ beforeEach(function () {
     config(['spectra.costs.catalog.path' => null]);
 });
 
-afterEach(function () {
+afterEach(function (): void {
     File::delete($this->bundled);
 });
 
@@ -61,10 +61,10 @@ function storedRequest(array $attributes): SpectraRequest
     ]);
 }
 
-it('prices a request that was recorded at $0 once the catalog knows its model', function () {
+it('prices a request that was recorded at $0 once the catalog knows its model', function (): void {
     $request = storedRequest(['total_cost_in_cents' => 0]);
 
-    $result = app(RecalculateCosts::class)();
+    $result = resolve(RecalculateCosts::class)();
 
     // GPT X, cents per 1M (in 100, out 400): 1,000×100 / 1M = 0.1 and 500×400 / 1M = 0.2
     expect($result['requests'])->toBe(1)
@@ -75,10 +75,10 @@ it('prices a request that was recorded at $0 once the catalog knows its model', 
         ->and($request->completion_cost)->toEqualWithDelta(0.2, 1e-9);
 });
 
-it('recalculates a wrong cost from the usage and tier stored on the row', function (array $attributes, float $cost) {
+it('recalculates a wrong cost from the usage and tier stored on the row', function (array $attributes, float $cost): void {
     $request = storedRequest(['total_cost_in_cents' => 9, ...$attributes]);
 
-    app(RecalculateCosts::class)();
+    resolve(RecalculateCosts::class)();
 
     expect($request->refresh()->total_cost_in_cents)->toEqualWithDelta($cost, 1e-9);
 })->with([
@@ -94,28 +94,28 @@ it('recalculates a wrong cost from the usage and tier stored on the row', functi
     'the seconds of a retired video model' => [['model' => 'video-x', 'snapshot' => 'video-x', 'model_type' => 'video', 'endpoint' => '/v1/videos/video_123', 'prompt_tokens' => 0, 'completion_tokens' => 0, 'video_count' => 1, 'duration_seconds' => 12], 120.0],
 ]);
 
-it('prices by the stored model when the row has no snapshot', function () {
+it('prices by the stored model when the row has no snapshot', function (): void {
     $request = storedRequest(['model' => 'gpt-y', 'snapshot' => null, 'total_cost_in_cents' => 0]);
 
-    app(RecalculateCosts::class)();
+    resolve(RecalculateCosts::class)();
 
     // GPT Y (in 30, out 120): (1,000×30 + 500×120) / 1M
     expect($request->refresh()->total_cost_in_cents)->toEqualWithDelta(0.09, 1e-9);
 });
 
-it('counts no change for a request whose cost is already the catalog\'s', function () {
+it("counts no change for a request whose cost is already the catalog's", function (): void {
     storedRequest(['prompt_cost' => 0.1, 'completion_cost' => 0.2, 'total_cost_in_cents' => 0.3]);
 
-    $result = app(RecalculateCosts::class)();
+    $result = resolve(RecalculateCosts::class)();
 
     expect($result['requests'])->toBe(1)
         ->and($result['updated'])->toBe(0);
 });
 
-it('keeps the recorded cost when the catalog cannot say better', function (array $attributes) {
+it('keeps the recorded cost when the catalog cannot say better', function (array $attributes): void {
     $request = storedRequest(['total_cost_in_cents' => 7.5, ...$attributes]);
 
-    $result = app(RecalculateCosts::class)();
+    $result = resolve(RecalculateCosts::class)();
 
     expect($result['updated'])->toBe(0)
         ->and($request->refresh()->total_cost_in_cents)->toEqualWithDelta(7.5, 1e-9);
@@ -129,34 +129,34 @@ it('keeps the recorded cost when the catalog cannot say better', function (array
     'megapixels are not stored' => [['model' => 'pixel-x', 'snapshot' => 'pixel-x', 'image_count' => 1]],
 ]);
 
-it('leaves a provider-reported request as recorded, even one recorded at $0', function () {
+it('leaves a provider-reported request as recorded, even one recorded at $0', function (): void {
     $request = storedRequest(['provider' => 'xai', 'model' => 'grok-x', 'snapshot' => 'grok-x', 'total_cost_in_cents' => 0]);
 
-    $result = app(RecalculateCosts::class)();
+    $result = resolve(RecalculateCosts::class)();
 
     expect($result['requests'])->toBe(0)
         ->and($request->refresh()->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-9);
 });
 
-it('prices a request recorded at $0 from the usage the row keeps when part of its cost is not stored', function () {
+it('prices a request recorded at $0 from the usage the row keeps when part of its cost is not stored', function (): void {
     $request = storedRequest(['provider' => 'anthropic', 'model' => 'Claude X', 'snapshot' => 'claude-x', 'total_cost_in_cents' => 0]);
 
-    app(RecalculateCosts::class)();
+    resolve(RecalculateCosts::class)();
 
     // Claude X (in 300, out 1500): (1,000×300 + 500×1,500) / 1M
     expect($request->refresh()->total_cost_in_cents)->toEqualWithDelta(1.05, 1e-9);
 });
 
-it('recalculates a request without cache writes on a model with a 1-hour cache-write price', function () {
+it('recalculates a request without cache writes on a model with a 1-hour cache-write price', function (): void {
     $request = storedRequest(['model' => 'cache-x', 'snapshot' => 'cache-x', 'cache_write_tokens' => 0, 'total_cost_in_cents' => 9]);
 
-    app(RecalculateCosts::class)();
+    resolve(RecalculateCosts::class)();
 
     // cache-x (in 100, out 400): (1,000×100 + 500×400) / 1M
     expect($request->refresh()->total_cost_in_cents)->toEqualWithDelta(0.3, 1e-9);
 });
 
-it('prices a request at the price of its own date', function () {
+it('prices a request at the price of its own date', function (): void {
     File::delete($this->bundled);
     $this->bundled = FakeCatalogs::useBundled(['openai' => ['currency' => 'USD', 'models' => ['gpt-x' => ['tiers' => [
         ['tier' => 'standard', 'input_price' => 100, 'output_price' => 400],
@@ -165,36 +165,36 @@ it('prices a request at the price of its own date', function () {
     $before = storedRequest(['total_cost_in_cents' => 0, 'created_at' => '2026-05-01 10:00:00', 'started_at' => '2026-05-01 10:00:00']);
     $after = storedRequest(['total_cost_in_cents' => 0, 'created_at' => '2026-07-01 10:00:00', 'started_at' => '2026-07-01 10:00:00']);
 
-    app(RecalculateCosts::class)();
+    resolve(RecalculateCosts::class)();
 
     // Before 1 June (in 100, out 400): 0.3; from 1 June (in 200, out 800): 0.6
     expect($before->refresh()->total_cost_in_cents)->toEqualWithDelta(0.3, 1e-9)
         ->and($after->refresh()->total_cost_in_cents)->toEqualWithDelta(0.6, 1e-9);
 });
 
-it('rebuilds the daily stats of the days it changed', function () {
+it('rebuilds the daily stats of the days it changed', function (): void {
     storedRequest(['total_cost_in_cents' => 0, 'created_at' => now()->subDay()]);
 
-    app(RecalculateCosts::class)();
+    resolve(RecalculateCosts::class)();
 
     // GPT X (in 100, out 400): (1,000×100 + 500×400) / 1M
     expect((float) SpectraDailyStat::query()->whereNull('trackable_type')->sum('total_cost_in_cents'))->toEqualWithDelta(0.3, 1e-9);
 });
 
-it('changes nothing when cost tracking is off', function () {
+it('changes nothing when cost tracking is off', function (): void {
     config(['spectra.costs.enabled' => false]);
     $request = storedRequest(['total_cost_in_cents' => 0]);
 
-    $result = app(RecalculateCosts::class)();
+    $result = resolve(RecalculateCosts::class)();
 
     expect($result['updated'])->toBe(0)
         ->and($request->refresh()->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-9);
 });
 
-describe('from the dashboard', function () {
-    it('refuses a recalculation without the manageSpectra gate', function () {
+describe('from the dashboard', function (): void {
+    it('refuses a recalculation without the manageSpectra gate', function (): void {
         Queue::fake();
-        Gate::define('manageSpectra', fn ($user = null) => false);
+        Gate::define('manageSpectra', fn ($user = null): false => false);
 
         $this->getJson('/spectra/api/maintenance/pricing')->assertJsonPath('can_manage', false);
         $this->postJson('/spectra/api/maintenance/pricing/recalculate')->assertForbidden();
@@ -202,7 +202,7 @@ describe('from the dashboard', function () {
         Queue::assertNothingPushed();
     });
 
-    it('queues the recalculation when Spectra\'s queue is on', function () {
+    it("queues the recalculation when Spectra's queue is on", function (): void {
         Queue::fake();
         config(['spectra.queue.enabled' => true, 'spectra.queue.queue' => 'spectra']);
         $request = storedRequest(['total_cost_in_cents' => 0]);
@@ -218,7 +218,7 @@ describe('from the dashboard', function () {
         expect($request->refresh()->total_cost_in_cents)->toEqualWithDelta(0.0, 1e-9);
     });
 
-    it('shows what the queued recalculation changed once the job has run', function () {
+    it('shows what the queued recalculation changed once the job has run', function (): void {
         config(['spectra.queue.enabled' => true, 'spectra.queue.connection' => 'sync']);
         $request = storedRequest(['total_cost_in_cents' => 0]);
 
@@ -232,7 +232,7 @@ describe('from the dashboard', function () {
         expect($request->refresh()->total_cost_in_cents)->toEqualWithDelta(0.3, 1e-9);
     });
 
-    it('recalculates during the request when Spectra\'s queue is off', function () {
+    it("recalculates during the request when Spectra's queue is off", function (): void {
         Queue::fake();
         config(['spectra.queue.enabled' => false]);
         $request = storedRequest(['total_cost_in_cents' => 0]);

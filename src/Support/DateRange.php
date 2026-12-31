@@ -38,13 +38,13 @@ readonly class DateRange
         $period = $request->input('period', $period);
 
         if ($period === 'all') {
-            return new self(null, null);
+            return new self(start: null, end: null);
         }
 
         if ($request->filled('start_date') && $request->filled('end_date')) {
             // Dates that don't parse fall back to the preset period below.
             $range = rescue(
-                fn () => self::fromDates($request->string('start_date')->toString(), $request->string('end_date')->toString()),
+                fn (): DateRange => self::fromDates($request->string('start_date')->toString(), $request->string('end_date')->toString()),
                 report: false,
             );
 
@@ -63,7 +63,7 @@ readonly class DateRange
     {
         $preset = DashboardPeriod::tryFrom($period) ?? DashboardPeriod::Month;
 
-        return new self($preset->start(), null);
+        return new self($preset->start(), end: null);
     }
 
     /**
@@ -94,11 +94,11 @@ readonly class DateRange
      */
     public function apply(Builder $query, string $column = 'created_at'): void
     {
-        if ($this->start === null) {
+        if (! $this->start instanceof CarbonInterface) {
             return;
         }
 
-        if ($this->end !== null) {
+        if ($this->end instanceof CarbonInterface) {
             $query->whereBetween($column, [$this->start, $this->end]);
 
             return;

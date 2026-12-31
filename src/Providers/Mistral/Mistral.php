@@ -6,6 +6,7 @@ namespace Spectra\Providers\Mistral;
 
 use Spectra\Contracts\ExtractsPricingTierFromRequest;
 use Spectra\Contracts\ExtractsPricingTierFromResponse;
+use Spectra\Contracts\Handler;
 use Spectra\Enums\PricingTier;
 use Spectra\Providers\Mistral\Handlers\ChatHandler;
 use Spectra\Providers\Mistral\Handlers\EmbeddingHandler;
@@ -41,15 +42,17 @@ class Mistral extends Provider implements ExtractsPricingTierFromRequest, Extrac
 
     /**
      * Get the handlers for Mistral embeddings, chat, transcription, speech and OCR.
+     *
+     * @return list<Handler>
      */
     public function handlers(): array
     {
         return [
-            app(EmbeddingHandler::class),
-            app(ChatHandler::class),
-            app(TranscriptionHandler::class),
-            app(SpeechHandler::class),
-            app(OcrHandler::class),
+            resolve(EmbeddingHandler::class),
+            resolve(ChatHandler::class),
+            resolve(TranscriptionHandler::class),
+            resolve(SpeechHandler::class),
+            resolve(OcrHandler::class),
         ];
     }
 

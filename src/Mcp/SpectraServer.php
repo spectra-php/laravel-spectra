@@ -24,8 +24,8 @@ use Spectra\Support\DashboardAssets;
  * costs and errors. Every tool only reads, and every tool needs the
  * `viewSpectra` gate, like the dashboard.
  */
-#[Name('Spectra')]
-#[Instructions(<<<'MARKDOWN'
+#[Name(value: 'Spectra')]
+#[Instructions(value: <<<'MARKDOWN'
     Spectra records every call this Laravel app makes to an AI provider (OpenAI, Anthropic, Google, ...): the model, the prompt and reply, tokens, cost, latency and errors. Use these tools to answer questions about the app's AI usage and to debug its AI features.
 
     - A request is one call to a provider. A trace groups the calls made for one piece of work (an HTTP request, a job, an agent run). A conversation groups the calls of one chat across turns. A trackable is the model a call is billed to, usually a user or a team.

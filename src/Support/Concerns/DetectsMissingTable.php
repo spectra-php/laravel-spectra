@@ -24,7 +24,7 @@ trait DetectsMissingTable
         $code = Value::string($e->errorInfo[0] ?? $e->getCode());
 
         // MySQL, MariaDB and SQL Server use 42S02, Postgres 42P01; SQLite only says so in words.
-        return in_array($code, ['42S02', '42P01'], true)
+        return in_array($code, ['42S02', '42P01'], strict: true)
             || Str::contains(Value::string($e->errorInfo[2] ?? ''), 'no such table');
     }
 }

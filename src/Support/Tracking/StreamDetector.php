@@ -30,7 +30,7 @@ class StreamDetector
     ): bool {
         // Binary endpoints (TTS audio, images) are chunked but not streams.
         if (filled($endpoint)) {
-            $handler = app(ProviderRegistry::class)->provider($provider)?->resolveHandler($endpoint);
+            $handler = resolve(ProviderRegistry::class)->provider($provider)?->resolveHandler($endpoint);
             if ($handler instanceof ReturnsBinaryResponse) {
                 return false;
             }

@@ -31,9 +31,9 @@ function budgetPayload(User $user, array $limits, array $overrides = []): array
     ];
 }
 
-beforeEach(function () {
-    Gate::define('viewSpectra', fn ($user = null) => true);
-    Gate::define('manageSpectra', fn ($user = null) => true);
+beforeEach(function (): void {
+    Gate::define('viewSpectra', fn ($user = null): true => true);
+    Gate::define('manageSpectra', fn ($user = null): true => true);
 
     $this->user = User::query()->create([
         'name' => 'Budget User',
@@ -42,8 +42,8 @@ beforeEach(function () {
     ]);
 });
 
-describe('showing', function () {
-    it('shows a budget set in code with what is used against each limit', function () {
+describe('showing', function (): void {
+    it('shows a budget set in code with what is used against each limit', function (): void {
         $this->user->configureAiBudget()
             ->monthlyCostLimitInCents(2000)
             ->dailyRequestLimit(50)
@@ -65,7 +65,7 @@ describe('showing', function () {
             ]);
     });
 
-    it('answers with no budget for a trackable that has none', function () {
+    it('answers with no budget for a trackable that has none', function (): void {
         $this->getJson(budgetUri($this->user).'?type='.urlencode($this->user->getMorphClass()))
             ->assertOk()
             ->assertJsonPath('exists', false)
@@ -73,7 +73,7 @@ describe('showing', function () {
             ->assertJsonPath('can_manage', true);
     });
 
-    it('still shows a budget that is switched off', function () {
+    it('still shows a budget that is switched off', function (): void {
         $this->user->configureAiBudget()->dailyTokenLimit(1000)->save();
         $this->user->disableAiBudget();
 
@@ -84,14 +84,14 @@ describe('showing', function () {
             ->assertJsonPath('limits.0.limit', 1000);
     });
 
-    it('refuses a request that names no trackable type', function () {
+    it('refuses a request that names no trackable type', function (): void {
         $this->getJson(budgetUri($this->user))->assertJsonValidationErrors('type');
     });
 });
 
-describe('saving', function () {
-    it('saves a budget the app then enforces on a route with the budget middleware', function () {
-        Route::post('/ai/generate', fn () => 'ok')->middleware('spectra.budget');
+describe('saving', function (): void {
+    it('saves a budget the app then enforces on a route with the budget middleware', function (): void {
+        Route::post('/ai/generate', fn (): string => 'ok')->middleware('spectra.budget');
 
         $this->putJson(budgetUri($this->user), budgetPayload($this->user, [
             ['metric' => 'requests', 'period' => 'daily', 'limit' => 2],
@@ -104,7 +104,7 @@ describe('saving', function () {
             ->assertJsonPath('limit', 2);
     });
 
-    it('stores every kind of limit in the column the budget builder writes', function () {
+    it('stores every kind of limit in the column the budget builder writes', function (): void {
         $this->putJson(budgetUri($this->user), budgetPayload($this->user, [
             ['metric' => 'cost', 'period' => 'monthly', 'limit' => 2500],
             ['metric' => 'tokens', 'period' => 'total', 'limit' => 1000000],
@@ -120,7 +120,7 @@ describe('saving', function () {
             ->and(SpectraBudget::query()->count())->toBe(1);
     });
 
-    it('changes a budget set in code, keeping its thresholds and allowed models and clearing a limit that was removed', function () {
+    it('changes a budget set in code, keeping its thresholds and allowed models and clearing a limit that was removed', function (): void {
         $this->user->configureAiBudget()
             ->dailyCostLimitInCents(500)
             ->monthlyTokenLimit(90000)
@@ -143,7 +143,7 @@ describe('saving', function () {
             ->and(SpectraBudget::query()->count())->toBe(1);
     });
 
-    it('stops enforcing a budget that is switched off and keeps its limits', function () {
+    it('stops enforcing a budget that is switched off and keeps its limits', function (): void {
         SpectraRequest::factory()->forTrackable($this->user)->count(3)->create();
 
         $this->putJson(budgetUri($this->user), budgetPayload($this->user, [
@@ -154,7 +154,7 @@ describe('saving', function () {
             ->and($this->user->aiBudget()->first()->daily_request_limit)->toBe(1);
     });
 
-    it('saves a budget for a trackable keyed by a uuid under a morph map alias', function () {
+    it('saves a budget for a trackable keyed by a uuid under a morph map alias', function (): void {
         Relation::morphMap(['member' => User::class]);
         $id = (string) Str::uuid();
 
@@ -169,9 +169,9 @@ describe('saving', function () {
         $this->getJson("/spectra/api/trackables/view/{$id}/budget?type=member")
             ->assertOk()
             ->assertJsonPath('limits', [['metric' => 'tokens', 'period' => 'daily', 'used' => 120, 'limit' => 5000]]);
-    })->after(fn () => Relation::morphMap([], false));
+    })->after(fn () => Relation::morphMap([], merge: false));
 
-    it('rejects limits the budget cannot hold', function (array $limits, string $error) {
+    it('rejects limits the budget cannot hold', function (array $limits, string $error): void {
         $this->putJson(budgetUri($this->user), budgetPayload($this->user, $limits))
             ->assertUnprocessable()
             ->assertJsonValidationErrors($error);
@@ -190,8 +190,8 @@ describe('saving', function () {
     ]);
 });
 
-describe('removing', function () {
-    it('removes the budget so nothing limits the trackable', function () {
+describe('removing', function (): void {
+    it('removes the budget so nothing limits the trackable', function (): void {
         $this->user->configureAiBudget()->dailyRequestLimit(1)->save();
         SpectraRequest::factory()->forTrackable($this->user)->count(2)->create();
 
@@ -202,8 +202,8 @@ describe('removing', function () {
     });
 });
 
-describe('access', function () {
-    it('shows the budget read-only when budgets cannot be changed', function (Closure $deny) {
+describe('access', function (): void {
+    it('shows the budget read-only when budgets cannot be changed', function (Closure $deny): void {
         $deny();
         $this->user->configureAiBudget()->dailyRequestLimit(10)->save();
 
@@ -212,11 +212,11 @@ describe('access', function () {
             ->assertJsonPath('exists', true)
             ->assertJsonPath('can_manage', false);
     })->with([
-        'the manageSpectra gate refuses' => [fn () => Gate::define('manageSpectra', fn ($user = null) => false)],
-        'dashboard.budgets is off' => [fn () => config()->set('spectra.dashboard.budgets', false)],
+        'the manageSpectra gate refuses' => [fn () => Gate::define('manageSpectra', fn ($user = null): false => false)],
+        'dashboard.budgets is off' => [fn () => config()->set('spectra.dashboard.budgets', value: false)],
     ]);
 
-    it('refuses to save or remove a budget when budgets cannot be changed', function (Closure $deny) {
+    it('refuses to save or remove a budget when budgets cannot be changed', function (Closure $deny): void {
         $deny();
         $this->user->configureAiBudget()->dailyRequestLimit(10)->save();
 
@@ -227,13 +227,13 @@ describe('access', function () {
 
         expect($this->user->aiBudget()->first()->daily_request_limit)->toBe(10);
     })->with([
-        'the manageSpectra gate refuses' => [fn () => Gate::define('manageSpectra', fn ($user = null) => false)],
-        'dashboard.budgets is off' => [fn () => config()->set('spectra.dashboard.budgets', false)],
+        'the manageSpectra gate refuses' => [fn () => Gate::define('manageSpectra', fn ($user = null): false => false)],
+        'dashboard.budgets is off' => [fn () => config()->set('spectra.dashboard.budgets', value: false)],
     ]);
 });
 
-describe('trackables list', function () {
-    it('marks only the trackables whose budget is switched on', function () {
+describe('trackables list', function (): void {
+    it('marks only the trackables whose budget is switched on', function (): void {
         $unlimited = User::query()->create(['name' => 'No Budget', 'email' => 'none@example.com', 'password' => 'password']);
         $paused = User::query()->create(['name' => 'Paused Budget', 'email' => 'paused@example.com', 'password' => 'password']);
         $this->user->configureAiBudget()->dailyRequestLimit(10)->save();
@@ -244,7 +244,7 @@ describe('trackables list', function () {
         }
 
         $rows = collect($this->getJson('/spectra/api/trackables?period=all')->assertOk()->json('data'))
-            ->mapWithKeys(fn (array $row) => [$row['trackable_id'] => $row['has_budget']]);
+            ->mapWithKeys(fn (array $row): array => [$row['trackable_id'] => $row['has_budget']]);
 
         expect($rows->all())->toEqual([
             (string) $this->user->getKey() => true,

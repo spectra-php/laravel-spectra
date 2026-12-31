@@ -6,8 +6,11 @@ namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spectra\Database\Factories\SpectraDashboardFactory;
 use Spectra\Enums\DashboardPeriod;
 use Spectra\Enums\DashboardSection;
 use Spectra\Support\Value;
@@ -29,8 +32,12 @@ use Spectra\Support\Value;
  * @property CarbonInterface|null $updated_at
  */
 #[Guarded(['id'])]
+#[UseFactory(factoryClass: SpectraDashboardFactory::class)]
 class SpectraDashboard extends Model
 {
+    /** @use HasFactory<SpectraDashboardFactory> */
+    use HasFactory;
+
     use HasUuids;
 
     protected $attributes = [
@@ -75,7 +82,7 @@ class SpectraDashboard extends Model
      */
     public function hasSection(DashboardSection $section): bool
     {
-        return in_array($section->value, $this->sections ?? [], true);
+        return in_array($section->value, $this->sections ?? [], strict: true);
     }
 
     /**
@@ -95,7 +102,7 @@ class SpectraDashboard extends Model
     public function enabledSections(): array
     {
         return array_values(array_map(
-            fn (DashboardSection $section) => $section->value,
+            fn (DashboardSection $section): string => $section->value,
             array_filter(DashboardSection::cases(), $this->hasSection(...)),
         ));
     }

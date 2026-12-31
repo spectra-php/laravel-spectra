@@ -46,6 +46,6 @@ trait MeasuresJobLatency
             return null;
         }
 
-        return rescue(fn () => Date::parse($value)->getTimestampMs(), null, false);
+        return rescue(fn () => Date::parse($value)->getTimestampMs(), report: false);
     }
 }

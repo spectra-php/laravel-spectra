@@ -58,8 +58,8 @@ class StatsAggregator
             // Usage only grows as a job progresses; a smaller number means a
             // poll returned less detail, not that usage went away. Only the
             // success/failure split, and what follows it, may move in both directions.
-            $movesBothWays = in_array($column, ['successful_count', 'failed_count'], true)
-                || ($outcomeChanged && in_array($column, ['total_cost_in_cents', 'total_latency_ms', 'latency_samples'], true));
+            $movesBothWays = in_array($column, ['successful_count', 'failed_count'], strict: true)
+                || ($outcomeChanged && in_array($column, ['total_cost_in_cents', 'total_latency_ms', 'latency_samples'], strict: true));
 
             $delta[$column] = $movesBothWays ? $change : max(0, $change);
         }
@@ -214,7 +214,7 @@ class StatsAggregator
      */
     protected function rebuildDay(CarbonInterface $day): int
     {
-        $hasKey = app(RollupSchema::class)->hasStatKey();
+        $hasKey = resolve(RollupSchema::class)->hasStatKey();
         $global = $this->groupedRows($day, ['provider', 'model', 'model_type'], $hasKey);
         $byTrackable = $this->groupedRows($day, ['provider', 'model', 'model_type', 'trackable_type', 'trackable_id'], $hasKey);
 
@@ -253,7 +253,7 @@ class StatsAggregator
             ->toBase()
             ->select($dimensions)
             ->whereBetween('created_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
-            ->when(in_array('trackable_type', $dimensions, true), fn ($query) => $query->whereNotNull('trackable_type')->whereNotNull('trackable_id'))
+            ->when(in_array('trackable_type', $dimensions, strict: true), fn ($query) => $query->whereNotNull('trackable_type')->whereNotNull('trackable_id'))
             ->selectRaw('COUNT(*) as request_count')
             ->selectRaw("SUM(CASE WHEN {$successful} THEN 1 ELSE 0 END) as successful_count")
             ->selectRaw("SUM(CASE WHEN {$successful} THEN 0 ELSE 1 END) as failed_count")

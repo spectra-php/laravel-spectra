@@ -49,7 +49,7 @@ function inParallelWorkers(int $workers, Closure $callback): array
 {
     DB::disconnect();
     $files = [];
-    $startAt = microtime(true) + 0.3;
+    $startAt = microtime(as_float: true) + 0.3;
 
     for ($worker = 0; $worker < $workers; $worker++) {
         $file = tempnam(sys_get_temp_dir(), 'spectra-worker');
@@ -75,7 +75,7 @@ function inParallelWorkers(int $workers, Closure $callback): array
         pcntl_waitpid($pid, $status);
     }
 
-    $results = Arr::map($files, fn (string $file) => unserialize(File::get($file)));
+    $results = Arr::map($files, fn (string $file): mixed => unserialize(File::get($file)));
     File::delete($files);
 
     return $results;
@@ -86,10 +86,10 @@ function usesRealDatabaseServer(): bool
     return DB::connection()->getDriverName() !== 'sqlite' && function_exists('pcntl_fork');
 }
 
-describe('daily stat rows', function () {
-    it('adds to one global row, whose NULL trackable a unique index would not catch', function () {
+describe('daily stat rows', function (): void {
+    it('adds to one global row, whose NULL trackable a unique index would not catch', function (): void {
         foreach ([120, 80, 300] as $latency) {
-            SpectraDailyStat::accumulate('2026-11-06', 'openai', 'gpt-4o', 'text', null, null, ['request_count' => 1, 'total_cost_in_cents' => 1.5], $latency);
+            SpectraDailyStat::accumulate('2026-11-06', 'openai', 'gpt-4o', 'text', trackableType: null, trackableId: null, increments: ['request_count' => 1, 'total_cost_in_cents' => 1.5], latencyMs: $latency);
         }
 
         $stat = SpectraDailyStat::query()->sole();
@@ -101,7 +101,7 @@ describe('daily stat rows', function () {
             ->and($stat->stat_key)->not->toBeNull();
     });
 
-    it('keeps a day, model type and trackable apart', function () {
+    it('keeps a day, model type and trackable apart', function (): void {
         $add = fn (string $date, ?string $type, ?string $trackableType, ?string $id) => SpectraDailyStat::accumulate($date, 'openai', 'gpt-4o', $type, $trackableType, $id, ['request_count' => 1]);
 
         $add('2026-11-06', 'text', null, null);
@@ -113,8 +113,8 @@ describe('daily stat rows', function () {
         expect(SpectraDailyStat::query()->count())->toBe(5);
     });
 
-    it('takes a negative amount on an existing row and starts a new row at zero', function () {
-        $add = fn (array $amounts) => SpectraDailyStat::accumulate('2026-11-06', 'openai', 'gpt-4o', 'text', null, null, $amounts);
+    it('takes a negative amount on an existing row and starts a new row at zero', function (): void {
+        $add = fn (array $amounts) => SpectraDailyStat::accumulate('2026-11-06', 'openai', 'gpt-4o', 'text', trackableType: null, trackableId: null, increments: $amounts);
 
         $add(['successful_count' => -1, 'failed_count' => 1]);
         expect(SpectraDailyStat::query()->sole()->successful_count)->toBe(0);
@@ -127,20 +127,20 @@ describe('daily stat rows', function () {
             ->and($stat->failed_count)->toBe(2);
     });
 
-    it('does not touch the row for float noise', function () {
-        SpectraDailyStat::accumulate('2026-11-06', 'openai', 'gpt-4o', 'text', null, null, ['request_count' => 1]);
+    it('does not touch the row for float noise', function (): void {
+        SpectraDailyStat::accumulate('2026-11-06', 'openai', 'gpt-4o', 'text', trackableType: null, trackableId: null, increments: ['request_count' => 1]);
         $statements = 0;
-        DB::listen(function () use (&$statements) {
+        DB::listen(function () use (&$statements): void {
             $statements++;
         });
 
-        SpectraDailyStat::accumulate('2026-11-06', 'openai', 'gpt-4o', 'text', null, null, ['total_cost_in_cents' => 1.3877787807814E-17]);
+        SpectraDailyStat::accumulate('2026-11-06', 'openai', 'gpt-4o', 'text', trackableType: null, trackableId: null, increments: ['total_cost_in_cents' => 1.3877787807814E-17]);
 
         expect($statements)->toBe(0);
     });
 
-    it('still saves stats on the read-then-write path before the key migration has run', function () {
-        Schema::table('spectra_daily_stats', function ($table) {
+    it('still saves stats on the read-then-write path before the key migration has run', function (): void {
+        Schema::table('spectra_daily_stats', function ($table): void {
             $table->dropUnique('spectra_daily_stats_stat_key_unique');
             $table->dropColumn(['stat_key', 'latency_samples']);
         });
@@ -149,7 +149,7 @@ describe('daily stat rows', function () {
         foreach ([150, 90] as $latency) {
             $context = highVolumeContext();
             $context->latencyMs = $latency;
-            app(RequestPersister::class)->persist($context);
+            resolve(RequestPersister::class)->persist($context);
         }
 
         $stat = SpectraDailyStat::query()->sole();
@@ -158,10 +158,10 @@ describe('daily stat rows', function () {
             ->and($stat->min_latency_ms)->toBe(90);
     });
 
-    it('creates one row when every worker saves the first call of a model at once', function () {
-        $results = inParallelWorkers(8, function () {
+    it('creates one row when every worker saves the first call of a model at once', function (): void {
+        $results = inParallelWorkers(8, function (): string {
             foreach (range(1, 20) as $round) {
-                SpectraDailyStat::accumulate('2026-11-06', 'openai', "new-model-{$round}", 'text', null, null, ['request_count' => 1, 'total_cost_in_cents' => 0.5], 100);
+                SpectraDailyStat::accumulate('2026-11-06', 'openai', "new-model-{$round}", 'text', trackableType: null, trackableId: null, increments: ['request_count' => 1, 'total_cost_in_cents' => 0.5], latencyMs: 100);
                 SpectraDailyStat::accumulate('2026-11-06', 'openai', "new-model-{$round}", 'text', 'App\\User', '7', ['request_count' => 1, 'total_cost_in_cents' => 0.5], 100);
             }
 
@@ -171,22 +171,23 @@ describe('daily stat rows', function () {
         expect($results)->each->toBe('done')
             ->and(SpectraDailyStat::query()->count())->toBe(40)
             ->and((int) SpectraDailyStat::query()->sum('request_count'))->toBe(320);
-    })->skip(fn () => ! usesRealDatabaseServer(), 'Needs a database server and pcntl.');
+    })->skip(fn (): bool => ! usesRealDatabaseServer(), 'Needs a database server and pcntl.');
 });
 
-describe('a retried or failing write', function () {
-    it('counts a call once when its job runs again', function () {
-        $attributes = app(RequestPersister::class)->buildAttributes(highVolumeContext(['trackable_type' => 'App\\User', 'trackable_id' => '1']));
+describe('a retried or failing write', function (): void {
+    it('counts a call once when its job runs again', function (): void {
+        $attributes = resolve(RequestPersister::class)->buildAttributes(highVolumeContext(['trackable_type' => 'App\\User', 'trackable_id' => '1']));
         $job = new PersistSpectraRequestJob($attributes, []);
 
-        $job->handle(app(RequestWriter::class));
+        $job->handle(resolve(RequestWriter::class));
+
         $writes = [];
-        DB::listen(function ($query) use (&$writes) {
+        DB::listen(function ($query) use (&$writes): void {
             if (Str::contains($query->sql, 'spectra_daily_stats') && ! Str::startsWith($query->sql, 'select')) {
                 $writes[] = $query->sql;
             }
         });
-        $job->handle(app(RequestWriter::class));
+        $job->handle(resolve(RequestWriter::class));
 
         expect(SpectraRequest::query()->count())->toBe(1)
             ->and((int) SpectraDailyStat::query()->whereNull('trackable_type')->sum('request_count'))->toBe(1)
@@ -194,7 +195,7 @@ describe('a retried or failing write', function () {
             ->and($writes)->toBe([]);
     });
 
-    it('counts a call once when its transaction deadlocks and runs again', function () {
+    it('counts a call once when its transaction deadlocks and runs again', function (): void {
         $failing = new class extends StatsAggregator
         {
             public int $attempts = 0;
@@ -209,14 +210,14 @@ describe('a retried or failing write', function () {
         app()->instance(StatsAggregator::class, $failing);
         app()->forgetInstance(RequestWriter::class);
 
-        app(RequestPersister::class)->persist(highVolumeContext());
+        resolve(RequestPersister::class)->persist(highVolumeContext());
 
         expect($failing->attempts)->toBe(2)
             ->and(SpectraRequest::query()->count())->toBe(1)
             ->and((int) SpectraDailyStat::query()->sum('request_count'))->toBe(1);
     });
 
-    it('saves the row and reports the failure when the stats keep failing', function () {
+    it('saves the row and reports the failure when the stats keep failing', function (): void {
         Exceptions::fake();
         app()->instance(StatsAggregator::class, new class extends StatsAggregator
         {
@@ -227,19 +228,19 @@ describe('a retried or failing write', function () {
         });
         app()->forgetInstance(RequestWriter::class);
 
-        app(RequestPersister::class)->persist(highVolumeContext());
+        resolve(RequestPersister::class)->persist(highVolumeContext());
 
         expect(SpectraRequest::query()->count())->toBe(1);
         Exceptions::assertReported(RuntimeException::class);
     });
 
-    it('saves the row and its stats in one transaction, so a dead worker\'s retry still counts the call', function () {
+    it("saves the row and its stats in one transaction, so a dead worker's retry still counts the call", function (): void {
         $statements = [];
-        DB::listen(function ($query) use (&$statements) {
+        DB::listen(function ($query) use (&$statements): void {
             $statements[] = [$query->sql, DB::transactionLevel()];
         });
 
-        app(RequestPersister::class)->persist(highVolumeContext());
+        resolve(RequestPersister::class)->persist(highVolumeContext());
 
         $writes = Arr::where($statements, fn (array $statement) => Str::contains($statement[0], ['insert into', 'update ']));
 
@@ -251,10 +252,10 @@ describe('a retried or failing write', function () {
     });
 });
 
-describe('inside the host app\'s transaction', function () {
-    it('writes the stats after the commit, not while the transaction holds the row', function () {
-        DB::transaction(function () {
-            app(RequestPersister::class)->persist(highVolumeContext());
+describe("inside the host app's transaction", function (): void {
+    it('writes the stats after the commit, not while the transaction holds the row', function (): void {
+        DB::transaction(function (): void {
+            resolve(RequestPersister::class)->persist(highVolumeContext());
 
             expect(SpectraRequest::query()->count())->toBe(1)
                 ->and(SpectraDailyStat::query()->count())->toBe(0);
@@ -263,24 +264,24 @@ describe('inside the host app\'s transaction', function () {
         expect((int) SpectraDailyStat::query()->sum('request_count'))->toBe(1);
     });
 
-    it('keeps neither the row nor the stats when the app rolls back', function () {
+    it('keeps neither the row nor the stats when the app rolls back', function (): void {
         DB::beginTransaction();
-        app(RequestPersister::class)->persist(highVolumeContext());
+        resolve(RequestPersister::class)->persist(highVolumeContext());
         DB::rollBack();
 
         expect(SpectraRequest::query()->count())->toBe(0)
             ->and(SpectraDailyStat::query()->count())->toBe(0);
     });
 
-    it('updates the row another worker saved first and lets the app\'s transaction carry on', function () {
-        $first = app(RequestPersister::class)->persist(highVolumeContext(['response_id' => 'resp_shared']));
+    it("updates the row another worker saved first and lets the app's transaction carry on", function (): void {
+        $first = resolve(RequestPersister::class)->persist(highVolumeContext(['response_id' => 'resp_shared']));
         DB::table('users')->insert(['name' => 'Before', 'email' => 'a@example.test', 'password' => 'x']);
 
-        DB::transaction(function () {
-            $attributes = app(RequestPersister::class)->buildAttributes(highVolumeContext(['response_id' => 'resp_shared']));
+        DB::transaction(function (): void {
+            $attributes = resolve(RequestPersister::class)->buildAttributes(highVolumeContext(['response_id' => 'resp_shared']));
 
             // No lookup first, as for a call that is not polled, so the insert meets the other worker's row.
-            app(RequestWriter::class)->write([...$attributes, 'completion_tokens' => 9], mayExist: false);
+            resolve(RequestWriter::class)->write([...$attributes, 'completion_tokens' => 9], mayExist: false);
 
             DB::table('users')->update(['name' => 'After']);
         });
@@ -292,15 +293,16 @@ describe('inside the host app\'s transaction', function () {
             ->and(DB::table('users')->value('name'))->toBe('After');
     });
 
-    it('lets the app\'s transaction carry on when saving the call fails', function () {
+    it("lets the app's transaction carry on when saving the call fails", function (): void {
         Exceptions::fake();
         DB::table('users')->insert(['name' => 'Before', 'email' => 'a@example.test', 'password' => 'x']);
 
-        DB::transaction(function () {
+        DB::transaction(function (): void {
             // ip_address is 45 characters, so the insert fails.
             $context = highVolumeContext();
             $context->ipAddress = str_repeat('1', 100);
-            app(RequestPersister::class)->persist($context);
+
+            resolve(RequestPersister::class)->persist($context);
 
             DB::table('users')->update(['name' => 'After']);
         });
@@ -308,22 +310,22 @@ describe('inside the host app\'s transaction', function () {
         expect(DB::table('users')->value('name'))->toBe('After')
             ->and(SpectraRequest::query()->count())->toBe(0);
         Exceptions::assertReported(QueryException::class);
-    })->skip(fn () => DB::connection()->getDriverName() === 'sqlite', 'SQLite accepts any length, so nothing fails.');
+    })->skip(fn (): bool => DB::connection()->getDriverName() === 'sqlite', 'SQLite accepts any length, so nothing fails.');
 
-    it('never rolls back the app\'s work when transactions track models in opposite orders', function () {
-        DB::table('users')->insert(Arr::map(range(1, 6), fn (int $id) => ['id' => $id, 'name' => 'New', 'email' => "u{$id}@example.test", 'password' => 'x']));
+    it("never rolls back the app's work when transactions track models in opposite orders", function (): void {
+        DB::table('users')->insert(Arr::map(range(1, 6), fn (int $id): array => ['id' => $id, 'name' => 'New', 'email' => "u{$id}@example.test", 'password' => 'x']));
 
-        $results = inParallelWorkers(6, function (int $worker) {
+        $results = inParallelWorkers(6, function (int $worker): int {
             $failures = 0;
 
             foreach (range(1, 15) as $round) {
                 $models = $round % 2 === $worker % 2 ? ['gpt-4o', 'gpt-4o-mini'] : ['gpt-4o-mini', 'gpt-4o'];
 
                 try {
-                    DB::transaction(function () use ($models, $worker, $round) {
-                        app(RequestPersister::class)->persist(highVolumeContext(['model' => $models[0]]));
+                    DB::transaction(function () use ($models, $worker, $round): void {
+                        resolve(RequestPersister::class)->persist(highVolumeContext(['model' => $models[0]]));
                         Sleep::usleep(2000);
-                        app(RequestPersister::class)->persist(highVolumeContext(['model' => $models[1]]));
+                        resolve(RequestPersister::class)->persist(highVolumeContext(['model' => $models[1]]));
                         DB::table('users')->where('id', $worker + 1)->update(['name' => "Round {$round}"]);
                     });
                 } catch (Throwable) {
@@ -338,15 +340,15 @@ describe('inside the host app\'s transaction', function () {
             ->and(SpectraRequest::query()->count())->toBe(180)
             ->and((int) SpectraDailyStat::query()->sum('request_count'))->toBe(180)
             ->and(DB::table('users')->where('name', 'Round 15')->count())->toBe(6);
-    })->skip(fn () => ! usesRealDatabaseServer(), 'Needs a database server and pcntl.');
+    })->skip(fn (): bool => ! usesRealDatabaseServer(), 'Needs a database server and pcntl.');
 });
 
-describe('many workers saving', function () {
-    it('neither loses nor double-counts a call', function () {
-        $results = inParallelWorkers(8, function (int $worker) {
+describe('many workers saving', function (): void {
+    it('neither loses nor double-counts a call', function (): void {
+        $results = inParallelWorkers(8, function (int $worker): string {
             foreach (range(1, 25) as $call) {
                 $context = highVolumeContext(['trackable_type' => 'App\\User', 'trackable_id' => (string) ($worker % 2), 'model' => $call % 2 === 0 ? 'gpt-4o' : 'gpt-4o-mini']);
-                app(RequestPersister::class)->persist($context);
+                resolve(RequestPersister::class)->persist($context);
             }
 
             return 'done';
@@ -357,5 +359,5 @@ describe('many workers saving', function () {
             ->and((int) SpectraDailyStat::query()->whereNull('trackable_type')->sum('request_count'))->toBe(200)
             ->and((int) SpectraDailyStat::query()->whereNotNull('trackable_type')->sum('request_count'))->toBe(200)
             ->and(SpectraDailyStat::query()->whereNull('trackable_type')->count())->toBe(2);
-    })->skip(fn () => ! usesRealDatabaseServer(), 'Needs a database server and pcntl.');
+    })->skip(fn (): bool => ! usesRealDatabaseServer(), 'Needs a database server and pcntl.');
 });

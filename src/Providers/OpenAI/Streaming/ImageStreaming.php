@@ -41,7 +41,7 @@ class ImageStreaming extends StreamHandler
      */
     public function usage(array $data, array $currentUsage): array
     {
-        if (! in_array($data['type'] ?? null, self::COMPLETED_EVENTS, true) || ! is_array($data['usage'] ?? null)) {
+        if (! in_array($data['type'] ?? null, self::COMPLETED_EVENTS, strict: true) || ! is_array($data['usage'] ?? null)) {
             return $currentUsage;
         }
 
@@ -55,7 +55,7 @@ class ImageStreaming extends StreamHandler
      */
     public function finishReason(array $data): ?string
     {
-        return in_array($data['type'] ?? null, self::COMPLETED_EVENTS, true) ? 'completed' : null;
+        return in_array($data['type'] ?? null, self::COMPLETED_EVENTS, strict: true) ? 'completed' : null;
     }
 
     /**

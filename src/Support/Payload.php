@@ -80,7 +80,7 @@ class Payload
     private static function decodeObject(object $value): mixed
     {
         try {
-            return json_decode(json_encode($value, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+            return json_decode(json_encode($value, JSON_THROW_ON_ERROR), associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return [];
         }

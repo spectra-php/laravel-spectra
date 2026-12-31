@@ -32,7 +32,7 @@ class GetScoreSummary
      */
     public function __invoke(DateRange $dateRange): Collection
     {
-        return rescue(fn () => $this->getSummaries($dateRange), new Collection, report: false);
+        return rescue(fn (): Collection => $this->getSummaries($dateRange), new Collection, report: false);
     }
 
     /**
@@ -64,7 +64,7 @@ class GetScoreSummary
             ->get()
             ->groupBy('name');
 
-        return $rows->map(fn (stdClass $row) => new ScoreSummary(
+        return $rows->map(fn (stdClass $row): ScoreSummary => new ScoreSummary(
             name: Value::string($row->name),
             type: Value::string($row->type),
             count: Value::int($row->score_count),
@@ -74,7 +74,7 @@ class GetScoreSummary
             labels: $row->type === ScoreType::Categorical->value
                 ? ($labels->get(Value::string($row->name)) ?? new Collection)
                     ->take(self::TOP_LABELS)
-                    ->map(fn (stdClass $label) => ['label' => Value::string($label->label), 'count' => Value::int($label->label_count)])
+                    ->map(fn (stdClass $label): array => ['label' => Value::string($label->label), 'count' => Value::int($label->label_count)])
                     ->values()
                     ->all()
                 : [],

@@ -62,20 +62,20 @@ function seedMixedOutcomeRequests(): void
     ]);
 }
 
-it('excludes failed requests from cost and latency in the overview stats but counts them', function () {
+it('excludes failed requests from cost and latency in the overview stats but counts them', function (): void {
     seedMixedOutcomeRequests();
 
-    $stats = app(GetOverviewStats::class)(DateRange::fromRequest(new Request), 'full');
+    $stats = resolve(GetOverviewStats::class)(DateRange::fromRequest(new Request), 'full');
 
     expect($stats->total_requests)->toBe(4)
         ->and($stats->total_cost_in_cents)->toEqualWithDelta(300.0, 1e-9)
         ->and($stats->avg_latency)->toBe(200.0);
 });
 
-it('excludes failed requests from cost and latency in the model type breakdown', function () {
+it('excludes failed requests from cost and latency in the model type breakdown', function (): void {
     seedMixedOutcomeRequests();
 
-    $rows = app(GetModelTypeBreakdown::class)(DateRange::fromRequest(new Request), 'full');
+    $rows = resolve(GetModelTypeBreakdown::class)(DateRange::fromRequest(new Request), 'full');
     $text = $rows->firstWhere('model_type', 'text');
 
     expect($text->count)->toBe(4)
@@ -83,46 +83,46 @@ it('excludes failed requests from cost and latency in the model type breakdown',
         ->and((float) $text->avg_latency)->toBe(200.0);
 });
 
-it('excludes failed requests from trackable stats cost and latency', function () {
+it('excludes failed requests from trackable stats cost and latency', function (): void {
     seedMixedOutcomeRequests();
 
-    $stats = app(GetTrackableStats::class)('App\\Models\\User', '1', DateRange::fromRequest(new Request));
+    $stats = resolve(GetTrackableStats::class)('App\\Models\\User', '1', DateRange::fromRequest(new Request));
 
     expect($stats->total_requests)->toBe(4)
         ->and($stats->total_cost)->toEqualWithDelta(300.0, 1e-9)
         ->and($stats->avg_latency)->toBe(200.0);
 });
 
-it('excludes failed requests from trackable latency-by-model-type cost', function () {
+it('excludes failed requests from trackable latency-by-model-type cost', function (): void {
     seedMixedOutcomeRequests();
 
-    $rows = app(GetTrackableLatencyByModelType::class)('App\\Models\\User', '1', DateRange::fromRequest(new Request));
+    $rows = resolve(GetTrackableLatencyByModelType::class)('App\\Models\\User', '1', DateRange::fromRequest(new Request));
     $text = $rows->firstWhere('model_type', 'text');
 
     expect((float) $text->cost)->toEqualWithDelta(300.0, 1e-9)
         ->and((float) $text->avg_latency)->toBe(200.0);
 });
 
-it('excludes failed requests from trackable usage-by-provider cost', function () {
+it('excludes failed requests from trackable usage-by-provider cost', function (): void {
     seedMixedOutcomeRequests();
 
-    $rows = app(GetTrackableUsageByProvider::class)('App\\Models\\User', '1', DateRange::fromRequest(new Request));
+    $rows = resolve(GetTrackableUsageByProvider::class)('App\\Models\\User', '1', DateRange::fromRequest(new Request));
 
     expect($rows->first()->cost)->toEqualWithDelta(300.0, 1e-9)
         ->and($rows->first()->requests)->toBe(4);
 });
 
-it('excludes failed requests from the trackables summary cost', function () {
+it('excludes failed requests from the trackables summary cost', function (): void {
     seedMixedOutcomeRequests();
 
-    $summary = app(GetTrackablesSummary::class)(new Request, DateRange::fromRequest(new Request));
+    $summary = resolve(GetTrackablesSummary::class)(new Request, DateRange::fromRequest(new Request));
 
     expect($summary->total_requests)->toBe(4)
         ->and($summary->total_cost)->toEqualWithDelta(300.0, 1e-9)
         ->and($summary->avg_latency)->toBe(200.0);
 });
 
-it('counts 3xx responses and 2xx answers with an error as failed so success and failure cover every request', function () {
+it('counts 3xx responses and 2xx answers with an error as failed so success and failure cover every request', function (): void {
     SpectraRequest::factory()->create(['status_code' => 200]);
     SpectraRequest::factory()->create(['status_code' => 301]);
     SpectraRequest::factory()->create(['status_code' => 500]);
@@ -139,7 +139,7 @@ it('counts 3xx responses and 2xx answers with an error as failed so success and 
         ->and((new UsageQueryBuilder)->successful()->count())->toBe(1);
 });
 
-it('does not truncate fractional-cent costs in usage stats', function () {
+it('does not truncate fractional-cent costs in usage stats', function (): void {
     SpectraRequest::factory()->create(['status_code' => 200, 'total_cost_in_cents' => 0.4567]);
 
     $stats = (new UsageQueryBuilder)->stats();
@@ -147,7 +147,7 @@ it('does not truncate fractional-cent costs in usage stats', function () {
     expect($stats->totalCostInCents)->toEqualWithDelta(0.4567, 0.0001);
 });
 
-it('groups costs into one row per calendar month', function () {
+it('groups costs into one row per calendar month', function (): void {
     SpectraRequest::factory()->create([
         'status_code' => 200,
         'total_cost_in_cents' => 150,

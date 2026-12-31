@@ -44,7 +44,7 @@ class GetDashboardTraces
         /** @var array<int, stdClass> $traces */
         $traces = $paginated->items();
 
-        $calls = $scope->calls()->whereIn('trace_id', array_map(fn (stdClass $trace) => Value::string($trace->trace_id), $traces));
+        $calls = $scope->calls()->whereIn('trace_id', array_map(fn (stdClass $trace): string => Value::string($trace->trace_id), $traces));
 
         $durations = $calls->clone()->toBase()
             ->select('trace_id')
@@ -56,10 +56,10 @@ class GetDashboardTraces
             ->select(['trace_id', 'provider', 'model'])
             ->distinct()
             ->get()
-            ->groupBy(fn (SpectraRequest $call) => (string) $call->trace_id);
+            ->groupBy(fn (SpectraRequest $call): string => (string) $call->trace_id);
 
         return new DashboardPageResponse(
-            data: array_map(fn (stdClass $trace) => [
+            data: array_map(fn (stdClass $trace): array => [
                 'trace_id' => Value::string($trace->trace_id),
                 'request_count' => Value::int($trace->requests),
                 'failed_count' => Value::int($trace->failed),
@@ -68,7 +68,7 @@ class GetDashboardTraces
                 'started_at' => Date::parse(Value::string($trace->first_started_at))->format(self::ISO_MILLISECONDS),
                 'duration_ms' => (int) round(Value::float($durations->get(Value::string($trace->trace_id), 0))),
                 'models' => $models->get(Value::string($trace->trace_id), new Collection)
-                    ->map(fn (SpectraRequest $call) => ['provider' => $call->provider, 'model' => $call->model])
+                    ->map(fn (SpectraRequest $call): array => ['provider' => $call->provider, 'model' => $call->model])
                     ->values()
                     ->all(),
             ], $traces),

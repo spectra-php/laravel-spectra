@@ -71,7 +71,7 @@ class VideoHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
     public function extractResponse(array $response): ?string
     {
         $urls = collect($this->videos($response))
-            ->map(fn (array $video) => is_string($video['url'] ?? null) ? $video['url'] : null)
+            ->map(fn (array $video): ?string => is_string($video['url'] ?? null) ? $video['url'] : null)
             ->filter()
             ->all();
 
@@ -96,7 +96,7 @@ class VideoHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
      */
     public function storeMedia(string $requestId, array $responseData, ?string $rawBody = null): array
     {
-        $persister = app(MediaPersister::class);
+        $persister = resolve(MediaPersister::class);
         $stored = [];
 
         foreach ($this->videos($responseData) as $index => $video) {
@@ -150,7 +150,7 @@ class VideoHandler implements ExtractsModelFromRequest, Handler, HasFinishReason
         $videos = $output['videos'] ?? [];
 
         return is_array($videos)
-            ? collect($videos)->filter(fn (mixed $video) => is_array($video) && isset($video['url']))->values()->all()
+            ? collect($videos)->filter(fn (mixed $video): bool => is_array($video) && isset($video['url']))->values()->all()
             : [];
     }
 

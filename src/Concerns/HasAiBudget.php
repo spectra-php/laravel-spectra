@@ -47,7 +47,7 @@ trait HasAiBudget
      */
     public function hasExceededBudget(string $provider, string $model): bool
     {
-        $enforcer = app(BudgetEnforcer::class);
+        $enforcer = resolve(BudgetEnforcer::class);
         $result = $enforcer->check($this, $provider, $model);
 
         return ! $result->allowed;
@@ -58,7 +58,7 @@ trait HasAiBudget
      */
     public function getBudgetStatus(?string $provider = null, ?string $model = null): BudgetStatus
     {
-        $enforcer = app(BudgetEnforcer::class);
+        $enforcer = resolve(BudgetEnforcer::class);
 
         return $enforcer->check(
             $this,
@@ -78,7 +78,7 @@ trait HasAiBudget
             return new RemainingBudget;
         }
 
-        $enforcer = app(BudgetEnforcer::class);
+        $enforcer = resolve(BudgetEnforcer::class);
         $usage = $enforcer->getUsage($this);
 
         return new RemainingBudget(

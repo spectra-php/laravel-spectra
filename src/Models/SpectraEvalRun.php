@@ -6,10 +6,13 @@ namespace Spectra\Models;
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spectra\Database\Factories\SpectraEvalRunFactory;
 use Spectra\Enums\EvalRunStatus;
 use Spectra\Support\Casts\PreciseDateTime;
 use Spectra\Support\Value;
@@ -31,8 +34,12 @@ use Spectra\Support\Value;
  */
 #[Guarded(['id'])]
 #[WithoutTimestamps]
+#[UseFactory(factoryClass: SpectraEvalRunFactory::class)]
 class SpectraEvalRun extends Model
 {
+    /** @use HasFactory<SpectraEvalRunFactory> */
+    use HasFactory;
+
     use HasUuids;
 
     /**

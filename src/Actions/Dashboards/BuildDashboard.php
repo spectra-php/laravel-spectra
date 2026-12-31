@@ -89,12 +89,12 @@ class BuildDashboard
         return match ($widget) {
             DashboardWidget::Stats => ($this->getStats)($scope, $dateRange, $showCosts),
             DashboardWidget::CostTrend => $this->perDay($scope, $dateRange, DashboardScope::COST_SQL)
-                ->map(fn (stdClass $row) => new CostByDate(date: Date::parse(Value::string($row->day))->toDateString(), cost: Value::float($row->value))),
+                ->map(fn (stdClass $row): CostByDate => new CostByDate(date: Date::parse(Value::string($row->day))->toDateString(), cost: Value::float($row->value))),
             DashboardWidget::RequestsTrend => $this->perDay($scope, $dateRange, 'COUNT(*)')
-                ->map(fn (stdClass $row) => new RequestByDate(date: Date::parse(Value::string($row->day))->toDateString(), count: Value::int($row->value))),
+                ->map(fn (stdClass $row): RequestByDate => new RequestByDate(date: Date::parse(Value::string($row->day))->toDateString(), count: Value::int($row->value))),
             DashboardWidget::UsageByModel => $this->usage($scope, $dateRange, ['provider', 'model'], $showCosts, limit: 5),
             DashboardWidget::UsageByProvider => new DashboardBreakdown(
-                providers: $this->usage($scope, $dateRange, ['provider'], false),
+                providers: $this->usage($scope, $dateRange, ['provider'], showCosts: false),
                 model_types: $this->modelTypes($scope, $dateRange),
             ),
             DashboardWidget::RecentRequests => ($this->getRecentRequests)($scope->type, $scope->id, $dateRange),
@@ -136,7 +136,7 @@ class BuildDashboard
             ->orderByDesc('requests')
             ->when($limit !== null, fn (Builder $query) => $query->limit((int) $limit))
             ->get()
-            ->map(fn (stdClass $row) => new DashboardUsageRow(
+            ->map(fn (stdClass $row): DashboardUsageRow => new DashboardUsageRow(
                 provider: Value::stringOrNull($row->provider),
                 provider_name: $this->providerName(Value::stringOrNull($row->provider)),
                 model: Value::stringOrNull($row->model ?? null),
@@ -159,7 +159,7 @@ class BuildDashboard
             ->selectRaw('COUNT(*) as requests')
             ->groupBy('model_type')
             ->get()
-            ->map(fn (stdClass $row) => new DashboardModelTypeRow(
+            ->map(fn (stdClass $row): DashboardModelTypeRow => new DashboardModelTypeRow(
                 model_type: Value::string($row->model_type ?? 'unknown'),
                 label: ModelType::labelFor(Value::stringOrNull($row->model_type)),
                 count: Value::int($row->requests),

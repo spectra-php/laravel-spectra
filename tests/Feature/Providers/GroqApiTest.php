@@ -14,11 +14,11 @@ use Spectra\Models\SpectraRequest;
 function groqSse(array ...$events): string
 {
     return collect($events)
-        ->map(fn (array $event) => 'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n")
+        ->map(fn (array $event): string => 'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n")
         ->implode('')."data: [DONE]\n\n";
 }
 
-it('prices prefixed production ids with cached input at half price', function () {
+it('prices prefixed production ids with cached input at half price', function (): void {
     Http::fake(['api.groq.com/*' => Http::response($this->loadMockResponse('groq/chat-cached.json'))]);
 
     Http::post('https://api.groq.com/openai/v1/chat/completions', ['model' => 'openai/gpt-oss-120b', 'messages' => []]);
@@ -37,13 +37,13 @@ it('prices prefixed production ids with cached input at half price', function ()
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.208432, 1e-9);
 });
 
-it('reads streamed usage from x_groq.usage', function () {
+it('reads streamed usage from x_groq.usage', function (): void {
     $chunk = fn (array $delta, ?string $finish = null, ?array $xGroq = null) => Arr::where([
         'id' => 'chatcmpl-groq-stream', 'object' => 'chat.completion.chunk', 'created' => 1760536800, 'model' => 'openai/gpt-oss-20b',
         'system_fingerprint' => 'fp_a09bde29de',
         'choices' => [['index' => 0, 'delta' => $delta, 'logprobs' => null, 'finish_reason' => $finish]],
         'x_groq' => $xGroq,
-    ], fn ($value) => $value !== null);
+    ], fn ($value): bool => $value !== null);
 
     $sse = groqSse(
         $chunk(['role' => 'assistant', 'content' => ''], null, ['id' => 'req_01k3stream']),
@@ -71,7 +71,7 @@ it('reads streamed usage from x_groq.usage', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.029408, 1e-9);
 });
 
-it('bills the 10-second minimum when a json transcription has no duration', function () {
+it('bills the 10-second minimum when a json transcription has no duration', function (): void {
     Http::fake(['api.groq.com/*' => Http::response($this->loadMockResponse('groq/transcription-json.json'))]);
 
     Http::attach('file', 'fake-audio-bytes', 'clip.m4a')
@@ -88,7 +88,7 @@ it('bills the 10-second minimum when a json transcription has no duration', func
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta((4 / 60) * (10 / 60), 1e-6);
 });
 
-it('bills a verbose transcription shorter than 10 seconds at the 10-second minimum', function () {
+it('bills a verbose transcription shorter than 10 seconds at the 10-second minimum', function (): void {
     $body = $this->loadMockResponse('groq/transcription.json');
     $body['duration'] = 3.2;
     Http::fake(['api.groq.com/*' => Http::response($body)]);
@@ -102,7 +102,7 @@ it('bills a verbose transcription shorter than 10 seconds at the 10-second minim
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.185 * 10 / 60, 1e-6);
 });
 
-it('bills a translation by its audio length', function () {
+it('bills a translation by its audio length', function (): void {
     Http::fake(['api.groq.com/*' => Http::response($this->loadMockResponse('groq/transcription.json'))]);
 
     Http::attach('file', 'b', 'b.wav')->post('https://api.groq.com/openai/v1/audio/translations', ['model' => 'whisper-large-v3', 'response_format' => 'verbose_json']);
@@ -117,7 +117,7 @@ it('bills a translation by its audio length', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.185 * 120.5 / 60, 1e-6);
 });
 
-it('tracks Orpheus text to speech per character', function () {
+it('tracks Orpheus text to speech per character', function (): void {
     Http::fake(['api.groq.com/*' => Http::response('RIFF$'.str_repeat("\0", 64), 200, ['Content-Type' => 'audio/wav'])]);
 
     $input = 'Welcome to Orpheus text-to-speech. [cheerful] This is an example.';
@@ -154,7 +154,7 @@ function groqResponse(): array
     ];
 }
 
-it('bills a flex Responses API call like on-demand', function () {
+it('bills a flex Responses API call like on-demand', function (): void {
     Http::fake(['api.groq.com/*' => Http::response(groqResponse())]);
 
     Http::post('https://api.groq.com/openai/v1/responses', ['model' => 'openai/gpt-oss-20b', 'input' => 'How are models trained?', 'service_tier' => 'flex']);
@@ -168,7 +168,7 @@ it('bills a flex Responses API call like on-demand', function () {
         ->and((float) $row->total_cost_in_cents)->toEqualWithDelta(0.009028, 1e-12);
 });
 
-it('records a streamed Responses API call from its completed event', function () {
+it('records a streamed Responses API call from its completed event', function (): void {
     $sse = 'event: response.output_text.delta'."\n".'data: '.json_encode(['type' => 'response.output_text.delta', 'delta' => 'Models learn from examples.'], JSON_THROW_ON_ERROR)."\n\n"
         .'event: response.completed'."\n".'data: '.json_encode(['type' => 'response.completed', 'response' => array_merge(groqResponse(), ['id' => 'resp_streamed'])], JSON_THROW_ON_ERROR)."\n\n";
 
